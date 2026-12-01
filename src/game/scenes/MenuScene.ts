@@ -4,6 +4,7 @@ import { GardenView } from '../art/GardenView';
 import { Overlay, sproutIcon } from '../ui/Overlay';
 import { HomeCoverVideo } from '../ui/HomeCoverVideo';
 import { AudioManager } from '../systems/AudioManager';
+import { BGM_TRACKS, MENU_BGM_ID, bgmUrl } from '../systems/bgmCatalog';
 import '../ui/gameSelection.css';
 
 const games = [
@@ -24,6 +25,8 @@ export class MenuScene extends Phaser.Scene {
 
   create() {
     this.audio = new AudioManager();
+    for (const { id } of BGM_TRACKS) void this.audio.registerBgm(id, bgmUrl(id), id === MENU_BGM_ID);
+    this.audio.playBgm(MENU_BGM_ID);
     new GardenView(this);
     this.ui = new Overlay();
     this.showHome();
@@ -49,7 +52,7 @@ export class MenuScene extends Phaser.Scene {
       this.ui.root.querySelector<HTMLVideoElement>('.home-cover-video')!,
       document.querySelector<HTMLImageElement>('#home-cover-still')!,
     );
-    this.ui.on('settings', () => { this.settings = new SettingsPanel(this.ui.root, () => { this.settings = undefined; this.ui.focus('settings'); }); });
+    this.ui.on('settings', () => { this.settings = new SettingsPanel(this.ui.root, this.audio, () => { this.settings = undefined; this.ui.focus('settings'); }); });
     this.ui.on('start', () => this.showSelection());
   }
 

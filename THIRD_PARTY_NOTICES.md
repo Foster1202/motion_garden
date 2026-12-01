@@ -8,9 +8,13 @@ Third-party packages, MediaPipe models/WASM, and any externally sourced material
 
 ## Audio asset provenance
 
-Updated 2026-11-20.
+Updated 2026-12-01.
 
-The runtime files in `public/assets/audio/` combine four original procedural effects, a CC0 crowd celebration recording and the supplied Cantonese recordings under `voice/`.
+The runtime files in `public/assets/audio/` include original effects and music, a CC0 crowd celebration recording and the supplied Cantonese recordings under `voice/`.
+
+### Original music
+
+The five compositions, three synchronized stems and three musical cues under `public/assets/audio/bgm/` were created for Motion Garden without third-party recordings or instrument samples. The scores and offline synthesis are in `scripts/music/`. Run `npm run generate:bgm` with Node.js and FFmpeg to render the 32 kHz stereo FLAC files. Attribution is Motion Garden contributors. The audio follows the project’s CC BY-NC 4.0 artwork license and the generation scripts follow PolyForm Noncommercial 1.0.0, to the extent of rights held by the contributors. [Project license](LICENSE) [Audio documentation](docs/audio-system.md)
 
 ### Original effects
 

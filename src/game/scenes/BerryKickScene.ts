@@ -10,6 +10,7 @@ import { BerryKickInput } from '../berry/BerryKickInput';
 import { BerryRabbitView } from '../berry/BerryRabbitView';
 import { TreeTrunk } from '../berry/TreeTrunk';
 import { getGameSettings } from '../settings/gameSettings';
+import { playSceneBgm } from '../systems/bgmCatalog';
 import { AudioManager } from '../systems/AudioManager';
 import { tryVoiceCue } from '../systems/voiceCue';
 
@@ -64,6 +65,7 @@ export class BerryKickScene extends Phaser.Scene {
   }
   create() {
     this.audio = new AudioManager('berry');
+    playSceneBgm(this.audio, 'berry-bounce');
     this.dead = this.active = this.paused = this.failed = this.completeShown = false;
     this.safetyVoicePending = true;
     this.restVoiceRequest = 0;

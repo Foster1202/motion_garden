@@ -16,9 +16,13 @@ const settle = async () => {
 class FakeAudioParam {
   value = 1;
   immediateValues: number[] = [];
+  targets: { value: number; time: number; smoothing: number }[] = [];
   cancelScheduledValues(_time: number) {}
   setValueAtTime(value: number, _time: number) { this.value = value; this.immediateValues.push(value); }
-  setTargetAtTime(value: number) { this.value = value; }
+  setTargetAtTime(value: number, time: number, smoothing: number) {
+    this.value = value;
+    this.targets.push({ value, time, smoothing });
+  }
 }
 
 class FakeNode {
@@ -714,4 +718,148 @@ test('conditional voice cancellation preserves a newer cue and invalidates a mat
     fixture.audio.stopVoice('ready');
     assert.equal(fixture.audio.snapshot().active.voice, 0);
   } finally { fixture.restore(); }
+});
+
+test('audition overrides disabled BGM only until close; pause keeps its offset', async () => {
+  const { audio, context, restore, fetches } = setupAudio();
+  try {
+    saveGameSettings({ ...DEFAULT_GAME_SETTINGS, bgmEnabled: false, bgmVolume: .35, voiceVolume: .65 });
+    await audio.registerBgm('garden', '/garden.flac', false);
+    await audio.registerBgm('orchard', '/waltz.flac', false);
+    audio.playBgm('garden');
+    await audio.unlock();
+    await settle();
+    assert.equal(fetches.some(({ url }) => url === '/garden.flac'), false);
+
+    audio.stopBgm();
+    audio.setBgmPreviewVolume(.72);
+    audio.playBgm('orchard');
+    await settle();
+    const source = context().sources.at(-1)!;
+    assert.equal(source.buffer!.url, '/waltz.flac');
+    assert.equal(source.gainsAtStart![3], .72);
+    context().currentTime = 3;
+    audio.pauseBgm();
+    audio.resume();
+    await audio.unlock();
+    await settle();
+    assert.equal(source.stops, 1);
+    assert.equal(audio.snapshot().active.bgm, 0);
+    audio.playBgm('orchard');
+    await settle();
+    assert.equal(context().sources.at(-1)!.starts[0].offset, 3);
+
+    audio.stopBgm();
+    audio.setBgmPreviewVolume();
+    audio.playBgm('garden');
+    await settle();
+    assert.equal(audio.snapshot().active.bgm, 0);
+    assert.equal(audio.snapshot().volumes.voice, .65);
+    saveGameSettings({ ...DEFAULT_GAME_SETTINGS, bgmVolume: .35, voiceVolume: .65 });
+    await settle();
+    assert.equal(context().sources.at(-1)!.buffer!.url, '/garden.flac');
+    assert.equal(context().sources.at(-1)!.gainsAtStart![3], .35);
+  } finally { restore(); }
+});
+
+test('adaptive loops start and resume together, and layer changes use the shared beat grid', async () => {
+  const { audio, context, restore } = setupAudio();
+  try {
+    await audio.registerBgm('starlit', {
+      url: '/base.flac', beatsPerLoop: 20, layers: { step: '/step.flac', brook: '/brook.flac' },
+    });
+    await audio.unlock();
+    context().currentTime = 2;
+    audio.playBgm('starlit');
+    await settle();
+    const initial = context().sources.slice();
+    assert.equal(initial.length, 3);
+    assert.ok(initial.every(source => source.loop));
+    assert.deepEqual(initial.map(source => source.starts[0]), Array(3).fill({ when: 2.025, offset: 0 }));
+    const [, step, brook] = context().gains.slice(4);
+    assert.equal(step.gain.value, 0);
+    assert.equal(brook.gain.value, 0);
+
+    context().currentTime = 2.28;
+    audio.setBgmLayer('step', 1);
+    audio.setBgmLayer('step', 1);
+    assert.deepEqual(step.gain.targets, [{ value: 1, time: 2.525, smoothing: .12 }]);
+    assert.equal(context().sources.length, 3);
+
+    context().currentTime = 4.025;
+    audio.pause();
+    assert.ok(initial.every(source => source.stops === 1 && source.disconnected));
+    assert.equal(step.disconnected, true);
+    context().currentTime = 11;
+    audio.resume();
+    await settle();
+    const resumed = context().sources.slice(3);
+    assert.equal(resumed.length, 3);
+    for (const source of resumed) {
+      assert.equal(source.starts[0].when, 11.025);
+      assert.ok(Math.abs(source.starts[0].offset - 2) < .00001);
+    }
+    assert.equal(context().gains.at(-2)!.gain.value, 1);
+    assert.equal(context().gains.at(-1)!.gain.value, 0);
+    audio.setBgmLayer('brook', 1);
+    assert.ok(Math.abs(context().gains.at(-1)!.gain.targets.at(-1)!.time - 11.025) < .00001);
+  } finally { restore(); }
+});
+
+test('music cues share the ducking bus and a one-shot coda cannot replay after completion', async () => {
+  const { audio, context, restore } = setupAudio();
+  try {
+    await audio.registerBgm('loop', '/loop.flac');
+    await audio.registerBgm('ending', { url: '/coda.flac', loop: false });
+    await audio.registerMusicCue('light', '/light.flac');
+    await audio.registerVoice('ready', '/ready.wav');
+    await audio.unlock();
+    audio.playBgm('loop');
+    await settle();
+
+    audio.playMusicCue('light');
+    audio.playVoice('ready');
+    await settle();
+    assert.equal(context().gains[3].gain.value, .25 * .3);
+    assert.equal(context().sources.at(-2)!.loop, false);
+    assert.equal(context().sources.at(-2)!.buffer!.url, '/light.flac');
+
+    audio.playBgm('ending');
+    await settle();
+    const ending = context().sources.at(-1)!;
+    assert.equal(ending.loop, false);
+    assert.equal(ending.buffer!.url, '/coda.flac');
+    assert.equal(context().sources[0].stops, 1);
+    ending.finish();
+    assert.equal(audio.snapshot().bgmId, undefined);
+    await audio.unlock();
+    await settle();
+    assert.equal(context().sources.at(-1), ending);
+  } finally { restore(); }
+});
+
+test('releasing an audition track evicts its decode, and an obsolete failure cannot evict a new request', async () => {
+  const delayed = deferred<Response>();
+  const { audio, context, restore, fetches } = setupAudio({
+    respond: (url, attempt) => url === '/audition.flac' && attempt === 1 ? delayed.promise : audioResponse(url),
+  });
+  try {
+    await audio.registerBgm('audition', '/audition.flac', false);
+    await audio.unlock();
+    audio.playBgm('audition');
+    audio.stopBgm();
+    audio.releaseBgm('audition');
+    audio.playBgm('audition');
+    await settle();
+    delayed.resolve(audioResponse('/audition.flac', false));
+    await settle();
+
+    audio.stopBgm();
+    audio.playBgm('audition');
+    await settle();
+    assert.equal(fetches.filter(({ url }) => url === '/audition.flac').length, 2);
+    assert.equal(context().decoded.filter(url => url === '/audition.flac').length, 1);
+    assert.deepEqual(audio.snapshot().errors, []);
+    assert.equal(audio.snapshot().active.bgm, 1);
+  } finally { restore(); }
 });

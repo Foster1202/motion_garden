@@ -12,6 +12,21 @@ export interface VoicePlaybackOptions {
   allowWhilePaused?: boolean;
 }
 
+export interface BgmTrack {
+  url: string;
+  loop?: boolean;
+  beatsPerLoop?: number;
+  layers?: Readonly<Record<string, string>>;
+}
+
+interface SourceOptions {
+  when?: number;
+  offset?: number;
+  loop?: boolean;
+  gain?: GainNode;
+  onEnd?: () => void;
+}
+
 const COMMON_VOICES = { safety: 'safety', trackingLost: 'tracking-lost', rest: 'rest', retry: 'retry' };
 const PROFILE_VOICES: Record<VoiceProfile, Partial<Record<VoiceId, string>>> = {
   carrot: { ...COMMON_VOICES, ready: 'carrot-ready', grabbed: 'carrot-grabbed', success: 'carrot-success',
@@ -31,6 +46,7 @@ interface PlayingAudio {
   startedAt: number;
   offset: number;
   buffer: AudioBuffer;
+  gain?: GainNode;
 }
 
 /** Scene-owned effects, narration and music with explicit playback lifecycles. */
@@ -42,7 +58,10 @@ export class AudioManager {
   private readonly buffers = new Map<string, Promise<AudioBuffer | undefined>>();
   private readonly sfx = new Map<SfxId, AudioBuffer>();
   private readonly voices = new Map<VoiceId, string>();
-  private readonly music = new Map<string, string>();
+  private readonly music = new Map<string, BgmTrack>();
+  private readonly musicCues = new Map<string, string>();
+  private readonly layerVolumes = new Map<string, number>();
+  private readonly layerGains = new Map<string, GainNode>();
   private readonly playing = new Set<PlayingAudio>();
   private readonly requests = new AbortController();
   private readonly lastSfx = new Map<SfxId, number>();
@@ -53,6 +72,8 @@ export class AudioManager {
   private readonly volumes: Record<AudioChannel, number> = { sfx: .6, voice: .8, bgm: .25 };
   private enabled = true;
   private voiceEnabled = true;
+  private bgmEnabled = true;
+  private bgmPreviewVolume?: number;
   private muted = false;
   private paused = false;
   private hidden = typeof document !== 'undefined' && document.hidden;
@@ -63,6 +84,9 @@ export class AudioManager {
   private bgmRequest = 0;
   private bgmId?: string;
   private bgmOffset = 0;
+  private bgmBase?: PlayingAudio;
+  private bgmPaused = false;
+  private bgmPending = false;
   private preloadPromise: Promise<void> = Promise.resolve();
 
   constructor(profile?: VoiceProfile) {
@@ -133,22 +157,20 @@ export class AudioManager {
     if (cached) return cached;
     const request = (async () => {
       if (!this.context || this.destroyed) return undefined;
-      try {
-        const response = await fetch(url, { signal: this.requests.signal });
-        if (!response.ok) throw new Error(`HTTP ${response.status}`);
-        const bytes = await response.arrayBuffer();
-        if (this.destroyed) return undefined;
-        const buffer = await this.context.decodeAudioData(bytes);
-        return this.destroyed ? undefined : buffer;
-      } catch {
-        if (!this.destroyed) {
-          this.errors.splice(0, Math.max(0, this.errors.length - 7));
-          this.errors.push('Audio asset could not be loaded');
-          this.buffers.delete(url);
-        }
-        return undefined;
+      const response = await fetch(url, { signal: this.requests.signal });
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      const bytes = await response.arrayBuffer();
+      if (this.destroyed) return undefined;
+      const buffer = await this.context.decodeAudioData(bytes);
+      return this.destroyed ? undefined : buffer;
+    })().catch(() => {
+      if (!this.destroyed && this.buffers.get(url) === request) {
+        this.errors.splice(0, Math.max(0, this.errors.length - 7));
+        this.errors.push('Audio asset could not be loaded');
+        this.buffers.delete(url);
       }
-    })();
+      return undefined;
+    });
     this.buffers.set(url, request);
     return request;
   }
@@ -165,7 +187,7 @@ export class AudioManager {
   }
 
   private readonly onGesture = (event: Event) => {
-    if (event.isTrusted) void this.unlock();
+    if (event.isTrusted && (!this.unlocked || this.context?.state !== 'running')) void this.unlock();
   };
 
   private readonly onButtonClick = (event: Event) => {
@@ -184,6 +206,8 @@ export class AudioManager {
     this.readSettings();
     if (!this.enabled || this.volumes.sfx === 0) this.stopChannel('sfx');
     if (!this.voiceEnabled || this.volumes.voice === 0) this.stopVoice();
+    if (this.bgmEnabled || this.bgmPreviewVolume !== undefined) this.startBgm();
+    else this.suspendBgm();
     this.updateGains();
   };
 
@@ -193,6 +217,8 @@ export class AudioManager {
     this.volumes.sfx = settings.sfxVolume;
     this.voiceEnabled = settings.voiceEnabled;
     this.volumes.voice = settings.voiceVolume;
+    this.bgmEnabled = settings.bgmEnabled;
+    this.volumes.bgm = settings.bgmVolume;
   }
 
   private canPlay(): boolean {
@@ -240,30 +266,114 @@ export class AudioManager {
     return true;
   }
 
-  registerBgm(id: string, url: string): Promise<void> {
+  registerBgm(id: string, music: string | BgmTrack, preload = true): Promise<void> {
     if (this.destroyed) return Promise.resolve();
     if (this.bgmId === id) this.stopBgm();
-    this.music.set(id, url);
-    return this.load(url).then(() => undefined);
+    const track = typeof music === 'string' ? { url: music } : music;
+    this.music.set(id, track);
+    return preload ? this.loadBgm(track).then(() => undefined) : Promise.resolve();
   }
 
-  /** Select one looping music track. A later user gesture starts locked music. */
+  private loadBgm(track: BgmTrack) {
+    return Promise.all([this.load(track.url), ...Object.values(track.layers ?? {}).map(url => this.load(url))]);
+  }
+
+  /** Release a stopped track's decoded data without removing its registration. */
+  releaseBgm(id: string): void {
+    const track = this.music.get(id);
+    if (!track) return;
+    this.buffers.delete(track.url);
+    for (const url of Object.values(track.layers ?? {})) this.buffers.delete(url);
+  }
+
+  /** Select music; the same selection can resume without losing its playhead. */
   playBgm(id: string): void {
     if (this.destroyed || !this.music.has(id)) return;
     if (this.bgmId !== id) {
       this.stopBgm();
       this.bgmId = id;
     }
+    this.bgmPaused = false;
     this.startBgm();
   }
 
-  private startBgm(): void {
-    const url = this.bgmId && this.music.get(this.bgmId);
-    if (!url || this.paused || !this.canPlay() || this.hasChannel('bgm')) return;
-    const token = ++this.bgmRequest;
+  pauseBgm(): void {
+    this.bgmPaused = true;
+    this.suspendBgm();
+  }
+
+  setBgmPreviewVolume(volume?: number): void {
+    this.bgmPreviewVolume = volume;
+    this.updateGains();
+  }
+
+  registerMusicCue(id: string, url: string): Promise<void> {
+    if (this.destroyed) return Promise.resolve();
+    this.musicCues.set(id, url);
+    return this.load(url).then(() => undefined);
+  }
+
+  playMusicCue(id: string): void {
+    const url = this.musicCues.get(id);
+    if (!url || !this.canPlayBgm() || this.volumes.bgm === 0) return;
+    const token = this.bgmRequest;
     void this.load(url).then(buffer => {
-      if (!buffer || token !== this.bgmRequest || this.paused || !this.canPlay() || this.hasChannel('bgm')) return;
-      this.start(buffer, 'bgm', this.bgmOffset % buffer.duration);
+      if (buffer && token === this.bgmRequest && this.canPlayBgm()) this.start(buffer, 'bgm');
+    });
+  }
+
+  setBgmLayer(id: string, level: number): void {
+    if (this.layerVolumes.get(id) === level) return;
+    this.layerVolumes.set(id, level);
+    const gain = this.layerGains.get(id);
+    const base = this.bgmBase;
+    const beats = this.bgmId && this.music.get(this.bgmId)?.beatsPerLoop;
+    if (!gain || !base || !beats) return;
+    const beat = base.buffer.duration / beats;
+    const now = this.context!.currentTime;
+    const position = base.offset + now - base.startedAt;
+    const nextBeat = Math.ceil((position + .025) / beat) * beat;
+    const when = base.startedAt + nextBeat - base.offset;
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setTargetAtTime(level, when, .12);
+  }
+
+  private canPlayBgm(): boolean {
+    return (this.bgmEnabled || this.bgmPreviewVolume !== undefined)
+      && !this.bgmPaused && !this.paused && this.canPlay();
+  }
+
+  private startBgm(): void {
+    const track = this.bgmId && this.music.get(this.bgmId);
+    if (!track || this.bgmBase || this.bgmPending || !this.canPlayBgm()) return;
+    this.bgmPending = true;
+    const token = this.bgmRequest;
+    void this.loadBgm(track).then(([buffer, ...stems]) => {
+      if (token !== this.bgmRequest) return;
+      this.bgmPending = false;
+      if (!buffer || !this.canPlayBgm()) return;
+      if (stems.some(stem => !stem || stem.duration !== buffer.duration)) {
+        this.errors.push('Music layers could not be synchronized');
+      }
+      const loop = track.loop !== false;
+      const when = this.context!.currentTime + (stems.length ? .025 : 0);
+      const offset = this.bgmOffset % buffer.duration;
+      const fade = this.context!.createGain();
+      fade.gain.value = 0;
+      fade.connect(this.gains.get('bgm')!);
+      fade.gain.setTargetAtTime(1, when, .025);
+      this.bgmBase = this.start(buffer, 'bgm', {
+        when, offset, loop, gain: fade, onEnd: () => this.stopBgm(),
+      });
+      Object.keys(track.layers ?? {}).forEach((id, index) => {
+        const stem = stems[index];
+        if (!stem || stem.duration !== buffer.duration) return;
+        const gain = this.context!.createGain();
+        gain.gain.value = this.layerVolumes.get(id) ?? 0;
+        gain.connect(fade);
+        this.layerGains.set(id, gain);
+        this.start(stem, 'bgm', { when, offset, loop, gain });
+      });
     });
   }
 
@@ -276,9 +386,23 @@ export class AudioManager {
   }
 
   stopBgm(): void {
-    ++this.bgmRequest;
+    this.suspendBgm();
     this.bgmId = undefined;
     this.bgmOffset = 0;
+    this.bgmPaused = false;
+    this.layerVolumes.clear();
+  }
+
+  private suspendBgm(): void {
+    ++this.bgmRequest;
+    this.bgmPending = false;
+    if (this.bgmBase) {
+      const { offset, buffer, startedAt } = this.bgmBase;
+      const elapsed = Math.max(0, this.context!.currentTime - startedAt);
+      this.bgmOffset = (offset + elapsed) % buffer.duration;
+    }
+    this.bgmBase = undefined;
+    this.layerGains.clear();
     this.stopChannel('bgm');
   }
 
@@ -307,6 +431,7 @@ export class AudioManager {
       let volume = this.volumes[channel];
       if (channel === 'sfx' && !this.enabled) volume = 0;
       if (channel === 'voice' && !this.voiceEnabled) volume = 0;
+      if (channel === 'bgm') volume = this.bgmPreviewVolume ?? (this.bgmEnabled ? volume : 0);
       if (channel === 'sfx' && this.hasChannel('voice')) volume *= .35;
       if (channel === 'bgm' && this.hasChannel('voice')) volume *= .3;
       this.setGain(gain, volume, now, .025);
@@ -325,26 +450,31 @@ export class AudioManager {
     return [...this.playing].some(item => item.channel === channel);
   }
 
-  private start(buffer: AudioBuffer, channel: AudioChannel, offset = 0): void {
+  private start(buffer: AudioBuffer, channel: AudioChannel, options: SourceOptions = {}): PlayingAudio {
     const context = this.context!;
     const source = context.createBufferSource();
+    const { offset = 0, when = 0, loop = false, gain, onEnd } = options;
     source.buffer = buffer;
-    source.loop = channel === 'bgm';
-    source.connect(this.gains.get(channel)!);
-    const item: PlayingAudio = { source, channel, startedAt: context.currentTime, offset, buffer };
+    source.loop = loop;
+    source.connect(gain ?? this.gains.get(channel)!);
+    const item: PlayingAudio = { source, channel, startedAt: when || context.currentTime, offset, buffer, gain };
     source.onended = () => {
       this.playing.delete(item);
       source.disconnect();
+      gain?.disconnect();
       if (channel === 'voice') { this.voiceId = undefined; this.updateGains(); }
+      onEnd?.();
     };
     this.playing.add(item);
-    source.start(0, offset);
+    source.start(when, offset);
+    return item;
   }
 
   private stop(item: PlayingAudio): void {
     item.source.onended = null;
     item.source.stop();
     item.source.disconnect();
+    item.gain?.disconnect();
     this.playing.delete(item);
   }
 
@@ -355,11 +485,9 @@ export class AudioManager {
   private suspendPlayback(): void {
     ++this.voiceRequest;
     this.voiceId = undefined;
-    ++this.bgmRequest;
-    for (const item of this.playing) {
-      if (item.channel === 'bgm') this.bgmOffset = (item.offset + this.context!.currentTime - item.startedAt) % item.buffer.duration;
-      this.stop(item);
-    }
+    this.suspendBgm();
+    this.stopChannel('sfx');
+    this.stopChannel('voice');
     this.updateGains();
   }
 
@@ -387,7 +515,7 @@ export class AudioManager {
     for (const item of this.playing) active[item.channel]++;
     return { supported: !!this.context, contextState: this.context?.state ?? 'unavailable',
       unlocked: this.unlocked, paused: this.paused, hidden: this.hidden, destroyed: this.destroyed,
-      muted: this.muted, sfxEnabled: this.enabled, voiceEnabled: this.voiceEnabled, voiceId: this.voiceId,
+      muted: this.muted, sfxEnabled: this.enabled, voiceEnabled: this.voiceEnabled, bgmEnabled: this.bgmEnabled, voiceId: this.voiceId,
       registeredVoices: [...this.voices.keys()], playedVoices: { ...this.playedVoices }, volumes: { ...this.volumes }, active,
       loadedSfx: [...this.sfx.keys()], playedSfx: { ...this.playedSfx }, bgmId: this.bgmId,
       bgmOffset: this.bgmOffset, errors: [...this.errors] };
@@ -414,6 +542,7 @@ export class AudioManager {
     this.voices.clear();
     this.lastVoice.clear();
     this.music.clear();
+    this.musicCues.clear();
     if (this.context) void this.context.close().catch(() => undefined);
   }
 }

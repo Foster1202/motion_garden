@@ -1015,12 +1015,25 @@ kbd {
 .game-settings-fields small { font-size: 13px; font-weight: 400; line-height: 1.5; }
 .game-settings-error { color: #9b362b; min-height: 1.5em; }
 .game-settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
-.game-settings-actions button { min-height: 44px; padding: 8px 18px; font: inherit; border: 1px solid #87977a; border-radius: 12px; background: #e8eedb; color: #263822; cursor: pointer; }
+.game-settings-actions button,.bgm-preview-entry,.bgm-preview-track button { min-height: 44px; padding: 8px 18px; font: inherit; border: 1px solid #87977a; border-radius: 12px; background: #e8eedb; color: #263822; cursor: pointer; }
 .game-settings-actions button[type=submit] { background: #476743; color: white; }
 .game-settings :focus-visible { outline: 3px solid #c58432; outline-offset: 3px; }
 .game-settings form { display:flex; flex-direction:column; max-height:calc(90dvh - 52px); }
 .game-settings-fields { overflow:auto; min-height:0; flex:1 1 auto; padding:3px 6px 6px 3px; }
 .game-settings form>h2,.game-settings form>p,.game-settings-actions { flex-shrink:0; }
+.bgm-preview-entry { grid-column:1 / -1; justify-self:start; }
+.bgm-preview-dialog { width:min(560px,94vw); }
+.bgm-preview-dialog::backdrop { background:rgb(25 38 23 / 32%); }
+.bgm-preview-tracks { display:grid; gap:8px; margin:16px 0 20px; padding:0; list-style:none; }
+.bgm-preview-track { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border:1px solid #d7dfca; border-radius:12px; background:#f6f5e9; }
+.bgm-preview-track-info { display:grid; gap:2px; }
+.bgm-preview-track-info small,.bgm-preview-help { color:var(--muted); font-size:14px; }
+.bgm-preview-track button { min-width:76px; flex-shrink:0; }
+.bgm-preview-track button[data-playing] { background:#476743; border-color:#476743; color:#fff; }
+.bgm-preview-volume { display:grid; grid-template-columns:auto minmax(0,1fr) 4ch; align-items:center; gap:12px; font-weight:600; }
+.bgm-preview-volume input { width:100%; min-height:44px; margin:0; accent-color:#476743; cursor:pointer; }
+.bgm-preview-volume output { font-variant-numeric:tabular-nums; text-align:right; }
+.bgm-preview-help { margin:0 0 16px; }
 
 /* Berry orchard visual theme; gameplay geometry stays in logical coordinates. */
 .berry-hud { position:absolute; inset:3% 4% auto; display:flex; align-items:center; gap:1.05cqw; color:#294d3a; }

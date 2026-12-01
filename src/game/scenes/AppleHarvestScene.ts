@@ -5,6 +5,7 @@ import { AppleHarvestRound, type AppleHarvestEvent } from '../apple/AppleHarvest
 import { AppleOrchardView } from '../apple/AppleOrchardView';
 import { isInAppleZone } from '../apple/appleConfig';
 import { getGameSettings } from '../settings/gameSettings';
+import { playSceneBgm } from '../systems/bgmCatalog';
 import { AudioManager } from '../systems/AudioManager';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { Overlay, appleIcon } from '../ui/Overlay';
@@ -77,6 +78,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.ui = new Overlay();
     this.ui.root.classList.add('apple-harvest-ui');
     this.audio = new AudioManager('apple');
+    playSceneBgm(this.audio, 'orchard-waltz');
     this.source = new AppleHarvestInput(() => this.togglePause(), message => this.cameraFailed(message));
     this.view = new AppleOrchardView(this, () => this.artFailed());
     this.renderHud();

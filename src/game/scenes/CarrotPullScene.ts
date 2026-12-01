@@ -8,6 +8,7 @@ import { Carrot } from '../art/Carrot';
 import { MotionInputController } from '../input/MotionInputController';
 import type { MotionInput, MotionInputStatus } from '../input/MotionInput';
 import { CarrotRound, type RoundState } from '../systems/CarrotRound';
+import { playSceneBgm } from '../systems/bgmCatalog';
 import { AudioManager, type VoiceId } from '../systems/AudioManager';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { resumeTweenClock } from '../systems/pauseTweenClock';
@@ -94,6 +95,7 @@ export class CarrotPullScene extends Phaser.Scene {
     this.gameplayRendering = false;
     this.model = new CarrotRound();
     this.audio = new AudioManager('carrot');
+    playSceneBgm(this.audio, 'little-harvest');
     this.paused = false;
     this.trackingSuspended = false;
     this.time.paused = false;

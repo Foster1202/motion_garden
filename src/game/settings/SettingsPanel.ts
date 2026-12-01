@@ -1,6 +1,8 @@
 import { DEFAULT_GAME_SETTINGS, GAME_SETTING_LIMITS, getGameSettings, saveGameSettings, type GameSettings, type NumericGameSetting } from './gameSettings';
 import { BERRY_CONFIG as C } from '../berry/berryConfig';
 import { APPLE_CONFIG } from '../apple/appleConfig';
+import type { AudioManager } from '../systems/AudioManager';
+import { BgmPreviewPanel } from './BgmPreviewPanel';
 
 const FIELDS: readonly [NumericGameSetting, string, string, number][] = [
   ['standingAngle', '站立觸發角度（°）', '膝角達到此值即視為企直。', 1],
@@ -33,10 +35,14 @@ export class SettingsPanel {
   private readonly voiceEnabled = document.createElement('input');
   private readonly voiceVolume = document.createElement('input');
   private readonly voiceVolumeOutput = document.createElement('output');
+  private readonly bgmEnabled = document.createElement('input');
+  private readonly bgmVolume = document.createElement('input');
+  private readonly bgmVolumeOutput = document.createElement('output');
   private readonly error = document.createElement('p');
+  private bgmPreview?: BgmPreviewPanel;
   private closed = false;
 
-  constructor(host: HTMLElement, private readonly onClose: () => void) {
+  constructor(host: HTMLElement, private readonly audioManager: AudioManager, private readonly onClose: () => void) {
     this.dialog.className = 'game-settings';
     this.dialog.setAttribute('aria-labelledby', 'game-settings-title');
     const form = document.createElement('form');
@@ -44,7 +50,7 @@ export class SettingsPanel {
     heading.id = 'game-settings-title';
     heading.textContent = '設置';
     const intro = document.createElement('p');
-    intro.textContent = '毋須校準，使用預設值即可開始。只需舒適輕屈膝，保持雙腳着地；如有不適請休息。設定會儲存在此瀏覽器。音效、語音及效能數據儲存後即時套用，其餘選項於下一次開始遊戲時套用。';
+    intro.textContent = '毋須校準，使用預設值即可開始。只需舒適輕屈膝，保持雙腳着地；如有不適請休息。設定會儲存在此瀏覽器。音效、語音、背景音樂及效能數據儲存後即時套用，其餘選項於下一次開始遊戲時套用。';
     form.append(heading, intro);
     const fields = document.createElement('div');
     fields.className = 'game-settings-fields';
@@ -75,11 +81,12 @@ export class SettingsPanel {
     const audio = document.createElement('fieldset');
     audio.className = 'game-settings-audio';
     const audioLegend = document.createElement('legend');
-    audioLegend.textContent = '音效與語音';
+    audioLegend.textContent = '音訊';
     audio.append(audioLegend);
     for (const [enabled, volume, output, name, caption] of [
       [this.sfxEnabled, this.sfxVolume, this.sfxVolumeOutput, 'sfx', '音效'],
       [this.voiceEnabled, this.voiceVolume, this.voiceVolumeOutput, 'voice', '語音'],
+      [this.bgmEnabled, this.bgmVolume, this.bgmVolumeOutput, 'bgm', '背景音樂'],
     ] as const) {
       const enabledLabel = document.createElement('label');
       enabledLabel.className = 'game-settings-switch';
@@ -96,7 +103,7 @@ export class SettingsPanel {
       volume.id = `settings-${name}-volume`;
       volume.min = '0';
       volume.max = '1';
-      volume.step = '0.05';
+      volume.step = name === 'bgm' ? '0.01' : '0.05';
       volume.setAttribute('aria-label', `${caption}音量`);
       output.setAttribute('for', volume.id);
       output.setAttribute('aria-label', `目前${caption}音量`);
@@ -105,6 +112,19 @@ export class SettingsPanel {
       volume.addEventListener('input', () => this.updateAudioControls());
       audio.append(enabledLabel, volumeLabel);
     }
+    const listen = document.createElement('button');
+    listen.type = 'button';
+    listen.className = 'bgm-preview-entry';
+    listen.dataset.action = 'bgm-preview';
+    listen.textContent = 'BGM 音樂試聽';
+    listen.setAttribute('aria-haspopup', 'dialog');
+    listen.addEventListener('click', () => {
+      this.bgmPreview = new BgmPreviewPanel(this.dialog, this.audioManager, this.bgmVolume.valueAsNumber, () => {
+        this.bgmPreview = undefined;
+        if (!this.closed) listen.focus({ preventScroll: true });
+      });
+    });
+    audio.append(listen);
     fields.append(audio);
     for (const [select, key, title, durations, hint] of [
       [this.berryDuration, 'berryDurationSeconds', '莓果挑戰時間', C.durationOptions, '選擇每局莓果大豐收的限時，時間內可持續收集莓果。'],
@@ -209,6 +229,8 @@ export class SettingsPanel {
         sfxVolume: this.sfxVolume.valueAsNumber,
         voiceEnabled: this.voiceEnabled.checked,
         voiceVolume: this.voiceVolume.valueAsNumber,
+        bgmEnabled: this.bgmEnabled.checked,
+        bgmVolume: this.bgmVolume.valueAsNumber,
       };
       try { saveGameSettings(settings); this.destroy(); }
       catch (error) { this.error.textContent = error instanceof Error ? error.message : '未能儲存設定，請檢查瀏覽器儲存權限。'; }
@@ -232,6 +254,8 @@ export class SettingsPanel {
     this.sfxVolume.value = String(settings.sfxVolume);
     this.voiceEnabled.checked = settings.voiceEnabled;
     this.voiceVolume.value = String(settings.voiceVolume);
+    this.bgmEnabled.checked = settings.bgmEnabled;
+    this.bgmVolume.value = String(settings.bgmVolume);
     this.updateAudioControls();
     this.updateBackgroundMode();
   }
@@ -240,6 +264,7 @@ export class SettingsPanel {
     for (const [enabled, volume, output] of [
       [this.sfxEnabled, this.sfxVolume, this.sfxVolumeOutput],
       [this.voiceEnabled, this.voiceVolume, this.voiceVolumeOutput],
+      [this.bgmEnabled, this.bgmVolume, this.bgmVolumeOutput],
     ] as const) {
       volume.disabled = !enabled.checked;
       const percentage = `${Math.round(volume.valueAsNumber * 100)}%`;
@@ -259,6 +284,7 @@ export class SettingsPanel {
   destroy(): void {
     if (this.closed) return;
     this.closed = true;
+    this.bgmPreview?.destroy();
     this.dialog.close();
     this.dialog.remove();
     this.onClose();

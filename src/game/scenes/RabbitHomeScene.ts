@@ -4,6 +4,7 @@ import { HomeJourneyView } from '../home/HomeJourneyView';
 import { RabbitHomeInput } from '../home/RabbitHomeInput';
 import { HOME_END, HOME_LANTERNS, HOME_STAGES, RabbitHomeRound, type HomeStep } from '../home/RabbitHomeRound';
 import { AudioManager } from '../systems/AudioManager';
+import { RabbitHomeMusic } from '../home/RabbitHomeMusic';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { GameIntroLayout } from '../ui/GameIntroLayout';
 import { Overlay, homeIcon } from '../ui/Overlay';
@@ -21,6 +22,7 @@ export class RabbitHomeScene extends Phaser.Scene {
   private round!: RabbitHomeRound;
   private source!: RabbitHomeInput;
   private audio!: AudioManager;
+  private music!: RabbitHomeMusic;
   private view!: HomeJourneyView;
   private phase: HomePhase = 'intro';
   private pauseButton!: HTMLButtonElement;
@@ -48,6 +50,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.ui = new Overlay();
     this.ui.root.classList.add('rabbit-home-ui');
     this.audio = new AudioManager('home');
+    this.music = new RabbitHomeMusic(this.audio);
     this.source = new RabbitHomeInput(() => this.togglePause(), message => this.cameraFailed(message));
     this.view = new HomeJourneyView(this);
     this.renderHud();
@@ -248,6 +251,7 @@ export class RabbitHomeScene extends Phaser.Scene {
         this.setPhase('playing');
       }
       if (this.phase === 'playing') {
+        this.music.update(this.round.sinceStepMs);
         if (sample.lane !== null) this.round.selectLane(sample.lane);
         for (const { foot, timeMs } of sample.steps) {
           const step = this.round.takeStep(foot, timeMs);
@@ -273,6 +277,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     } else {
       this.audio.playSfx(step.lantern || step.crossing || step.newStage ? 'success' : 'grab');
     }
+    this.music.step(step, this.round.stageIndex);
   }
 
   private drawWorld() {

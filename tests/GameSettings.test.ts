@@ -17,6 +17,8 @@ test('manual defaults allow a shallow bend and form valid separated thresholds',
   assert.equal(DEFAULT_GAME_SETTINGS.sfxVolume, 0.6);
   assert.equal(DEFAULT_GAME_SETTINGS.voiceEnabled, true);
   assert.equal(DEFAULT_GAME_SETTINGS.voiceVolume, 0.8);
+  assert.equal(DEFAULT_GAME_SETTINGS.bgmEnabled, true);
+  assert.equal(DEFAULT_GAME_SETTINGS.bgmVolume, 0.25);
 });
 
 test('settings reject nonfinite, missing, excessive and overlapping thresholds', () => {
@@ -39,6 +41,9 @@ test('settings reject nonfinite, missing, excessive and overlapping thresholds',
     { voiceEnabled: 'true' }, { voiceEnabled: 0 }, { voiceEnabled: null }, { voiceEnabled: undefined },
     { voiceVolume: -0.01 }, { voiceVolume: 1.01 }, { voiceVolume: '0.8' }, { voiceVolume: null },
     { voiceVolume: NaN }, { voiceVolume: Infinity }, { voiceVolume: undefined },
+    { bgmEnabled: 'true' }, { bgmEnabled: 0 }, { bgmEnabled: null }, { bgmEnabled: undefined },
+    { bgmVolume: -0.01 }, { bgmVolume: 1.01 }, { bgmVolume: '0.25' }, { bgmVolume: null },
+    { bgmVolume: NaN }, { bgmVolume: Infinity }, { bgmVolume: undefined },
   ]) assert.equal(validateGameSettings({ ...DEFAULT_GAME_SETTINGS, ...change }), false);
   assert.equal(validateGameSettings({}), false);
   assert.equal(validateGameSettings(null), false);
@@ -335,6 +340,35 @@ test('voice enable and volume persist independently across the supported range',
     saveGameSettings({ ...DEFAULT_GAME_SETTINGS, voiceEnabled: false, voiceVolume: 0 });
     assert.deepEqual(resetGameSettings(), DEFAULT_GAME_SETTINGS);
     assert.equal(values.has(SETTINGS_STORAGE_KEY), false);
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
+    else Reflect.deleteProperty(globalThis, 'localStorage');
+  }
+});
+
+test('BGM migrates existing settings and persists independently of voice and effects', () => {
+  const values = new Map<string, string>();
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage');
+  Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: {
+    getItem: (key: string) => values.get(key) ?? null,
+    setItem: (key: string, value: string) => values.set(key, value),
+    removeItem: (key: string) => values.delete(key),
+  } });
+  try {
+    const custom = { ...DEFAULT_GAME_SETTINGS, sfxEnabled: false, sfxVolume: .45, voiceEnabled: true,
+      voiceVolume: .7, bendingAngle: 155 };
+    values.set(SETTINGS_STORAGE_KEY, JSON.stringify({ ...custom, bgmEnabled: undefined, bgmVolume: undefined }));
+    assert.deepEqual(getGameSettings(), custom);
+    for (const bgmEnabled of [false, true]) {
+      for (const bgmVolume of [0, .19, .25, 1]) {
+        const settings = { ...custom, bgmEnabled, bgmVolume };
+        saveGameSettings(settings);
+        assert.deepEqual(getGameSettings(), settings);
+        assert.equal(JSON.parse(values.get(SETTINGS_STORAGE_KEY)!).bgmVolume, bgmVolume);
+      }
+    }
+    assert.throws(() => saveGameSettings({ ...custom, bgmVolume: -1 }));
+    assert.deepEqual(resetGameSettings(), DEFAULT_GAME_SETTINGS);
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous);
     else Reflect.deleteProperty(globalThis, 'localStorage');

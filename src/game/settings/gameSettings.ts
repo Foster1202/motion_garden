@@ -23,11 +23,14 @@ export interface GameSettings {
   sfxVolume: number;
   voiceEnabled: boolean;
   voiceVolume: number;
+  bgmEnabled: boolean;
+  bgmVolume: number;
 }
 
 export type NumericGameSetting = Exclude<keyof GameSettings,
   'showBodyKeypoints' | 'backgroundProcessing' | 'backgroundMode' | 'berryDurationSeconds' | 'appleDurationSeconds'
-  | 'lowPerformanceMode' | 'showPerformanceMetrics' | 'sfxEnabled' | 'sfxVolume' | 'voiceEnabled' | 'voiceVolume'>;
+  | 'lowPerformanceMode' | 'showPerformanceMetrics' | 'sfxEnabled' | 'sfxVolume' | 'voiceEnabled' | 'voiceVolume'
+  | 'bgmEnabled' | 'bgmVolume'>;
 
 export const DEFAULT_GAME_SETTINGS: Readonly<GameSettings> = Object.freeze({
   standingAngle: 160, bendingAngle: 150, bendHoldMs: 650, standHoldMs: 500,
@@ -37,7 +40,7 @@ export const DEFAULT_GAME_SETTINGS: Readonly<GameSettings> = Object.freeze({
   lowPerformanceMode: false, showPerformanceMetrics: false,
   berryDurationSeconds: C.defaultDurationSeconds,
   appleDurationSeconds: APPLE_CONFIG.defaultDurationSeconds,
-  sfxEnabled: true, sfxVolume: 0.6, voiceEnabled: true, voiceVolume: 0.8,
+  sfxEnabled: true, sfxVolume: 0.6, voiceEnabled: true, voiceVolume: 0.8, bgmEnabled: true, bgmVolume: 0.25,
 });
 
 export const SETTINGS_STORAGE_KEY = 'motion-garden-settings-v1';
@@ -70,6 +73,9 @@ export function validateGameSettings(value: unknown): value is GameSettings {
     && typeof input.voiceEnabled === 'boolean'
     && typeof input.voiceVolume === 'number' && Number.isFinite(input.voiceVolume)
     && input.voiceVolume >= 0 && input.voiceVolume <= 1
+    && typeof input.bgmEnabled === 'boolean'
+    && typeof input.bgmVolume === 'number' && Number.isFinite(input.bgmVolume)
+    && input.bgmVolume >= 0 && input.bgmVolume <= 1
     && C.durationOptions.some(duration => duration === input.berryDurationSeconds)
     && APPLE_CONFIG.durationOptions.some(duration => duration === input.appleDurationSeconds);
 }
@@ -81,7 +87,8 @@ function supportedSettings(value: GameSettings): GameSettings {
     lowPerformanceMode: value.lowPerformanceMode, showPerformanceMetrics: value.showPerformanceMetrics,
     berryDurationSeconds: value.berryDurationSeconds, appleDurationSeconds: value.appleDurationSeconds,
     sfxEnabled: value.sfxEnabled, sfxVolume: value.sfxVolume,
-    voiceEnabled: value.voiceEnabled, voiceVolume: value.voiceVolume };
+    voiceEnabled: value.voiceEnabled, voiceVolume: value.voiceVolume,
+    bgmEnabled: value.bgmEnabled, bgmVolume: value.bgmVolume };
 }
 
 export function getGameSettings(): GameSettings {
@@ -92,7 +99,8 @@ export function getGameSettings(): GameSettings {
         lowPerformanceMode: false, showPerformanceMetrics: false,
         berryDurationSeconds: C.defaultDurationSeconds, appleDurationSeconds: APPLE_CONFIG.defaultDurationSeconds,
         sfxEnabled: true, sfxVolume: 0.6,
-        voiceEnabled: true, voiceVolume: 0.8, ...stored };
+        voiceEnabled: true, voiceVolume: 0.8,
+        bgmEnabled: DEFAULT_GAME_SETTINGS.bgmEnabled, bgmVolume: DEFAULT_GAME_SETTINGS.bgmVolume, ...stored };
       if (validateGameSettings(settings)) return supportedSettings(settings);
     }
   } catch { /* Storage may be unavailable. */ }
@@ -100,7 +108,7 @@ export function getGameSettings(): GameSettings {
 }
 
 export function saveGameSettings(settings: GameSettings): void {
-  if (!validateGameSettings(settings)) throw new Error('請檢查參數範圍、音效及語音音量、遊戲挑戰時間，以及站立角度與屈膝角度是否相差至少 3°。');
+  if (!validateGameSettings(settings)) throw new Error('請檢查參數範圍、各項音量、遊戲挑戰時間，以及站立角度與屈膝角度是否相差至少 3°。');
   localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(supportedSettings(settings)));
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(GAME_SETTINGS_CHANGED_EVENT));
 }
