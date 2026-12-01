@@ -1,8 +1,9 @@
 import {
-  BackSide, CatmullRomCurve3, CircleGeometry, CylinderGeometry, Group, InstancedMesh, LatheGeometry,
+  BackSide, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, FrontSide, Group, InstancedMesh, LatheGeometry,
   MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RingGeometry,
-  SphereGeometry, TorusGeometry, TubeGeometry, Vector2, Vector3,
+  SphereGeometry, SRGBColorSpace, Texture, TorusGeometry, TubeGeometry, Vector2, Vector3, type OrthographicCamera,
 } from 'three';
+import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { APPLE_CONFIG, appleZoneBounds, type AppleSide, type AppleZone } from './appleConfig';
 
 export const ORCHARD_PIXELS_PER_UNIT = 125;
@@ -22,6 +23,104 @@ export interface AppleTreeArt {
   highAppleCount: number;
   zoneMarker: ReturnType<typeof buildZoneMarker>;
   crownMarker: CrownMarker;
+}
+
+interface OrchardIllustrations {
+  camera: OrthographicCamera;
+  backdrop: boolean;
+  tree?: HTMLImageElement;
+  basket?: HTMLImageElement;
+  basketFront?: HTMLImageElement;
+}
+
+const TREE_PICTURE = { x: 38, y: 178, width: 520, height: 575 };
+const BASKET_PICTURE = { x: 704, y: 647, width: 192, height: 160 };
+const OUTLINE_PADDING = 14;
+
+function imageMaterial(image: HTMLImageElement) {
+  const map = new Texture(image);
+  map.colorSpace = SRGBColorSpace;
+  map.needsUpdate = true;
+  return new MeshBasicMaterial({ map, transparent: true, alphaTest: .005, toneMapped: false });
+}
+
+function addPicture(parent: Group, camera: OrthographicCamera, frame: typeof TREE_PICTURE,
+  depth: number, material: MeshBasicMaterial, mirror = false) {
+  const p = ORCHARD_PIXELS_PER_UNIT;
+  const { x, y, width, height } = frame;
+  const centerX = x + width / 2;
+  const picture = new Mesh(new PlaneGeometry(width / p, height / p), material);
+  picture.position.set(((mirror ? GAME_WIDTH - centerX : centerX) - GAME_WIDTH / 2) / p,
+    (GAME_HEIGHT / 2 - y - height / 2) / p, -depth).applyMatrix4(camera.matrixWorld);
+  parent.worldToLocal(picture.position);
+  picture.quaternion.copy(camera.quaternion);
+  if (mirror) picture.scale.x = -1;
+  parent.add(picture);
+}
+
+function crownSilhouette(image: HTMLImageElement) {
+  const canvas = document.createElement('canvas');
+  canvas.width = TREE_PICTURE.width;
+  canvas.height = TREE_PICTURE.height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  const { width, height } = canvas;
+  const pixels = ctx.getImageData(0, 0, width, height);
+  // Fill gaps between leafy lobes so only the outside edge receives the target highlight.
+  for (let y = 0; y < height; y++) {
+    const row = y * width * 4 + 3;
+    let left = 0, right = width - 1;
+    while (left < right && pixels.data[row + left * 4] < 128) left++;
+    while (right > left && pixels.data[row + right * 4] < 128) right--;
+    for (let x = left + 1; x < right; x++) pixels.data[row + x * 4] = 255;
+  }
+  ctx.putImageData(pixels, 0, 0);
+  return canvas;
+}
+
+function crownOutline(silhouette: HTMLCanvasElement, radius: number) {
+  const { width, height } = TREE_PICTURE;
+  const pad = OUTLINE_PADDING;
+  const canvas = document.createElement('canvas');
+  canvas.width = width + 2 * pad;
+  canvas.height = height + 2 * pad;
+  const ctx = canvas.getContext('2d')!;
+  for (let i = 0; i < 24; i++) {
+    const angle = i * 2 * Math.PI / 24;
+    ctx.drawImage(silhouette, pad + radius * Math.cos(angle), pad + radius * Math.sin(angle));
+  }
+  ctx.globalCompositeOperation = 'source-in';
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = 'destination-out';
+  ctx.drawImage(silhouette, pad, pad);
+  ctx.globalCompositeOperation = 'destination-in';
+  const fade = ctx.createLinearGradient(0, pad + height * .59, 0, pad + height * .73);
+  fade.addColorStop(0, '#fff');
+  fade.addColorStop(1, '#fff0');
+  ctx.fillStyle = fade;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return new CanvasTexture(canvas);
+}
+
+function addIllustratedTrees(trees: Record<AppleSide, AppleTreeArt>, camera: OrthographicCamera, image: HTMLImageElement) {
+  const artwork = imageMaterial(image);
+  const silhouette = crownSilhouette(image);
+  const edgeMap = crownOutline(silhouette, 10);
+  const goldMap = crownOutline(silhouette, 6);
+  const { x, y, width, height } = TREE_PICTURE;
+  const pad = OUTLINE_PADDING;
+  const glowFrame = { x: x - pad, y: y - pad, width: width + 2 * pad, height: height + 2 * pad };
+  for (const side of ['left', 'right'] as const) {
+    const { root, crownMarker } = trees[side];
+    const mirror = side === 'right';
+    addPicture(root, camera, TREE_PICTURE, 20.5, artwork, mirror);
+    crownMarker.edge.side = crownMarker.gold.side = FrontSide;
+    crownMarker.edge.map = edgeMap;
+    crownMarker.gold.map = goldMap;
+    addPicture(crownMarker.root, camera, glowFrame, 20.54, crownMarker.edge, mirror);
+    addPicture(crownMarker.root, camera, glowFrame, 20.52, crownMarker.gold, mirror);
+  }
 }
 
 const sphere = () => new SphereGeometry(1, 21, 14);
@@ -226,7 +325,7 @@ function buildLandscape(root: Group, ball: SphereGeometry, disk: CircleGeometry)
 }
 
 function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: CircleGeometry,
-  ring: RingGeometry, apples: AppleArt): AppleTreeArt {
+  ring: RingGeometry, apples: AppleArt, illustrated: boolean): AppleTreeArt {
   const sign = side === 'left' ? -1 : 1;
   const x = APPLE_CONFIG.zones[side].center * ORCHARD_X_TRAVEL;
   const art = new Group();
@@ -240,28 +339,29 @@ function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: C
   art.add(crown);
   const crownMarker = buildCrownMarker(crown);
   const wood = paint(0x9a6541);
-  const lip = paint(0xaf7952);
-  const knot = paint(0x6e462f);
   const barkZ = -1.47;
-  const trunkBase = new Vector3(sign * .42, 0, barkZ);
-  const trunkJoint = new Vector3(sign * .26, 1.62, barkZ - .12);
-  taperedWood(art, wood, trunkBase, trunkJoint, .34, .236);
-  taperedWood(art, wood, trunkJoint, new Vector3(sign * .45, 3.15, barkZ -.35), .24, .14);
-  for (const [dx, dz] of [[-.48, .09], [.17, .42], [.57, -.18]]) {
-    taperedWood(art, wood, new Vector3(trunkBase.x, .21, barkZ), new Vector3(trunkBase.x + dx, .04, barkZ + dz), .16, .035);
-  }
-  for (const dx of [-.12, .05, .14]) {
-    const x0 = trunkBase.x + dx;
-    tube(art, lip, .012, [[x0 + .01, .18, barkZ + .28], [x0 - .04, .36, barkZ + .321],
-      [x0 - .04, .70, barkZ + .271], [x0 - .12, 1.39, barkZ + .173]]);
-  }
-  const trunkKnot = ellipsoid(art, ball, knot, [trunkBase.x + .06, .91, barkZ + .234, .047, .097, .025]);
-  trunkKnot.rotation.z = -.25 * sign;
-  for (const [dx, y, z] of [[-1.18, 2.25, -.68], [1.04, 2.18, -.71], [-.2, 2.9, -1.2]]) {
-    taperedWood(art, wood, trunkJoint, new Vector3(dx, y, z), .122, .061);
+  if (!illustrated) {
+    const lip = paint(0xaf7952);
+    const knot = paint(0x6e462f);
+    const trunkBase = new Vector3(sign * .42, 0, barkZ);
+    const trunkJoint = new Vector3(sign * .26, 1.62, barkZ - .12);
+    taperedWood(art, wood, trunkBase, trunkJoint, .34, .236);
+    taperedWood(art, wood, trunkJoint, new Vector3(sign * .45, 3.15, barkZ -.35), .24, .14);
+    for (const [dx, dz] of [[-.48, .09], [.17, .42], [.57, -.18]]) {
+      taperedWood(art, wood, new Vector3(trunkBase.x, .21, barkZ), new Vector3(trunkBase.x + dx, .04, barkZ + dz), .16, .035);
+    }
+    for (const dx of [-.12, .05, .14]) {
+      const x0 = trunkBase.x + dx;
+      tube(art, lip, .012, [[x0 + .01, .18, barkZ + .28], [x0 - .04, .36, barkZ + .321],
+        [x0 - .04, .70, barkZ + .271], [x0 - .12, 1.39, barkZ + .173]]);
+    }
+    const trunkKnot = ellipsoid(art, ball, knot, [trunkBase.x + .06, .91, barkZ + .234, .047, .097, .025]);
+    trunkKnot.rotation.z = -.25 * sign;
+    for (const [dx, y, z] of [[-1.18, 2.25, -.68], [1.04, 2.18, -.71], [-.2, 2.9, -1.2]]) {
+      taperedWood(art, wood, trunkJoint, new Vector3(dx, y, z), .122, .061);
+    }
   }
 
-  const foliage = [paint(0x598b43), paint(0x75a047), paint(0x8ab74e), paint(0x98bd5b)];
   const lobes: Placement[] = [
     [.20 * sign, 2.98, -1.64, 1.36, 1.03, .89], [-.8, 2.71, -1.36, .94, .69, .68],
     [1.03, 2.79, -1.24, .76, .67, .69], [-1.22, 3.19, -1.62, .72, .68, .62],
@@ -270,25 +370,28 @@ function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: C
     [1.43, 2.52, -1.18, .44, .48, .5], [-1.38, 2.41, -1.05, .48, .5, .48],
     [.65, 2.34, -.92, .60, .42, .54], [-.52, 2.33, -.93, .60, .42, .55],
   ];
-  for (const [index, placement] of lobes.entries()) {
-    const lobe = ellipsoid(crown, ball, foliage[index % foliage.length], placement);
-    for (const [material, expansion, order] of [[crownMarker.edge, .105, 1], [crownMarker.gold, .078, 2]] as const) {
-      const shell = new Mesh(ball, material);
-      shell.position.copy(lobe.position);
-      shell.scale.copy(lobe.scale).addScalar(expansion);
-      shell.renderOrder = order;
-      crownMarker.root.add(shell);
+  if (!illustrated) {
+    const foliage = [paint(0x598b43), paint(0x75a047), paint(0x8ab74e), paint(0x98bd5b)];
+    for (const [index, placement] of lobes.entries()) {
+      const lobe = ellipsoid(crown, ball, foliage[index % foliage.length], placement);
+      for (const [material, expansion, order] of [[crownMarker.edge, .105, 1], [crownMarker.gold, .078, 2]] as const) {
+        const shell = new Mesh(ball, material);
+        shell.position.copy(lobe.position);
+        shell.scale.copy(lobe.scale).addScalar(expansion);
+        shell.renderOrder = order;
+        crownMarker.root.add(shell);
+      }
     }
+    const accents: Placement[] = [];
+    for (let i = 0; i < 39; i++) {
+      const lobe = lobes[i % lobes.length];
+      const a = i * 2.399963;
+      const dx = Math.cos(a) * .59, dy = Math.sin(a) * .54;
+      accents.push([lobe[0] + dx * lobe[3], lobe[1] + dy * lobe[4],
+        lobe[2] + lobe[5] * Math.sqrt(1 - dx ** 2 - dy ** 2) - .025, .11 + i % 3 * .026, .065, .052]);
+    }
+    scatter(crown, ball, paint(0x9bbf57), accents);
   }
-  const accents: Placement[] = [];
-  for (let i = 0; i < 39; i++) {
-    const lobe = lobes[i % lobes.length];
-    const a = i * 2.399963;
-    const dx = Math.cos(a) * .59, dy = Math.sin(a) * .54;
-    accents.push([lobe[0] + dx * lobe[3], lobe[1] + dy * lobe[4],
-      lobe[2] + lobe[5] * Math.sqrt(1 - dx ** 2 - dy ** 2) - .025, .11 + i % 3 * .026, .065, .052]);
-  }
-  scatter(crown, ball, paint(0x9bbf57), accents);
 
   const high = [
     [-1.25, 3.15, -.95], [-.87, 2.67, -.7], [-.95, 3.5, -.93], [-.39, 3.97, -1.44],
@@ -333,7 +436,7 @@ function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: C
   return { root: art, reachableApples, highAppleCount: high.length, zoneMarker, crownMarker };
 }
 
-function buildBasket(parent: Group, disk: CircleGeometry, ring: RingGeometry) {
+function buildBasket(parent: Group, disk: CircleGeometry, ring: RingGeometry, art?: OrchardIllustrations) {
   const basket = new Group();
   const z = 1.22;
   basket.position.set(0, 0, z);
@@ -341,6 +444,13 @@ function buildBasket(parent: Group, disk: CircleGeometry, ring: RingGeometry) {
   groundEllipse(basket, disk, new MeshBasicMaterial({ color: 0x997743, transparent: true, opacity: .24, depthWrite: false }),
     0, -.032, .03, .75, .64);
   const zoneMarker = buildZoneMarker(basket, 'basket', ring, 2.32);
+  const dropPoint = new Vector3(0, .45, z + .07);
+  if (art?.basket && art.basketFront) {
+    // The front lip occludes stored fruit while the opening remains behind it.
+    addPicture(basket, art.camera, BASKET_PICTURE, 17.75, imageMaterial(art.basket));
+    addPicture(basket, art.camera, BASKET_PICTURE, 16.78, imageMaterial(art.basketFront));
+    return { zoneMarker, dropPoint, root: basket };
+  }
 
   const darkWicker = paint(0xa77243);
   const wicker = paint(0xcf9b5b);
@@ -379,7 +489,7 @@ function buildBasket(parent: Group, disk: CircleGeometry, ring: RingGeometry) {
     [.37, .915, -.305], [.53, .70, -.27], [.58, .43, -.221]];
   tube(basket, darkWicker, .055, handle);
   tube(basket, wicker, .025, handle.map(([x, y, hz]) => [x, y + .032, hz + .034]));
-  return { zoneMarker, dropPoint: new Vector3(0, .45, z + .07), root: basket };
+  return { zoneMarker, dropPoint, root: basket };
 }
 
 export class AppleOrchardEnvironment {
@@ -391,16 +501,17 @@ export class AppleOrchardEnvironment {
   readonly movingApple: Group;
   private readonly maxGlow = { left: 0, right: 0, basket: 0 };
 
-  constructor() {
+  constructor(art?: OrchardIllustrations) {
     const ball = sphere(), disk = new CircleGeometry(1, 64);
     const ring = new RingGeometry(.935, 1, 64);
     const apples = new AppleArt(ball);
-    buildLandscape(this.root, ball, disk);
+    if (!art?.backdrop) buildLandscape(this.root, ball, disk);
     this.trees = {
-      left: buildTree(this.root, 'left', ball, disk, ring, apples),
-      right: buildTree(this.root, 'right', ball, disk, ring, apples),
+      left: buildTree(this.root, 'left', ball, disk, ring, apples, Boolean(art?.tree)),
+      right: buildTree(this.root, 'right', ball, disk, ring, apples, Boolean(art?.tree)),
     };
-    this.basket = buildBasket(this.root, disk, ring);
+    if (art?.tree) addIllustratedTrees(this.trees, art.camera, art.tree);
+    this.basket = buildBasket(this.root, disk, ring, art);
     this.rabbitShadow = groundEllipse(this.root, disk,
       new MeshBasicMaterial({ color: 0xa28454, transparent: true, opacity: .26, depthWrite: false }),
       0, -.018, .02, .70, .65);

@@ -19,7 +19,8 @@ export function footInTrunk(foot: FootPoint, zone: TreeTrunkHitZone): boolean {
 }
 export const BERRY_ASSETS = ['background', 'tree_left', 'tree_right', 'berry', 'basket', 'foreground'] as const;
 export const berryKey = (name: string) => `berry-${name}`;
-export const berryFile = (name: string) => name === 'berry' ? 'berry.png' : `berry_${name}.png`;
+export const berryFile = (name: string, extension: 'png' | 'webp' = 'png') =>
+  `${name === 'berry' ? name : `berry_${name}`}.${extension}`;
 
 // Irregular attachment points follow the rendered orchard boughs.
 export const BERRY_FRUIT_ANCHORS = {"left": [[0.24, 0.265], [0.42, 0.16], [0.66, 0.205], [0.78, 0.31], [0.55, 0.3], [0.34, 0.365], [0.63, 0.385], [0.18, 0.36], [0.46, 0.425]], "right": [[0.25, 0.235], [0.49, 0.15], [0.73, 0.25], [0.82, 0.355], [0.61, 0.325], [0.37, 0.3], [0.22, 0.385], [0.48, 0.415], [0.67, 0.4]]} as const;

@@ -12,7 +12,7 @@ import {
 const sourceMetadata = JSON.parse(readFileSync(new URL('../model/assets/rendered/carrot_pull/carrot_scene_assets.json', import.meta.url), 'utf8'));
 const publicMetadata = JSON.parse(readFileSync(new URL('../public/assets/carrot_pull/carrot_scene_assets.json', import.meta.url), 'utf8'));
 
-test('each unique scene asset key resolves to a synchronized PNG matching authored dimensions and hash', () => {
+test('legacy scene PNGs remain synchronized with their authored dimensions and hashes', () => {
   assert.equal(new Set(Object.values(CarrotPullAssetKeys)).size, 7);
   assert.deepEqual(publicMetadata, sourceMetadata);
   for (const [name, layer] of Object.entries(CARROT_PULL_LAYERS)) {
@@ -23,7 +23,6 @@ test('each unique scene asset key resolves to a synchronized PNG matching author
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], layer.size);
     assert.deepEqual(layer.size, authored.size);
     assert.equal(createHash('sha256').update(png).digest('hex'), authored.sha256);
-    assert.equal(getCarrotPullAssetUrl(name as CarrotPullLayer, '/garden/'), `/garden/assets/carrot_pull/${layer.file}`);
   }
 });
 
@@ -51,7 +50,7 @@ test('full scene layers share the authored canvas size and centered origin', () 
   }
 });
 
-test('preload queues every scene image and removes its error listener after completion', () => {
+test('preload queues the clay scenery and pivoted carrot sprite and removes its load listener', () => {
   const queued: { key: string; url: string }[] = [];
   let errorHandler: unknown;
   let complete: (() => void) | undefined;
@@ -63,9 +62,16 @@ test('preload queues every scene image and removes its error listener after comp
     off: (_event: string, handler: unknown) => { removed = handler; },
   } } as unknown as Phaser.Scene;
   preloadCarrotPullAssets(scene);
-  assert.equal(queued.length, 7);
   assert.deepEqual(queued.map(item => item.key), Object.values(CarrotPullAssetKeys));
-  assert.ok(queued.every(item => item.url.startsWith('./assets/carrot_pull/')));
+  assert.deepEqual(queued.map(item => item.url), [
+    './assets/clay_garden/carrot/background_far.webp',
+    './assets/clay_garden/carrot/background_mid.webp',
+    './assets/clay_garden/carrot/platform.webp',
+    './assets/clay_garden/carrot/foreground.webp',
+    './assets/clay_garden/carrot/soil_patch.webp',
+    './assets/carrot_pull/carrot.png',
+    './assets/clay_garden/carrot/basket.webp',
+  ]);
   assert.equal(typeof errorHandler, 'function');
   complete?.();
   assert.equal(removed, errorHandler);
@@ -78,4 +84,5 @@ test('missing images can be reported without throwing or blocking other scene as
   assert.deepEqual(getMissingCarrotPullAssets(empty), Object.values(CarrotPullAssetKeys));
   assert.equal(getCarrotPullAssetUrl('carrot', '/garden'), '/garden/assets/carrot_pull/carrot.png');
   assert.equal(getCarrotPullAssetUrl('carrot', './'), './assets/carrot_pull/carrot.png');
+  assert.equal(getCarrotPullAssetUrl('basket', '/garden/'), '/garden/assets/clay_garden/carrot/basket.webp');
 });

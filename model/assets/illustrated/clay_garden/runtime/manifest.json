@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 1,
+  "styleReference": "Rabbit Goes Home",
+  "files": {
+    "carrot/background_far.webp": {
+      "size": [
+        1920,
+        1080
+      ],
+      "alpha": false,
+      "sha256": "4a044c68834825959b3eb04bf26e145a62aa163f4bae4c569e54e447246ab7c3"
+    },
+    "carrot/background_mid.webp": {
+      "size": [
+        1920,
+        1080
+      ],
+      "alpha": true,
+      "sha256": "3b3fa85121b24453480a9de424a60f2fc2385b501347d843dae3c5a440b52975"
+    },
+    "carrot/platform.webp": {
+      "size": [
+        1920,
+        1080
+      ],
+      "alpha": true,
+      "sha256": "c7c0f671bf9559b1b314dad163d60312ddc076b12b4f64425327aac10725da1e"
+    },
+    "carrot/foreground.webp": {
+      "size": [
+        1920,
+        1080
+      ],
+      "alpha": true,
+      "sha256": "959c174b213f4a4bbdc2c382e504cd9a94c540a098d33e4021384df7e0d7b1b4"
+    },
+    "carrot/soil_patch.webp": {
+      "size": [
+        512,
+        512
+      ],
+      "alpha": true,
+      "sha256": "bbb349fd17c85f854728d37ae529e644cc4e8130049408225cc5ac4b11efb6d3"
+    },
+    "carrot/basket.webp": {
+      "size": [
+        512,
+        512
+      ],
+      "alpha": true,
+      "sha256": "faeaaf6169339207ccab90b3eafa0c827ac562fe40d40c0c1a7315c192cd13fc"
+    },
+    "berry/berry_background.webp": {
+      "size": [
+        1600,
+        900
+      ],
+      "alpha": false,
+      "sha256": "a953679ebeac39e75f77ce3a384aa9943bd11d33aacd069f0c7424e3e7398a70"
+    },
+    "berry/berry_foreground.webp": {
+      "size": [
+        1600,
+        900
+      ],
+      "alpha": true,
+      "sha256": "54cdf5370fec1f9adc051ee74b71c1e15a30b31b47863e0b4be005804492acf4"
+    },
+    "berry/berry_tree_left.webp": {
+      "size": [
+        800,
+        1120
+      ],
+      "alpha": true,
+      "sha256": "6bf0907c8c4b696a8d72948dd35b31e790188c7f52840fc084d0a3491da27632"
+    },
+    "berry/berry_tree_right.webp": {
+      "size": [
+        800,
+        1120
+      ],
+      "alpha": true,
+      "sha256": "50449dd3c0266b8f2e24df03561cb397e76a66f3ba3b3af9f53aaa2f9b7ae21c"
+    },
+    "berry/berry.webp": {
+      "size": [
+        256,
+        256
+      ],
+      "alpha": true,
+      "sha256": "4470e230f2ab0fa74b147b595da619ae6f439dc669e154c5bfa4d4e97df6cdf2"
+    },
+    "berry/berry_basket.webp": {
+      "size": [
+        800,
+        640
+      ],
+      "alpha": true,
+      "sha256": "feb8dfa190624251bce199ff92a1aeae39d804072423bcce71d50b842f2e16cc"
+    },
+    "apple/background.webp": {
+      "size": [
+        1600,
+        900
+      ],
+      "alpha": false,
+      "sha256": "dd93ef521c09b65e5501e9ef6e90be7f2a12c8a8324e2674dce8d778a5f495a0"
+    },
+    "apple/foreground.webp": {
+      "size": [
+        1600,
+        900
+      ],
+      "alpha": true,
+      "sha256": "e91adab372e7940f902d35b568ead9128b574008fa73044095c5c0ec4520413d"
+    },
+    "apple/tree.webp": {
+      "size": [
+        1040,
+        1150
+      ],
+      "alpha": true,
+      "sha256": "445523f99f9ec6460c70b26459b1891a451ffb4a0fdbc0f8ae9cbc1095226c8f"
+    },
+    "apple/basket.webp": {
+      "size": [
+        384,
+        320
+      ],
+      "alpha": true,
+      "sha256": "27c8bcf2654abbf037359f295932e5782b148759f9a9d0010066c72f756b0146"
+    },
+    "apple/basket-front.webp": {
+      "size": [
+        384,
+        320
+      ],
+      "alpha": true,
+      "sha256": "c93b6ec1aef23ca9389c5a41288a08ea427e6421192ef3937bb49272e2bee3e6"
+    }
+  }
+}

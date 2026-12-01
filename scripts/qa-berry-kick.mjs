@@ -110,22 +110,48 @@ const captureTarget = async (side, filename) => {
     const context = canvas.getContext('2d', { willReadFrequently: true });
     context.drawImage(bitmap, 0, 0);
     bitmap.close();
-    const colorsIn = (x, y, width, height) => {
-      const { data } = context.getImageData(Math.round(rect.x + x * scaleX), Math.round(rect.y + y * scaleY),
-        Math.round(width * scaleX), Math.round(height * scaleY));
+    const allowedOutline = document.createElement('canvas');
+    allowedOutline.width = canvas.width;
+    allowedOutline.height = canvas.height;
+    const mask = allowedOutline.getContext('2d', { willReadFrequently: true });
+    mask.setTransform(scaleX, 0, 0, scaleY, rect.x, rect.y);
+    for (const [side, { root }] of Object.entries(trees)) {
+      const sprite = root.list.find(child => child.texture?.key === `berry-tree_${side}`);
+      const source = sprite.texture.getSourceImage();
+      const width = sprite.displayWidth;
+      const height = sprite.displayHeight;
+      mask.save();
+      mask.translate(root.x, root.y);
+      mask.rotate(root.rotation);
+      const x = sprite.x - sprite.originX * width;
+      const y = sprite.y - sprite.originY * height;
+      mask.drawImage(source, x, y, width, height);
+      // Allow the 15px silhouette edge and 2px for rasterization.
+      for (let index = 0; index < 24; index++) {
+        const angle = index * Math.PI / 12;
+        mask.drawImage(source, x + 17 * Math.cos(angle), y + 17 * Math.sin(angle), width, height);
+      }
+      mask.restore();
+    }
+    const colorsIn = (x, y, width, height, excludeOutline = false) => {
+      const region = [Math.round(rect.x + x * scaleX), Math.round(rect.y + y * scaleY),
+        Math.round(width * scaleX), Math.round(height * scaleY)];
+      const { data } = context.getImageData(...region);
+      const allowed = excludeOutline ? mask.getImageData(...region).data : null;
       let gold = 0;
       let edge = 0;
       const near = (index, r, g, b) => Math.abs(data[index] - r) <= 6 &&
         Math.abs(data[index + 1] - g) <= 6 && Math.abs(data[index + 2] - b) <= 6;
       for (let index = 0; index < data.length; index += 4) {
+        if (allowed && allowed[index + 3] > 0) continue;
         if (near(index, 255, 226, 107)) gold++;
         if (near(index, 102, 64, 25)) edge++;
       }
       return { gold: Math.round(gold / (scaleX * scaleY)), edge: Math.round(edge / (scaleX * scaleY)) };
     };
     const treeColors = ({ root: { x, y } }) => {
-      const groundLeft = colorsIn(x - 96, y - 23, 52, 47);
-      const groundRight = colorsIn(x + 44, y - 23, 52, 47);
+      const groundLeft = colorsIn(x - 96, y - 23, 52, 47, true);
+      const groundRight = colorsIn(x + 44, y - 23, 52, 47, true);
       return { crown: colorsIn(x - 225, y - 500, 450, 285), ground: {
         gold: groundLeft.gold + groundRight.gold, edge: groundLeft.edge + groundRight.edge,
       } };

@@ -1,0 +1,82 @@
+{
+  "interface": "Codex built-in OpenAI ImageGen",
+  "model": null,
+  "modelNote": "The built-in tool does not expose a selectable model or a verifiable model variant in its result. The public Images API offers gpt-image-2.6-sunburst and gpt-image-2.6-flare; no Images API credential was configured in the task environment.",
+  "jobs": [
+    {
+      "source": "carrot-background.png",
+      "generatedFile": "exec-d28120ae-721d-405e-afb6-8e80021cbd34.png",
+      "transparentBackground": false,
+      "references": [
+        "public/assets/rabbit_home/forest.webp",
+        "public/assets/rabbit_home/cover.webp"
+      ],
+      "prompt": "Create a single widescreen 16:9 full-bleed landscape environment BACKDROP for Motion Garden, a real-time 2.5D game. Reference image 1 is the same game's dusk forest: match its rounded handmade matte clay, sculpted picture-book foliage and airy distant layers. Reference 2 is the same game's cottage artwork: borrow its tactile rounded plants and timber detail. Translate to warm soft daylight. Premium tactile miniature diorama, soft ambient occlusion, fine satin clay detail, sage/olive and eucalyptus greens, pale powder blue, honey cream, soft apricot, small creamy and peach flowers. Clear low-contrast space for large live characters and gameplay props in front. Camera fixed, front-facing landscape with slight downward view onto ground, natural low horizon near 45 percent canvas height. Use layered hills and natural color depth, subtle soft lighting from upper left. Keep all detailed vegetation outside the central playing space. Edge-to-edge, no border, no characters, no fruit, no active props, no basket, no text, icons, UI or watermark. CARROT GARDEN at warm morning. Scenic pale cloudy sky and graded distant blue-green hills, far rows of round trees and a low honey-toned split-rail fence running through the middle distance, gentle rightward winding trail BEHIND the fence and small quiet vegetable rows near the FAR left edge only. Broad even velvety sage grass playfield begins at 50% canvas height and spans the full width to the bottom. Keep x 15% through 94% below 64% height nearly empty and unobstructed, with fine natural texture and very sparse clover. Dynamic potting soil and rabbit go here. Side edge landscaping and small flowers only in midground. Horizontally balanced like a playable stage, not a narrow winding path to camera."
+    },
+    {
+      "source": "berry-background.png",
+      "generatedFile": "exec-0439f43a-0488-4bc8-a61a-ec692dcc0bc3.png",
+      "transparentBackground": false,
+      "references": [
+        "public/assets/rabbit_home/forest.webp",
+        "public/assets/rabbit_home/cover.webp"
+      ],
+      "prompt": "Create a single widescreen 16:9 full-bleed landscape environment BACKDROP for Motion Garden, a real-time 2.5D game. Reference image 1 is the same game's dusk forest: match its rounded handmade matte clay, sculpted picture-book foliage and airy distant layers. Reference 2 is the same game's cottage artwork: borrow its tactile rounded plants and timber detail. Translate to warm soft daylight. Premium tactile miniature diorama, soft ambient occlusion, fine satin clay detail, sage/olive and eucalyptus greens, pale powder blue, honey cream, soft apricot, small creamy and peach flowers. Clear low-contrast space for large live characters and gameplay props in front. Camera fixed, front-facing landscape with slight downward view onto ground, natural low horizon near 45 percent canvas height. Use layered hills and natural color depth, subtle soft lighting from upper left. Keep all detailed vegetation outside the central playing space. Edge-to-edge, no border, no characters, no fruit, no active props, no basket, no text, icons, UI or watermark. BERRY ORCHARD in mellow afternoon light. Beyond the orchard a rolling blue and sage hill country, rounded low hedgerows, small timber orchard fence at the horizon and pale soft clouds. Broad level irregular clearing of light honey-colored compacted sand occupies the lower half and covers left and right tree foot positions at x28% and x72%, y82%, and center basket x50% y88%. Grass blends gently into sand, with quiet borders and a few planted wildflowers on sidelines. NO prominent trees or vertical bushes in the midground where two live standalone trees will be placed. Keep generous horizontal negative space in the playfield."
+    },
+    {
+      "source": "apple-background.png",
+      "generatedFile": "exec-76e57eeb-45bb-41ed-b2df-53bf5376aab2.png",
+      "transparentBackground": false,
+      "references": [
+        "public/assets/rabbit_home/forest.webp",
+        "public/assets/rabbit_home/cover.webp"
+      ],
+      "prompt": "Create a single widescreen 16:9 full-bleed landscape environment BACKDROP for Motion Garden, a real-time 2.5D game. Reference image 1 is the same game's dusk forest: match its rounded handmade matte clay, sculpted picture-book foliage and airy distant layers. Reference 2 is the same game's cottage artwork: borrow its tactile rounded plants and timber detail. Translate to warm soft daylight. Premium tactile miniature diorama, soft ambient occlusion, fine satin clay detail, sage/olive and eucalyptus greens, pale powder blue, honey cream, soft apricot, small creamy and peach flowers. Clear low-contrast space for large live characters and gameplay props in front. Camera fixed, front-facing landscape with slight downward view onto ground, natural low horizon near 45 percent canvas height. Use layered hills and natural color depth, subtle soft lighting from upper left. Keep all detailed vegetation outside the central playing space. Edge-to-edge, no border, no characters, no fruit, no active props, no basket, no text, icons, UI or watermark. APPLE ORCHARD in soft pearly afternoon. Pastel blue sky, puffed ivory clouds, distant small gently repeating rows of rounded green orchard trees beyond a pale wood fence. Vary the distance and warm gold lighting, let distant foliage look slightly blue with atmospheric depth. Broad warm cream gravel courtyard or tawny lawn where live trees will stand at x27% and x73%, y64%, rabbit will move across center at y71%, basket will sit front center near y80%. Low quiet texture in this whole lower playfield. A little soft grass and white flowers only at outer sidelines. No prominent or foreground trees or baskets."
+    },
+    {
+      "source": "apple-tree.png",
+      "generatedFile": "exec-9eb20044-9067-480e-8bec-6e97d73b1ec0.png",
+      "transparentBackground": true,
+      "references": [
+        "public/assets/rabbit_home/cover.webp"
+      ],
+      "prompt": "Production Motion Garden 2.5D game sprite. The attached Rabbit Goes Home artwork is the exact clay picture-book style reference only. Use a tactile satin surface, rounded clean silhouettes, shades of sage green and eucalyptus, warm muted chestnut, subtle sculpted leaf detail and upper-left soft warm daylight. Render with actual transparent alpha outside and through holes. No white fill or border, no scene, terrain, cast shadow, letters, UI or watermark. Slightly elevated camera facing front, appropriate for a game with a mostly front-facing fixed camera. One isolated old APPLE TREE game cutout with broad branching canopy. Low sprawling fluffy round crown of sage, muted yellow and deeper green cushion-like rounded leafy sectors, crown descends to a few broad lobes at either side. Spread is about twice as wide as crown height. Wood trunk and foliage together approximately as wide as tall, with a central trunk showing in lower third, tapered rounded roots with compact footprint. Add layered petal-like sculpted leaf accents, controlled tone and fine branch highlights. Absolutely no fruits or red spots: apples are separate animated game objects. No grass, environmental floor or flowers at base."
+    },
+    {
+      "source": "clay-foreground.png",
+      "generatedFile": "exec-1dc98d1a-9203-4969-a969-c74c706d3584.png",
+      "transparentBackground": true,
+      "references": [
+        "public/assets/rabbit_home/cover.webp"
+      ],
+      "prompt": "Production Motion Garden 2.5D game sprite. The attached Rabbit Goes Home artwork is the exact clay picture-book style reference only. Use a tactile satin surface, rounded clean silhouettes, shades of sage green and eucalyptus, warm muted chestnut, subtle sculpted leaf detail and upper-left soft warm daylight. Render with actual transparent alpha outside and through holes. No white fill or border, no scene, terrain, cast shadow, letters, UI or watermark. Slightly elevated camera facing front, appropriate for a game with a mostly front-facing fixed camera. A wide landscape transparent sprite atlas of EXACTLY four disconnected individual clumps at the four quadrants, center and gutters fully empty, plenty of margin around every object. All four are rounded clay miniature garden greenery groups grounded on the same invisible floor, from a slight downward view; dense enough to read but no ground plane or shadow. Top left: a broad horizontal group of sage ferns, tall short-grass blades, three ivory daisy and small apricot flowers. Top right: separate broad grouping of olive grass, butter-yellow blossoms and creamy clover. Bottom left: separate group of coastal sage leaves and a few small coral-pink blossoms. Bottom right: separate tiny rounded mossy pebbles with tiny blue and porcelain flowers. Natural individual blades, clean silhouettes and spacious gaps. Alpha separation between all four groups; each should be wide rather than tall, each image isolated entirely within its quadrant."
+    },
+    {
+      "source": "clay-props.png",
+      "generatedFile": "exec-d18eb973-41bc-4381-b72b-23e02de5baa3.png",
+      "transparentBackground": true,
+      "references": [
+        "public/assets/rabbit_home/cover.webp"
+      ],
+      "prompt": "Production Motion Garden 2.5D game sprite. The attached Rabbit Goes Home artwork is the exact clay picture-book style reference only. Use a tactile satin surface, rounded clean silhouettes, shades of sage green and eucalyptus, warm muted chestnut, subtle sculpted leaf detail and upper-left soft warm daylight. Render with actual transparent alpha outside and through holes. No white fill or border, no scene, terrain, cast shadow, letters, UI or watermark. Slightly elevated camera facing front, appropriate for a game with a mostly front-facing fixed camera. Make a SQUARE 2x2 production sprite atlas with four disconnected objects, aligned to the centers of equal quadrants and separated by very generous empty transparent gutters. TOP LEFT: low elliptical slightly raised garden soil patch, warm umber clay earth with small soft lumps and shallow dark oval planting hole exactly at center; wide roughly 3.5:1 footprint like a flat mound, visible from 22 degrees above, no greens or carrot. TOP RIGHT: empty open honey reed wicker basket with one rounded arch handle behind the opening, rounded broad body, generous oval opening in the top half below the handle, woven wicker texture with strong silhouette. BOTTOM LEFT: one single plump deep coral raspberry (made of rounded drupelets) with just a tiny sage calyx and short stem, clear icon silhouette but tactile clay shading. BOTTOM RIGHT: a short wide horizontal rounded honey-timber raised garden step made of flat joined planks with softly beveled edges, miniature 3:1 top footprint with a modest but visible front fascia. Use the same camera angle above the ground for all. No detached pieces outside each object's compact silhouette."
+    },
+    {
+      "source": "berry-left-final.png",
+      "generatedFile": "exec-36ebd0e8-b1a0-48ce-852b-233829788c65.png",
+      "transparentBackground": true,
+      "references": [
+        "public/assets/rabbit_home/forest.webp"
+      ],
+      "prompt": "Create a single full-height game sprite of a decorative broadleaf tree in a premium handmade clay miniature, using the attached game's forest only as style reference. This is an ornamental woodland shade tree with a completely plain-green foliage canopy. The only two colors are muted green leaf clusters and walnut wood, with subtle tonal variation. Rounded little individual veined leaves and beautifully sculpted organic shapes. Soft daytime top-left illumination. Actual transparent alpha, including holes between branches. No scene, ground, props, decorations, or text. Center upright trunk around exact x=50%, straight exposed single trunk in the lower half about 12-14 percent of canopy width, branch higher up into a broad rounded spreading crown that fills the upper half. Compact root flare at bottom and clear vertical cylindrical lower bark unobscured. Fully visible with clean margins. Tree canopy is made entirely of green leaves. A subtly asymmetric spreading honey walnut tree; the upper crown leans very slightly left, lower trunk remains centered. Olive sage foliage."
+    },
+    {
+      "source": "berry-right-final.png",
+      "generatedFile": "exec-fae6979e-bac3-46c4-b2f2-0df13838e571.png",
+      "transparentBackground": true,
+      "references": [
+        "public/assets/rabbit_home/forest.webp"
+      ],
+      "prompt": "Create a single full-height game sprite of a decorative broadleaf tree in a premium handmade clay miniature, using the attached game's forest only as style reference. This is an ornamental woodland shade tree with a completely plain-green foliage canopy. The only two colors are muted green leaf clusters and walnut wood, with subtle tonal variation. Rounded little individual veined leaves and beautifully sculpted organic shapes. Soft daytime top-left illumination. Actual transparent alpha, including holes between branches. No scene, ground, props, decorations, or text. Center upright trunk around exact x=50%, straight exposed single trunk in the lower half about 12-14 percent of canopy width, branch higher up into a broad rounded spreading crown that fills the upper half. Compact root flare at bottom and clear vertical cylindrical lower bark unobscured. Fully visible with clean margins. Tree canopy is made entirely of green leaves. A subtly asymmetric spreading golden walnut tree; the upper crown leans very slightly right, lower trunk remains centered. Sage and eucalyptus foliage."
+    }
+  ]
+}

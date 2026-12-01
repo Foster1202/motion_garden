@@ -30,7 +30,7 @@ npm run build
 npm run preview
 ```
 
-`sync:assets` 同步 Rabbit atlas、rabbit3d GLB、Berry 圖層、Carrot Pull 七張 PNG／metadata，以及 MediaPipe WASM。`sync:mediapipe` 可單獨同步 WASM，並驗證模型 SHA256。Runtime 只讀 public 資產，不讀 model 目錄。
+`sync:assets` 同步 Rabbit atlas、rabbit3d GLB、各遊戲的傳統資產、[日間黏土圖層](docs/clay-garden-art.md)及 MediaPipe WASM。`sync:mediapipe` 可單獨同步 WASM，並驗證模型 SHA256。Runtime 從 public 目錄讀取資產。
 
 ## 低效能模式
 

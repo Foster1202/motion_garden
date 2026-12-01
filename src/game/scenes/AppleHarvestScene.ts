@@ -64,6 +64,8 @@ export class AppleHarvestScene extends Phaser.Scene {
 
   constructor() { super('AppleHarvest'); }
 
+  preload() { AppleOrchardView.preload(this); }
+
   create() {
     this.phase = 'loading';
     this.clockStarted = this.skipDelta = this.dead = false;

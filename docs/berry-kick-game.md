@@ -20,21 +20,21 @@
 - `berry/BerryRabbitView.ts`：Three.js → Phaser CanvasTexture 橋接。
 - `berry/berryConfig.ts`：同側目標連續上限、冷卻、收腿／伸腿門檻、圖層及樹木布局。
 
-## Blender 資產
+## 場景資產
+
+遊戲目前載入[日間黏土美術](clay-garden-art.md)的六張 WebP，包括獨立的左右樹、紅莓和籃子。舊 Blender PNG 保留，供重建及回退。
 
 `model/scripts/blender/create_berry_assets.py` 建立 `model/assets/blender/scenes/berry_garden.blend`，渲染到 `model/dist/berry_kick/`；`npm run sync:assets` 同步到 `public/assets/berry_kick/`。
 
 | PNG | 尺寸 | 內容 |
 | --- | --- | --- |
 | berry_background | 1600×900 | 山坡、草地、小路 |
-| berry_tree_left / right | 400×560 | 木質樹幹、樹枝、樹冠及樹葉；沒有烘焙莓果 |
-| berry | 128×128 | 獨立紅莓 |
-| berry_basket | 400×320 | 木籃 |
+| berry_tree_left / right | 800×1120 | 木質樹幹、樹枝、樹冠及樹葉 |
+| berry | 256×256 | 獨立紅莓 |
+| berry_basket | 800×640 | 木籃 |
 | berry_foreground | 1600×900 | 透明花草前景 |
 
-樹幹 normalized rectangle 為 `[.455,.45,.09,.52]`。場景把樹縮放成380×470，底部中心定位；碰撞區由相同圖像尺寸換算。莓果以獨立 Phaser Image 附在各樹容器，命中後脫離容器，落下、彈跳、移入籃子。Tweens 無強烈閃光。左右樹的清單互不影響。
-
-本次依照文字指定的溫暖花園、木質、紅莓、花草方向製作；本輪未取得可讀取的 Dewdrop Berries 圖片，沒有聲稱逐像素仿照參考圖。
+場景把樹縮放成 380×470，底部中心定位。現行的樹幹碰撞區以樹木顯示尺寸換算，寬 13%、高 55%，由樹腳底部向上延伸。莓果以獨立 Phaser Image 附在各樹容器，命中後脫離容器，落下、彈跳、移入籃子。左右樹的果實清單互相獨立。
 
 ## 攝像頭參考與左右移動
 

@@ -20,6 +20,9 @@ interface BerryEffect {
   duration: number;
 }
 
+const berryArtUrl = (name: typeof BERRY_ASSETS[number]) =>
+  `${import.meta.env.BASE_URL}assets/clay_garden/berry/${berryFile(name, 'webp')}`;
+
 const TARGET_LABEL = { left: '左', right: '右' } as const;
 
 export class BerryKickScene extends Phaser.Scene {
@@ -57,7 +60,7 @@ export class BerryKickScene extends Phaser.Scene {
   constructor() { super('BerryKick'); }
   preload() {
     for (const name of BERRY_ASSETS) if (!this.textures.exists(berryKey(name)))
-      this.load.image(berryKey(name), `${import.meta.env.BASE_URL}assets/berry_kick/${berryFile(name)}`);
+      this.load.image(berryKey(name), berryArtUrl(name));
   }
   create() {
     this.audio = new AudioManager('berry');
@@ -148,7 +151,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.ui.render(`<header class="berry-hud"><div class="berry-title"><span class="berry-eyebrow">動態花園</span><h1>莓果大豐收</h1></div>
       <div class="berry-target" data-berry-target hidden><span>目標樹</span><strong class="berry-target-direction"><span class="berry-target-arrow" aria-hidden="true">➜</span><span data-berry-target-label></span></strong></div>
       <div class="berry-hud-controls"><div class="berry-timer" data-berry-timer><span>剩餘時間</span><strong data-berry-time role="timer">${this.formatTime(this.round.remainingMs)}</strong></div>
-      <div class="berry-score" aria-live="polite"><img src="${import.meta.env.BASE_URL}assets/berry_kick/berry.png" alt="">收集 <b data-berry-score>0</b></div>
+      <div class="berry-score" aria-live="polite"><img src="${berryArtUrl('berry')}" alt="">收集 <b data-berry-score>0</b></div>
       <button class="button secondary" data-action="pause">暫停</button><button class="button quiet" data-action="home">主頁</button></div></header>
       <div class="berry-effects" data-berry-effects aria-hidden="true"></div>
       <p class="berry-hint" data-berry-hint role="status"></p>
@@ -377,7 +380,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.audio.playVoice('complete');
     this.clearAnimations();
     this.ui.text('[data-berry-hint]', '挑戰完成！');
-    this.ui.dialog(`<div class="berry-result-art" aria-hidden="true"><img src="${import.meta.env.BASE_URL}assets/berry_kick/berry.png" alt=""></div>
+    this.ui.dialog(`<div class="berry-result-art" aria-hidden="true"><img src="${berryArtUrl('berry')}" alt=""></div>
       <h2 id="dialog-title">挑戰完成！</h2>
       <div class="berry-result-total"><span>本局收集莓果</span><strong data-berry-result-score>${this.round.score}</strong><span>顆</span></div>
       <p class="berry-result-duration">挑戰時長 <b data-berry-result-duration>${this.round.durationMs / 1000} 秒</b></p>

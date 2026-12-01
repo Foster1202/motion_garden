@@ -32,7 +32,10 @@ export const CARROT_PULL_FULL_SCENE_LAYERS = ['backgroundFar', 'backgroundMid', 
 
 export function getCarrotPullAssetUrl(layer: CarrotPullLayer, baseUrl = import.meta.env?.BASE_URL ?? './') {
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;
-  return `${base}assets/carrot_pull/${CARROT_PULL_LAYERS[layer].file}`;
+  const { file } = CARROT_PULL_LAYERS[layer];
+  if (layer === 'carrot') return `${base}assets/carrot_pull/${file}`;
+
+  return `${base}assets/clay_garden/carrot/${file.replace(/\.png$/, '.webp')}`;
 }
 
 export function preloadCarrotPullAssets(scene: Phaser.Scene) {

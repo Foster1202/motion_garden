@@ -44,6 +44,9 @@ const TEXTURE_HEIGHT = 630;
 const VIEWPORT = { x: 0, y: 0, width: GAME_WIDTH, height: GAME_HEIGHT };
 const TAKE_SECONDS = .23;
 const WALK_SPEED = 8;
+const ILLUSTRATIONS = ['background', 'foreground', 'tree', 'basket', 'basket-front'] as const;
+type Illustration = (typeof ILLUSTRATIONS)[number];
+const illustrationKey = (name: Illustration) => `apple-orchard-${name}`;
 
 export class AppleOrchardView {
   private readonly abort = new AbortController();
@@ -54,7 +57,9 @@ export class AppleOrchardView {
   private overlay?: ThreeOverlay;
   private orchard?: AppleOrchardEnvironment;
   private tracker?: RabbitHandTracker;
+  private backdrop?: Phaser.GameObjects.Image;
   private image?: Phaser.GameObjects.Image;
+  private foreground?: Phaser.GameObjects.Image;
   private texture?: Phaser.Textures.CanvasTexture;
   private hands?: HandGripSample;
   private pickContact?: PickContact;
@@ -70,6 +75,25 @@ export class AppleOrchardView {
   private destroyed = false;
 
   constructor(private readonly scene: Phaser.Scene, private readonly onFailure: () => void) {}
+
+  static preload(scene: Phaser.Scene) {
+    for (const name of ILLUSTRATIONS) {
+      const key = illustrationKey(name);
+      if (!scene.textures.exists(key)) scene.load.image(key, `${import.meta.env.BASE_URL}assets/clay_garden/apple/${name}.webp`);
+    }
+  }
+
+  private illustration(name: Illustration) {
+    const key = illustrationKey(name);
+    if (!this.scene.textures.exists(key)) return undefined;
+    const image = this.scene.textures.get(key).getSourceImage();
+    return image instanceof HTMLImageElement && image.naturalWidth ? image : undefined;
+  }
+
+  private scenePicture(name: 'background' | 'foreground', depth: number) {
+    if (!this.illustration(name)) return undefined;
+    return this.scene.add.image(0, 0, illustrationKey(name)).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT).setDepth(depth);
+  }
 
   async load(): Promise<boolean> {
     let rabbit: Rabbit3D | undefined;
@@ -89,17 +113,26 @@ export class AppleOrchardView {
       overlay.camera.position.set(0, 5.58, 18);
       overlay.camera.lookAt(0, 2.63, 0);
       overlay.camera.updateProjectionMatrix();
+      overlay.camera.updateMatrixWorld();
 
       // The shared rigid-arm rabbit is mirrored so anatomical left stays on the player's left.
       this.rabbitScale = MathUtils.clamp(rabbit.pixelsPerUnit * .91, 74, 92) / P;
       rabbit.pivot.scale.set(-this.rabbitScale, this.rabbitScale, this.rabbitScale);
       rabbit.pivot.position.y = -rabbit.bounds.min.y * this.rabbitScale;
       this.tracker = new RabbitHandTracker(rabbit);
-      this.orchard = new AppleOrchardEnvironment();
+      this.backdrop = this.scenePicture('background', -1);
+      this.orchard = new AppleOrchardEnvironment({
+        camera: overlay.camera,
+        backdrop: Boolean(this.backdrop),
+        tree: this.illustration('tree'),
+        basket: this.illustration('basket'),
+        basketFront: this.illustration('basket-front'),
+      });
       overlay.scene.add(this.orchard.root);
       const { width, height } = overlay.renderSize;
       this.texture = this.scene.textures.createCanvas(this.textureKey, width, height)!;
       this.image = this.scene.add.image(0, 0, this.textureKey).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
+      this.foreground = this.scenePicture('foreground', 1);
       this.update(0, { x: 0, target: null, pose: neutralRabbitPose() });
       return true;
     } catch (error) {
@@ -300,7 +333,9 @@ export class AppleOrchardView {
     this.destroyed = true;
     this.abort.abort();
     this.tracker?.dispose();
+    this.backdrop?.destroy();
     this.image?.destroy();
+    this.foreground?.destroy();
     if (this.scene.textures.exists(this.textureKey)) this.scene.textures.remove(this.textureKey);
     if (this.orchard) {
       this.orchard.root.traverse(object => { if (object instanceof InstancedMesh) object.dispose(); });

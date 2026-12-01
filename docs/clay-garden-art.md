@@ -1,0 +1,47 @@
+# 動態花園 · 日間黏土場景
+
+2026-12-01 將拔蘿蔔、莓果大豐收及摘蘋果換成同一套 2.5D 黏土繪本美術。以阿兔回家的 `forest.webp` 和 `cover.webp` 為參考，沿用柔和的遠景層次、圓葉、木紋和霧面質感。三個日間場景分別以青綠菜園、蜂蜜色林間空地和暖杏色果園呈現。圖片沒有文字或介面元素。
+
+## 來源和重建
+
+- 使用 Codex 內建的 OpenAI ImageGen。此介面無可選模型欄位，回傳也沒有可核對的模型或快照版本。官方 Images API 列出 `gpt-image-2.6-sunburst` 和 `gpt-image-2.6-flare`，本次環境沒有可使用的 Images API 憑證。
+- [原始 PNG 與生圖記錄](../model/assets/illustrated/clay_garden/source/) 包含八張採用的原圖。[`generation.json`](../model/assets/illustrated/clay_garden/source/generation.json) 逐張記錄原提示詞、參考圖、透明背景請求和產出識別碼。內建介面沒有暴露 seed 或品質數值。
+- `python3 model/scripts/prepare_clay_garden.py` 使用 Pillow 9.4 或以上，重建按原遊戲座標裁切的 WebP 及 SHA-256 清單。背景和大尺寸樹圖以品質 90 編碼，細小透明物件和前景使用無損 WebP。透明圖保留 alpha，裁切時收掉半透明雜點。常規建置和同步直接使用已提交的 WebP。
+- `npm run sync:assets` 驗證清單及內容雜湊後，將 `model/assets/illustrated/clay_garden/runtime/` 同步到 `public/assets/clay_garden/`。傳統 Carrot 和 Berry PNG 仍在各自的來源與同步目錄。舊 Blender 建置輸出仍只更新原資產群組。
+
+## 素材清單
+
+| 遊戲 | WebP | 像素與用途 |
+| --- | --- | --- |
+| 拔蘿蔔 | `carrot/background_far`、`background_mid` | 各 1920×1080。遠丘、天空與帶 alpha 的中景圍欄、菜圃和草地。 |
+| 拔蘿蔔 | `carrot/platform`、`foreground` | 各 1920×1080。鍵盤木台與獨立前景花草。3D 攝像頭玩法沿用地面種植。 |
+| 拔蘿蔔 | `carrot/soil_patch`、`basket` | 各 512×512。土面保留裁切遮擋，柳編籃的開口對準既有入籃終點。蘿蔔 PNG 和 GLB 沿用原資產。 |
+| 莓果大豐收 | `berry/berry_background`、`berry_foreground` | 各 1600×900。前景透明，空地留出站位、樹幹與果實落地空間。 |
+| 莓果大豐收 | `berry/berry_tree_left`、`berry_tree_right` | 各 800×1120。兩張獨立透明樹圖，不含莓果，輪廓取自各圖 alpha。 |
+| 莓果大豐收 | `berry/berry`、`berry_basket` | 256×256 和 800×640。紅莓逐個繪製，可隨樹搖動、掉落和補回。 |
+| 摘蘋果 | `apple/background`、`foreground` | 各 1600×900。由 Phaser 放在 Three.js 畫布兩側。 |
+| 摘蘋果 | `apple/tree` | 1040×1150。透明果樹使用同一圖的左右構圖，樹冠外輪廓隨既有目標亮度。獨立蘋果和支撐枝條沿用 Three.js。 |
+| 摘蘋果 | `apple/basket`、`basket-front` | 各 384×320。前籃唇與籃身用兩個深度平面，讓落入的 3D 蘋果受前唇遮擋。 |
+
+## 對位與回退
+
+- 拔蘿蔔整幅圖層以中心原點縮放到 1600×900。土面種植基準在源圖 `(256,247)` 一帶，原有前土唇切線在源圖 `y=220`。籃口的 Sprite 入籃中心為場景 `(1245,637.5)`。使用原有地面裁切、手掌抓取、兔腳及籃子座標。
+- 莓果樹維持底部中心 `(440,735)` 和 `(1160,735)`，各顯示為 380×470。樹幹判定寬 49.4、高 258.5 場景像素。莓果錨點、樹搖、足部投影和判定使用原程式。
+- 蘋果樹左圖的場景矩形為 `(38,178,520,575)`，右圖繞場景中心鏡射。籃身和前唇共用 `(704,647,192,160)`，蘋果世界座標、手掌投影、入籃點、樹區和籃區沿用原值。
+- 回退拔蘿蔔或莓果時，可把各自的載入 URL 指回 `assets/carrot_pull/` 或 `assets/berry_kick/`。蘋果場景保留程序繪製版本，載入不到對應的新背景、樹或成對籃圖時會採用原場景元素。
+
+## 瀏覽器驗收
+
+2026-12-01 使用 Playwright 驅動本機 Chrome 158。兩個 production build 均用 1600×900、相同鍵盤開局和左側目標截取前後畫面，檢查了透明前景、樹幹與樹冠高亮、兔腳與土面、持果及籃口遮擋。兩張主頁截圖逐字節相同。前後截圖及各套件 JSON 由 Codex 任務保留。莓果畫面的像素斷言以實際樹根 alpha 排除正常金邊，仍會偵測額外的地面光環。
+
+| 指令 | 結果 |
+| --- | --- |
+| `npm run sync:assets` | 通過。17 張 WebP 和清單與來源逐檔相同。 |
+| `npm run typecheck`、`npm test`、`npm run build` | 通過。481 個單元測試。 |
+| `npm run qa:carrot-game` | 通過。開發 30 項，production 8 項。覆蓋鍵盤、合成攝像頭、五次拉取、抓取及入籃、暫停及 Sprite 回退。 |
+| `npm run qa:berry` | 通過。15 項，含 60 秒正常時鐘、目標切換、左右正確及錯誤命中、搖樹掉果、計分和結算。 |
+| `npm run qa:berry-camera` | 通過。18 項，含 Full／Partial Tracking、變形後兔腳實際投影、碰樹、追蹤中斷、恢復及攝像頭資源釋放。 |
+| `npm run qa:apple` | 通過。23 項，含 90 秒正常時鐘、左右目標和錯樹、採摘、手持、入籃、暫停、結算及合成攝像頭。 |
+| `npm run qa:desktop-layout`、`npm run qa:rabbit-home` | 各通過 9 項，含窄桌面、阿兔回家 120 步全程、過橋、結算及攝像頭拒絕回退。 |
+
+常規遊玩沒有頁面錯誤。拔蘿蔔的故障注入觸發預期的 WebGL／GLB 回退警告，莓果合成攝像頭套件有一則 Chrome Canvas2D 讀取效能提示。測試使用虛擬攝像頭和合成姿勢，真人攝像頭、實體低性能裝置、Safari 和 Firefox 尚未驗證。
