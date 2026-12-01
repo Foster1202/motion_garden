@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { SceneLayerGroup } from '../art/SceneLayerGroup';
 import { Basket } from '../art/Basket';
 import { CARROT_PULL_LAYERS, CarrotPullAssetKeys, getMissingCarrotPullAssets } from '../assets/carrotPullAssets';
-import { CARROT_PULL_DEPTHS, RABBIT_SCALE, CARROT_SCALE, CARRIED_CARROT_ANGLE, SOIL_SCALE, RABBIT_FOOT_POSITION, PLANTED_CARROT, SOIL_POSITION, SOIL_FRONT_START_Y, BASKET_DROP_TARGET } from '../assets/carrotPullLayout';
+import { CARROT_PULL_DEPTHS, RABBIT_SCALE, CARROT_SCALE, CARRIED_CARROT_ANGLE, SOIL_SCALE, RABBIT_FOOT_POSITION, PLANTED_CARROT, SOIL_POSITION, SOIL_FRONT_START_Y, getBasketCarrotPlacement } from '../assets/carrotPullLayout';
 import { RabbitCharacter } from '../characters/RabbitCharacter';
 import { Carrot } from '../art/Carrot';
 import { MotionInputController } from '../input/MotionInputController';
@@ -179,11 +179,12 @@ export class CarrotPullScene extends Phaser.Scene {
   private renderModeChanged(preview: boolean) {
     const wasGameplay = this.gameplayRendering;
     this.gameplayRendering = this.rabbit3d?.isGameplay ?? false;
+    if (this.gameplayRendering && !wasGameplay) this.resetSpriteCarrot();
     this.ui.root.classList.toggle('rabbit-preview', preview && !this.gameplayRendering);
     this.ui.root.classList.toggle('carrot-3d-game', this.gameplayRendering);
     this.ui.root.dataset.carrotRender = !preview ? 'sprite' : this.gameplayRendering ? '3d-game' : '3d-debug';
     const hideSpriteCarrot = preview && (this.gameplayRendering || DEV_CARROT_GRAB_DEBUG);
-    this.carrot.root.setVisible(!hideSpriteCarrot);
+    this.carrot.root.setVisible(!hideSpriteCarrot && this.model.state !== 'COMPLETE');
     this.soil.setVisible(!hideSpriteCarrot);
     this.soilBack.setVisible(!this.gameplayRendering);
     this.garden.layers.find(layer => layer.name === 'platform')?.setVisible(!this.gameplayRendering);
@@ -316,13 +317,13 @@ export class CarrotPullScene extends Phaser.Scene {
     }
     if (state === 'NEXT_ROUND' || state === 'READY') {
       this.successPhase = null;
-      this.attached = false;
-      this.carrot.root.setPosition(PLANTED_CARROT.x, PLANTED_CARROT.y).setAlpha(1).setAngle(0).setDepth(CARROT_PULL_DEPTHS.plantedCarrot);
+      this.resetSpriteCarrot();
       this.soil.setVisible(true);
       this.rabbit.playIdle();
     }
     if (state === 'COMPLETE') {
       this.attached = false;
+      this.tweens.killTweensOf(this.carrot.root);
       this.carrot.root.setAlpha(0);
       this.rabbit.playIdle();
       this.complete();
@@ -467,10 +468,18 @@ export class CarrotPullScene extends Phaser.Scene {
 
   private releaseCarrot() {
     this.attached = false;
+    const { x, y, angle, scale } = getBasketCarrotPlacement(this.model.score);
     this.tweens.add({
-      targets: this.carrot.root, x: BASKET_DROP_TARGET.x, y: BASKET_DROP_TARGET.y, angle: -15, alpha: 0,
+      targets: this.carrot.root, x, y, angle, scale,
       duration: REDUCED_MOTION ? 100 : 450, ease: 'Sine.InOut',
     });
+  }
+
+  private resetSpriteCarrot() {
+    this.attached = false;
+    this.tweens.killTweensOf(this.carrot.root);
+    this.carrot.root.setPosition(PLANTED_CARROT.x, PLANTED_CARROT.y).setScale(CARROT_SCALE)
+      .setAlpha(1).setAngle(0).setDepth(CARROT_PULL_DEPTHS.plantedCarrot);
   }
 
   private followHands() {
@@ -512,7 +521,7 @@ export class CarrotPullScene extends Phaser.Scene {
       grip: this.carrot.gripWorld(), attachmentBlend: this.attachmentBlend.remaining,
       carrotOrigin: { x: this.carrot.vegetable.originX, y: this.carrot.vegetable.originY },
       carrotScale: this.carrot.root.scaleX, soil: { x: this.soil.x, y: this.soil.y, scale: this.soil.scaleX, visible: this.soil.visible },
-      basket: { x: this.basket.image.x, y: this.basket.image.y, scale: this.basket.image.scaleX, dropTarget: BASKET_DROP_TARGET },
+      basket: this.basket.snapshot(),
       layers: this.garden.layers.map(layer => ({ name: layer.name, key: layer.texture.key, x: layer.x, y: layer.y, scaleX: layer.scaleX, scaleY: layer.scaleY, originX: layer.originX, originY: layer.originY, depth: layer.depth })),
       missingAssets: getMissingCarrotPullAssets(this),
       input: this.motion.getStatus?.(),

@@ -10,8 +10,14 @@ import { CARROT_GAME_CONFIG as CONFIG } from './carrotGameConfig';
 export type CarrotGamePhase = 'PLANTED' | 'REACHING' | 'ALIGNING' | 'ATTACHED'
   | 'LIFTING' | 'TRANSFERRING' | 'HARVESTED' | 'COMPLETE' | 'UNAVAILABLE';
 
+interface BasketPlacement {
+  position: Vector3;
+  rotation: Quaternion;
+  scale: number;
+}
+
 export interface CarrotPull3DOptions {
-  basketTarget: Vector3;
+  basketTarget: () => BasketPlacement;
   onHarvestComplete: () => void;
   onAssistanceUnavailable?: (reason: string) => void;
 }
@@ -34,7 +40,7 @@ export class CarrotPull3DCoordinator {
   private readonly transferRotation = new Quaternion();
   private readonly previousGrip = new Vector3();
   private readonly bodyRestRotation: Quaternion;
-  private readonly basketTarget: Vector3;
+  private transferEnd!: BasketPlacement;
   private paused = false;
   private trackingReliable = true;
   private disposed = false;
@@ -55,8 +61,6 @@ export class CarrotPull3DCoordinator {
   constructor(private readonly rabbit: Rabbit3D, private readonly carrot: Carrot3D,
     private readonly tracker: RabbitHandTracker, private readonly options: CarrotPull3DOptions) {
     if (rabbit.rig.version !== 'v3') throw new Error('3D carrot gameplay requires the V3 rabbit rig');
-    if (!options.basketTarget.toArray().every(Number.isFinite)) throw new Error('Invalid basket target');
-    this.basketTarget = options.basketTarget.clone();
     const rig = rabbit.rig;
     this.reachPitch = rig.armControl === 'shoulder' ? CONFIG.shoulderOnlyReachPitch : CONFIG.reach.bodyPitch;
     rabbit.model.updateWorldMatrix(true, true);
@@ -194,6 +198,9 @@ export class CarrotPull3DCoordinator {
     this.recordStep();
     this.carrot.setSoilClippingHeight(this.soilOcclusion ? this.soilWorldY : null);
     if (this.phase === 'LIFTING' && this.pullProgress >= 1 && this.attachment.snapshot().attachmentError < .01) {
+      const { position, rotation, scale } = this.options.basketTarget();
+      if (!position.toArray().every(Number.isFinite)) throw new Error('Invalid basket target');
+      this.transferEnd = { position: position.clone(), rotation: rotation.clone(), scale };
       this.attachment.release();
       this.phase = 'TRANSFERRING';
       this.transferElapsed = 0;
@@ -275,9 +282,10 @@ export class CarrotPull3DCoordinator {
 
   private updateTransfer(): void {
     const progress = smooth(this.transferElapsed / CONFIG.transferSeconds);
-    const target = this.transferStart.clone().lerp(this.basketTarget, progress);
+    const target = this.transferStart.clone().lerp(this.transferEnd.position, progress);
     target.y += Math.sin(progress * Math.PI) * CONFIG.basketArcHeight;
-    const rotation = this.transferRotation.clone().slerp(new Quaternion(), progress);
+    const rotation = this.transferRotation.clone().slerp(this.transferEnd.rotation, progress);
+    this.carrot.setScale(MathUtils.lerp(CONFIG.carrotScale, this.transferEnd.scale, progress));
     this.carrot.setGripWorld(target, rotation);
     if (this.soilOcclusion && (this.carrotBottom() >= this.soilWorldY
       || Math.abs(target.x - this.plantedGrip.x) > .6)) this.soilOcclusion = false;

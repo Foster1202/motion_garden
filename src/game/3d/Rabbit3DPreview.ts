@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
-import { Quaternion, Vector3 } from 'three';
+import { MathUtils, Quaternion, Vector3 } from 'three';
 import type { RabbitCharacter } from '../characters/RabbitCharacter';
-import { BASKET_DROP_TARGET, CARROT_PULL_DEPTHS, PLANTED_CARROT } from '../assets/carrotPullLayout';
+import { CARROT_LEAF_HEIGHT } from '../assets/carrotPullAssets';
+import { CARROT_PULL_DEPTHS, PLANTED_CARROT, getBasketCarrotPlacement } from '../assets/carrotPullLayout';
 import { Rabbit3D } from './Rabbit3D';
 import { RabbitWorldMotion } from './RabbitWorldMotion';
 import { ThreeOverlay, CARROT_GAME_VIEWPORT, CARROT_GRAB_VIEWPORT, RABBIT_VIEWPORT, phaserToRabbitWorld, rabbitWorldToPhaser } from './ThreeOverlay';
@@ -166,9 +167,17 @@ export class Rabbit3DPreview {
         this.overlay.scene.add(this.carrot.root);
         this.handTracker = new RabbitHandTracker(rabbit);
         if (purpose === 'game') {
-          const basket = phaserToRabbitWorld(BASKET_DROP_TARGET.x, BASKET_DROP_TARGET.y, rabbit.pixelsPerUnit);
+          const leafHeight = this.carrot.bounds.max.y - this.carrot.gripWorld().y;
           this.coordinator = new CarrotPull3DCoordinator(rabbit, this.carrot, this.handTracker, {
-            basketTarget: new Vector3(basket.x, basket.y, 1),
+            basketTarget: () => {
+              const slot = getBasketCarrotPlacement(this.score);
+              const basket = phaserToRabbitWorld(slot.x, slot.y, rabbit.pixelsPerUnit);
+              return {
+                position: new Vector3(basket.x, basket.y, 1),
+                rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), MathUtils.degToRad(-slot.angle)),
+                scale: slot.scale * CARROT_LEAF_HEIGHT / (leafHeight * rabbit.pixelsPerUnit),
+              };
+            },
             onHarvestComplete: () => {
               if (generation === this.generation && !this.destroyed) this.onHarvestComplete?.();
             },

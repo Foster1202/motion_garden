@@ -29,7 +29,7 @@ async function fixture(completeAutomatically = true, basketTarget = new Vector3(
   const model = new CarrotRound();
   let callbacks = 0, unavailable = 0;
   const game = new CarrotPull3DCoordinator(rabbit, carrot, tracker, {
-    basketTarget,
+    basketTarget: () => ({ position: basketTarget, rotation: new Quaternion(), scale: CONFIG.carrotScale }),
     onHarvestComplete: () => {
       callbacks++;
       if (completeAutomatically && model.completeCelebration()) game.onRoundState(model.state);
@@ -546,11 +546,14 @@ test('Alignment is interpolated and quantified below the maximum allowed visual 
   f.dispose();
 });
 
-test('Basket target validation and source-object copies prevent invalid or drifting transfers', async () => {
-  const f = await fixture();
-  assert.throws(() => new CarrotPull3DCoordinator(f.rabbit, f.carrot, f.tracker,
-    { basketTarget: new Vector3(NaN, 0, 0), onHarvestComplete: () => {} }), /basket/);
-  f.dispose();
+test('Invalid basket targets are rejected before starting a transfer', async () => {
+  const f = await fixture(false, new Vector3(NaN, 0, 0));
+  try {
+    f.attach(); f.succeed();
+    assert.throws(() => f.driveUntil(() => f.game.snapshot().phase === 'TRANSFERRING', standing, 0), /basket/);
+    assert.equal(f.game.snapshot().phase, 'LIFTING');
+    assert.equal(f.callbacks, 0);
+  } finally { f.dispose(); }
 });
 
 test('Changing the caller basket vector cannot redirect an in-progress harvest', async () => {
@@ -558,6 +561,7 @@ test('Changing the caller basket vector cannot redirect an in-progress harvest',
   const f = await fixture(false, target);
   try {
     f.attach(); f.succeed();
+    f.driveUntil(() => f.game.snapshot().phase === 'TRANSFERRING', standing, 0);
     target.set(-5, 8, -2);
     f.driveUntil(() => f.callbacks === 1, standing, 0);
     close(f.carrot.gripWorld(), new Vector3(3.8, .5, .7));

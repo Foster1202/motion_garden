@@ -11,7 +11,7 @@ const sceneLayers = ['background_far', 'background_mid', 'platform', 'foreground
 const sceneMetadataFile = 'carrot_scene_assets.json';
 const claySource = path.join(root, 'model/assets/illustrated/clay_garden/runtime');
 const clayFiles = [
-  ...['background_far', 'background_mid', 'platform', 'foreground', 'soil_patch', 'basket'].map(name => `carrot/${name}.webp`),
+  ...['background_far', 'background_mid', 'platform', 'foreground', 'soil_patch', 'basket', 'basket-front'].map(name => `carrot/${name}.webp`),
   ...['background', 'foreground', 'tree_left', 'tree_right', 'basket'].map(name => `berry/berry_${name}.webp`),
   'berry/berry.webp',
   ...['background', 'foreground', 'tree', 'basket', 'basket-front'].map(name => `apple/${name}.webp`),

@@ -80,6 +80,17 @@ def shade(plate, ellipses):
     return Image.alpha_composite(plate.convert("RGBA"), shade_layer)
 
 
+def carrot_basket_front(basket):
+    # Follow the upper edge of the near wicker rim in the 512px basket plate.
+    rim = [(0, 209), (106, 211), (120, 217), (136, 229), (176, 238), (205, 245),
+           (256, 247), (305, 245), (350, 236), (370, 229), (390, 214), (512, 210)]
+    mask = Image.new("L", basket.size)
+    ImageDraw.Draw(mask).polygon([*rim, (512, 512), (0, 512)], fill=255)
+    front = basket.copy()
+    front.putalpha(ImageChops.multiply(basket.getchannel("A"), mask.filter(ImageFilter.GaussianBlur(.65))))
+    return front
+
+
 def carrot(soil, basket, platform, plants):
     plate = ImageOps.fit(original("carrot-background"), CARROT_SIZE, RESAMPLE)
     w, h = CARROT_SIZE
@@ -97,7 +108,9 @@ def carrot(soil, basket, platform, plants):
     write("carrot/foreground", foreground(CARROT_SIZE, [(0, -26, 1109, 372), (2, 1614, 1094, 328),
                                                         (3, 409, 1052, 145)], plants), alpha=True)
     write("carrot/soil_patch", sprite((512, 512), soil, (84, 208, 420, 307)), alpha=True)
-    write("carrot/basket", sprite((512, 512), basket, (82, 61, 430, 385)), alpha=True)
+    basket_plate = sprite((512, 512), basket, (82, 61, 430, 385))
+    write("carrot/basket", basket_plate, alpha=True)
+    write("carrot/basket-front", carrot_basket_front(basket_plate), alpha=True)
 
 
 def tree_stamp(source, size, box, root_shift=0):

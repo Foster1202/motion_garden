@@ -2,6 +2,8 @@ import type Phaser from 'phaser';
 
 export const CARROT_PULL_DESIGN_SIZE = { width: 1920, height: 1080 } as const;
 export const CARROT_ORIGIN = { x: 0.4972858130931854, y: 0.4156215786933899 } as const;
+// Opaque leaf tip to grip in the original 512px Sprite texture.
+export const CARROT_LEAF_HEIGHT = 133;
 
 export const CarrotPullAssetKeys = {
   backgroundFar: 'carrot-pull-background-far',
@@ -11,9 +13,11 @@ export const CarrotPullAssetKeys = {
   soilPatch: 'carrot-pull-soil-patch',
   carrot: 'carrot-pull-carrot',
   basket: 'carrot-pull-basket',
+  basketFront: 'carrot-pull-basket-front',
 } as const;
 
 // Object anchors are in the authored 1920 x 1080 design space.
+const basketOrigin = { x: 0.5, y: 0.7304617464542389 } as const;
 export const CARROT_PULL_LAYERS = {
   backgroundFar: { key: CarrotPullAssetKeys.backgroundFar, file: 'background_far.png', size: [1920, 1080], origin: { x: 0.5, y: 0.5 } },
   backgroundMid: { key: CarrotPullAssetKeys.backgroundMid, file: 'background_mid.png', size: [1920, 1080], origin: { x: 0.5, y: 0.5 } },
@@ -24,7 +28,8 @@ export const CARROT_PULL_LAYERS = {
   carrot: { key: CarrotPullAssetKeys.carrot, file: 'carrot.png', size: [512, 512],
     origin: CARROT_ORIGIN, anchor: { x: 1073, y: 827 }, displayScale: 0.44 },
   basket: { key: CarrotPullAssetKeys.basket, file: 'basket.png', size: [512, 512],
-    origin: { x: 0.5, y: 0.7304617464542389 }, anchor: { x: 1494, y: 858 }, displayScale: 0.6 },
+    origin: basketOrigin, anchor: { x: 1494, y: 858 }, displayScale: 0.6 },
+  basketFront: { key: CarrotPullAssetKeys.basketFront, file: 'basket-front.webp', size: [512, 512], origin: basketOrigin },
 } as const;
 
 export type CarrotPullLayer = keyof typeof CARROT_PULL_LAYERS;

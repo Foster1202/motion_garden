@@ -50,6 +50,14 @@
       "alpha": true,
       "sha256": "faeaaf6169339207ccab90b3eafa0c827ac562fe40d40c0c1a7315c192cd13fc"
     },
+    "carrot/basket-front.webp": {
+      "size": [
+        512,
+        512
+      ],
+      "alpha": true,
+      "sha256": "ad176426f23e19b8ba13e79d79080a03f79db0371eb5bbd214aec439462bf944"
+    },
     "berry/berry_background.webp": {
       "size": [
         1600,

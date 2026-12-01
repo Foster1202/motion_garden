@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { CARROT_PULL_DEPTHS, FULL_SCENE_LAYERS, fullSceneTransform, DESIGN_WIDTH, DESIGN_HEIGHT, BASKET_DROP_TARGET, BASKET_POSITION } from '../src/game/assets/carrotPullLayout';
+import { CARROT_PULL_DEPTHS, FULL_SCENE_LAYERS, fullSceneTransform, DESIGN_WIDTH, DESIGN_HEIGHT, BASKET_POSITION, getBasketCarrotPlacement } from '../src/game/assets/carrotPullLayout';
 
 test('full scene layers share one centered transform at the design resolution', () => {
   assert.deepEqual(fullSceneTransform(DESIGN_WIDTH, DESIGN_HEIGHT), { x: 960, y: 540, scale: 1, originX: .5, originY: .5 });
@@ -9,9 +9,13 @@ test('full scene layers share one centered transform at the design resolution', 
   assert.ok(CARROT_PULL_DEPTHS.platform < CARROT_PULL_DEPTHS.rabbit);
   assert.ok(CARROT_PULL_DEPTHS.plantedCarrot < CARROT_PULL_DEPTHS.soilFront);
   assert.ok(CARROT_PULL_DEPTHS.soilFront < CARROT_PULL_DEPTHS.carriedCarrot);
-  assert.ok(CARROT_PULL_DEPTHS.basketContents < CARROT_PULL_DEPTHS.basket);
+  assert.ok(CARROT_PULL_DEPTHS.basketBack < CARROT_PULL_DEPTHS.basketContents);
+  assert.ok(CARROT_PULL_DEPTHS.basketContents < CARROT_PULL_DEPTHS.rabbit);
+  assert.ok(CARROT_PULL_DEPTHS.carriedCarrot < CARROT_PULL_DEPTHS.basketFront);
   assert.ok(CARROT_PULL_DEPTHS.foreground < CARROT_PULL_DEPTHS.hud);
-  assert.ok(BASKET_DROP_TARGET.y < BASKET_POSITION.y);
+  const placements = Array.from({ length: 5 }, (_, index) => getBasketCarrotPlacement(index));
+  assert.equal(new Set(placements.map(slot => slot.x)).size, 5);
+  assert.ok(placements.every(slot => slot.y < BASKET_POSITION.y && slot.scale > 0));
 });
 
 test('cover transform fills resized viewports without stretching or layer seams', () => {
