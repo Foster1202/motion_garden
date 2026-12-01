@@ -1,9 +1,19 @@
 import { SettingsPanel } from '../settings/SettingsPanel';
 import Phaser from 'phaser';
 import { GardenView } from '../art/GardenView';
-import { Overlay, sproutIcon, carrotIcon, appleIcon } from '../ui/Overlay';
+import { Overlay, sproutIcon } from '../ui/Overlay';
 import { HomeCoverVideo } from '../ui/HomeCoverVideo';
 import { AudioManager } from '../systems/AudioManager';
+import '../ui/gameSelection.css';
+
+const games = [
+  { action: 'carrot', scene: 'CarrotPull', title: '拔蘿蔔', description: '淺屈膝，再慢慢企起身' },
+  { action: 'berry', scene: 'BerryKick', title: '莓果大豐收', description: '左右伸腿，收集莓果！' },
+  { action: 'apple', scene: 'AppleHarvest', title: '摘蘋果', description: '伸手摘蘋果，再送返籃子' },
+  { action: 'home-game', scene: 'RabbitHome', title: '阿兔回家', description: '原地踏步，陪阿兔返屋企' },
+] as const;
+
+const selectionArt = (name: string) => `${import.meta.env.BASE_URL}assets/clay_garden/menu/${name}.webp`;
 
 export class MenuScene extends Phaser.Scene {
   private ui!: Overlay;
@@ -53,21 +63,30 @@ export class MenuScene extends Phaser.Scene {
     this.leaveHome();
     this.cameras.main.setVisible(true);
     this.ui.render(`
-      <header class="brand-bar"><span class="wordmark">${sproutIcon}動態花園</span><button class="button quiet" data-action="home">返回主頁</button></header>
-      <section class="selection" aria-labelledby="selection-title">
-        <h1 id="selection-title">今日，一齊玩啲咩？</h1>
-        <p>揀一個遊戲，同阿兔慢慢嚟。</p>
-        <div class="game-cards">
-          <button class="game-card available" data-action="carrot"><span class="card-art">${carrotIcon}</span><span class="card-title">拔蘿蔔</span><span class="card-description">淺屈膝，再慢慢企起身</span><span class="card-link">開始玩 <span aria-hidden="true">→</span></span></button>
-          <button class="game-card available" data-action="berry"><span class="card-art"><img class="berry-card-image" src="${import.meta.env.BASE_URL}assets/berry_kick/berry.png" alt=""></span><span class="card-title">莓果大豐收</span><span class="card-description">左右伸腿，收集莓果！</span><span class="card-link">開始玩 →</span></button>
-          <button class="game-card available" data-action="apple"><span class="card-art">${appleIcon}</span><span class="card-title">摘蘋果</span><span class="card-description">伸手摘蘋果，再送返籃子</span><span class="card-link">開始玩 →</span></button>
-          <button class="game-card available" data-action="home-game"><span class="card-art"><img class="home-card-image" src="${import.meta.env.BASE_URL}assets/rabbit_home/cover.webp" alt=""></span><span class="card-title">阿兔回家</span><span class="card-description">原地踏步，陪阿兔返屋企</span><span class="card-link">開始玩 →</span></button>
-        </div>
-      </section><footer class="menu-footer"><span>唔使急，享受每一下活動。</span><span>攝像頭 / 鍵盤</span></footer>`);
-    this.ui.on('berry', () => this.scene.start('BerryKick'));
-    this.ui.on('carrot', () => this.scene.start('CarrotPull'));
-    this.ui.on('apple', () => this.scene.start('AppleHarvest'));
-    this.ui.on('home-game', () => this.scene.start('RabbitHome'));
+      <div class="selection-screen">
+        <img class="selection-art" src="${selectionArt('background')}" width="1920" height="1080" alt="">
+        <header class="selection-toolbar">
+          <span class="selection-brand">${sproutIcon}動態花園</span>
+          <button type="button" class="selection-return" data-action="home"><span aria-hidden="true">←</span>返回主頁</button>
+        </header>
+        <section class="selection" aria-labelledby="selection-title">
+          <h1 id="selection-title">今日，一齊玩啲咩？</h1>
+          <p>揀一個遊戲，同阿兔慢慢嚟。</p>
+          <div class="game-cards">
+            ${games.map(({ action, title, description }) => `
+              <button type="button" class="game-card" data-action="${action}"
+                aria-labelledby="card-title-${action}" aria-describedby="card-description-${action}">
+                <span class="card-art"><img src="${selectionArt(action)}" width="680" height="594" alt=""></span>
+                <span class="card-info">
+                  <span class="card-title" id="card-title-${action}">${title}</span>
+                  <span class="card-description" id="card-description-${action}">${description}</span>
+                  <span class="card-arrow" aria-hidden="true">→</span>
+                </span>
+              </button>`).join('')}
+          </div>
+        </section>
+      </div>`);
+    for (const { action, scene } of games) this.ui.on(action, () => this.scene.start(scene));
     this.ui.on('home', () => { this.showHome(); this.ui.focus('start'); });
     this.ui.focus('carrot');
   }

@@ -137,6 +137,46 @@
       ],
       "alpha": true,
       "sha256": "c93b6ec1aef23ca9389c5a41288a08ea427e6421192ef3937bb49272e2bee3e6"
+    },
+    "menu/background.webp": {
+      "size": [
+        1920,
+        1080
+      ],
+      "alpha": false,
+      "sha256": "4fb3d711a86a0f931abf2f45356547551960d4f57079469de7e79864a0926c6a"
+    },
+    "menu/carrot.webp": {
+      "size": [
+        680,
+        594
+      ],
+      "alpha": false,
+      "sha256": "99104daa8012f64b366ff7a532d58d715ecc551534f56ba4bec7a72eab093295"
+    },
+    "menu/berry.webp": {
+      "size": [
+        680,
+        594
+      ],
+      "alpha": false,
+      "sha256": "a7c3b29bf5156be68562e2b96c740a49dae0897e7cbd96a0d635bfbcbcb36282"
+    },
+    "menu/apple.webp": {
+      "size": [
+        680,
+        594
+      ],
+      "alpha": false,
+      "sha256": "848e94109f737023158dc0194db66626620500ad8e3eae642d2f3fcd369925c6"
+    },
+    "menu/home-game.webp": {
+      "size": [
+        680,
+        594
+      ],
+      "alpha": false,
+      "sha256": "888c8b882c938651b99af3dd8438bea5dc0c9d5bb5f1a196bbad41003773c8d3"
     }
   }
 }

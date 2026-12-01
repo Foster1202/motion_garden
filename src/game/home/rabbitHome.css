@@ -333,10 +333,3 @@
 @media (prefers-reduced-motion: reduce) {
   .home-demo-walker .home-demo-left, .home-demo-walker .home-demo-right, .home-demo-shift { animation: none; }
 }
-
-.home-card-image {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  border-radius: inherit;
-}

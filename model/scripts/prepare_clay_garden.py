@@ -153,12 +153,25 @@ def apple(basket, plants):
     write("apple/basket-front", front, alpha=True)
 
 
+def menu():
+    write("menu/background", ImageOps.fit(original("menu-background"), CARROT_SIZE, RESAMPLE))
+    for source, asset, vertical_center in [
+        ("carrot", "carrot", .26),
+        ("berry", "berry", .5),
+        ("apple", "apple", .42),
+        ("home", "home-game", .13),
+    ]:
+        cover = ImageOps.fit(original(f"menu-{source}"), (680, 594), RESAMPLE, centering=(.5, vertical_center))
+        write(f"menu/{asset}", cover)
+
+
 def main():
     soil, basket, raspberry, platform = quadrants(original("clay-props"))
     plants = quadrants(original("clay-foreground"))
     carrot(soil, basket, platform, plants)
     berry(basket, raspberry, plants)
     apple(basket, plants)
+    menu()
     manifest = {"schemaVersion": 1, "styleReference": "Rabbit Goes Home", "files": files}
     (ART / "runtime" / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 

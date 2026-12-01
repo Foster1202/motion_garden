@@ -175,29 +175,6 @@ h1,h2,p {
   background:#fffbed90;
 }
 
-.brand-bar {
-  position:absolute;
-  inset:4.2% 4.7% auto;
-  display:flex;
-  align-items:center;
-  justify-content:space-between;
-  gap:1.2cqw;
-}
-
-.wordmark {
-  display:flex;
-  align-items:center;
-  gap:10px;
-  font-size:clamp(21px,1.9cqw,37px);
-  font-weight:750;
-  letter-spacing:.08em;
-}
-
-.wordmark svg {
-  width:2.4cqw;
-  min-width:30px;
-}
-
 .header-note {
   font-size:clamp(12px,1.45cqw,28px);
   color:#536951;
@@ -241,117 +218,6 @@ h1,h2,p {
 
 .home-cover-settings:hover {
   background:#fff8e3;
-}
-
-.menu-footer {
-  position:absolute;
-  inset:auto 4.7% 3.8%;
-  display:flex;
-  justify-content:space-between;
-  font-size:clamp(16px,1.35cqw,26px);
-  color:#465d42;
-}
-
-.selection {
-  position:absolute;
-  left:13%;
-  right:13%;
-  top:18%;
-  text-align:center;
-}
-
-.selection h1 {
-  font-size:clamp(28px,3cqw,57px);
-  line-height:1.35;
-}
-
-.selection>p {
-  margin-top:.45em;
-  font-size:clamp(20px,1.6cqw,31px);
-  color:var(--muted);
-}
-
-.game-cards {
-  display:grid;
-  grid-template-columns:repeat(3,1fr);
-  gap:2cqw;
-  margin-top:2.5cqw;
-}
-
-.game-card {
-  display:flex;
-  flex-direction:column;
-  align-items:center;
-  border-radius:24px;
-  border:2px solid #bfc9a6;
-  background:#f6f4e8ed;
-  padding:1.8cqw 1cqw 1.5cqw;
-  box-shadow:0 7px 0 #52734d1f;
-  min-width:0;
-  color:#59634c;
-}
-
-.game-card.available {
-  background:#fffcf0;
-  border-color:#749262;
-  color:var(--ink);
-  transition:transform .2s,box-shadow .2s;
-}
-
-.game-card.available:hover {
-  transform:translateY(-5px);
-  box-shadow:0 12px 0 #52734d20;
-}
-
-.card-art {
-  display:grid;
-  place-items:center;
-  width:8.5cqw;
-  height:8.5cqw;
-  border-radius:50%;
-  background:#e6ecd6;
-  margin-bottom:1cqw;
-}
-
-.available .card-art {
-  background:#f3e6cc;
-}
-
-.card-art svg {
-  width:6cqw;
-  height:6cqw;
-}
-
-.card-title {
-  font-size:clamp(14px,2.05cqw,39px);
-  font-weight:750;
-}
-
-.card-description {
-  font-size:clamp(11px,1.25cqw,24px);
-  margin-top:.6em;
-  line-height:1.55;
-}
-
-.card-link,.coming-soon {
-  font-size:clamp(12px,1.45cqw,28px);
-  font-weight:650;
-  display:block;
-  margin-top:1.4em;
-  border-radius:12px;
-  padding:.55em 1.1em;
-}
-
-.card-link {
-  color:#fffbed;
-  background:#315f47;
-  width:90%;
-  display:flex;
-  justify-content:space-between;
-}
-
-.coming-soon {
-  background:#e2e5d8;
 }
 
 .game-hud {
@@ -653,14 +519,6 @@ kbd {
   }
   .game-name {
     top:0;
-  }
-  .selection {
-    left:9%;
-    right:9%;
-    top:18%;
-  }
-  .game-card {
-    border-radius:17px;
   }
 }
 
@@ -1164,7 +1022,6 @@ kbd {
 .game-settings-fields { overflow:auto; min-height:0; flex:1 1 auto; padding:3px 6px 6px 3px; }
 .game-settings form>h2,.game-settings form>p,.game-settings-actions { flex-shrink:0; }
 
-.game-cards { grid-template-columns: repeat(4, 1fr); }
 /* Berry orchard visual theme; gameplay geometry stays in logical coordinates. */
 .berry-hud { position:absolute; inset:3% 4% auto; display:flex; align-items:center; gap:1.05cqw; color:#294d3a; }
 .berry-hud-controls { margin-left:auto; display:flex; align-items:center; gap:.85cqw; }
@@ -1205,5 +1062,3 @@ kbd {
 .berry-tracking-debug { position:absolute; top:23%; right:2%; max-width:56%; padding:.65em .9em; background:#fffbeded; color:#294d3a; border-radius:.6em; font:clamp(9px, 1cqw, 15px)/1.4 monospace; white-space:pre-wrap; pointer-events:none; }
 .berry-camera-source { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .berry-camera-source.camera-preview-native { right:2%; bottom:9%; width:13%; height:auto; border:4px solid #fffbed; border-radius:14px; transform:scaleX(-1); }
-
-.berry-card-image { width:66%; height:66%; object-fit:contain; }

@@ -1,0 +1,74 @@
+{
+  "interface": "Codex built-in OpenAI ImageGen",
+  "model": null,
+  "modelNote": "The interface does not expose a model selector or a verified variant in the generation response.",
+  "jobs": [
+    {
+      "asset": "selection-concept.png",
+      "generatedFile": "exec-71773f0d-1de5-4487-bb4a-da6e96affee2.png",
+      "runtime": null,
+      "transparentBackground": false,
+      "references": [
+        "public/assets/rabbit_home/cover.webp",
+        "model/assets/illustrated/clay_garden/source/carrot-background.png",
+        "model/assets/rendered/rabbit/frames/idle/rabbit_idle_000.png"
+      ],
+      "prompt": "Render a complete polished 16:9 game selection UI CONCEPT for Motion Garden, a Hong Kong Cantonese game for elders and children. Reference 1 is the clay cottage style, 2 the daytime garden material, 3 the cream rabbit identity. High-end playable picture-book with readable warm evergreen typography. Edge-to-edge softly lit miniature garden valley at golden morning, pale warm cream/blue clear sky behind centered header, rolling sage hills behind, framing sculptured corner greenery, little moss and warm wildflowers at lower edges. On the upper left place small dark evergreen sprout plus 動態花園, on upper right one soft outlined ivory button ← 返回主頁. Center at y21% a dark forest-green large single-line heading 今日，一齊玩啲咩？ and one short green-gray intro 揀一個遊戲，同阿兔慢慢嚟。 Below, four exactly equal large cards in a SINGLE horizontal row between x7% and x93%, top y36%, bottom y83%. An inviting clay picture-book illustration fills the upper about 2/3 of each card in a clean crop with subtly rounded top corners, cards have cream matte bottom inset with strong readable heading, one short Cantonese sentence, and a restrained right-pointing arrow set in a small tinted circle at lower right. No nested panels, no labels above heading, no numbers, no pills. Distinct card worlds from left to right: 拔蘿蔔, warm sage garden with rabbit and newly pulled bright orange carrot; 莓果大豐收, rabbit and deep jade raspberry tree with red hanging berries; 摘蘋果, rabbit reaching up to a ripe scarlet apple under golden-green tree; 阿兔回家, same rabbit from behind on moonlit teal path toward an amber-window acorn cottage. Cream rabbit matches third reference accurately. Keep art tactile and beautiful but silhouette simple. Carefully spaced studio-quality playful typography, generous margins, one tight consistent card family. Use generous open space around cards. No other controls, footer, logos, watermarks, or badges. The result is the exact game selection screen concept, not a marketing site."
+    },
+    {
+      "asset": "menu-background.png",
+      "generatedFile": "exec-35db811b-06e1-4b2b-8eec-cff41d9a96d3.png",
+      "runtime": "menu/background.webp",
+      "transparentBackground": false,
+      "references": [
+        "public/assets/rabbit_home/cover.webp",
+        "model/assets/illustrated/clay_garden/source/carrot-background.png"
+      ],
+      "prompt": "Create a production quality landscape 16:9 BACKDROP PLATE for the Motion Garden game selection menu. This is a background illustration only. From the attachments borrow the softly rounded matte clay diorama, paper-grain picture-book details and border flora. View across a mellow dawn valley with hazy blue-green rolling hills, a thin low wooden garden fence in the middle distance and broad golden grass with winding cream footpath in lower middle. Warm ivory sunlight from upper left, small cloud puffs on sides, and a largely empty pale butter-cream/very soft blue sky across x15–85% of y0–34%, since a headline will be composited there. Sculpted leaves in muted mint, sage and olive frame ONLY outer 12% left and right, miniature cream and peach wildflowers and moss pebbles hug the lower corners, darker green hills in the lower third. The central compositing area from x7 to 93% will be covered by four independent cards so let scenery frame them from behind. Visually richer outer corners, controlled soft depth, polished 2.5D satin clay. No rabbit, people, objects in center, panels, buttons, typography, arrows, letters, borders, logos, or watermark. Edge-to-edge and illustration only."
+    },
+    {
+      "asset": "menu-carrot.png",
+      "generatedFile": "exec-baa33cee-0f46-4c25-9926-4b342f2b5c49.png",
+      "runtime": "menu/carrot.webp",
+      "transparentBackground": false,
+      "references": [
+        "model/assets/illustrated/clay_garden/source/carrot-background.png",
+        "model/assets/rendered/rabbit/frames/idle/rabbit_idle_000.png"
+      ],
+      "prompt": "Single high-end, 1:1 square cropped illustration for an individual Motion Garden game selection card. Reference 1 establishes the world/lighting and reference 2 is the character model to match: the same small cream plush/clay rabbit without clothes, round head, long narrow cream ears with soft pink interiors, subtle eyes, rose cheeks. Compose a hand-made miniature clay diorama, richly modeled with soft tactile detail and airy background layers. Camera about rabbit-eye height at three quarter side/front unless specified. Main character and key action in central 75% with a little spare room at top and bottom for responsive crop, visual activity obvious to older and younger players. Balanced clean composition and generous environmental depth. Not a screenshot or card frame; only edge-to-edge standalone art. No lettering, text, symbols, arrows, buttons, UI, border, logo, or watermark. CARROT GARDEN. Friendly cream rabbit in three-quarter front view proudly holding up one large freshly picked orange carrot and bright sage leaves, some dark soil crumbs and a low wooden planter with two small carrot tops beside its paws. Warm golden sunrise, layered low hillocks and cream flowers, broad grassy field. Main visual pop is orange against gentle greens, with wood and damp clay clearly rendered."
+    },
+    {
+      "asset": "menu-berry.png",
+      "generatedFile": "exec-706b4e6c-9cd1-4a2a-813b-5c954f0191a3.png",
+      "runtime": "menu/berry.webp",
+      "transparentBackground": false,
+      "references": [
+        "model/assets/illustrated/clay_garden/source/berry-background.png",
+        "model/assets/rendered/rabbit/frames/idle/rabbit_idle_000.png"
+      ],
+      "prompt": "Single high-end, 1:1 square cropped illustration for an individual Motion Garden game selection card. Reference 1 establishes the world/lighting and reference 2 is the character model to match: the same small cream plush/clay rabbit without clothes, round head, long narrow cream ears with soft pink interiors, subtle eyes, rose cheeks. Compose a hand-made miniature clay diorama, richly modeled with soft tactile detail and airy background layers. Camera about rabbit-eye height at three quarter side/front unless specified. Main character and key action in central 75% with a little spare room at top and bottom for responsive crop, visual activity obvious to older and younger players. Balanced clean composition and generous environmental depth. Not a screenshot or card frame; only edge-to-edge standalone art. No lettering, text, symbols, arrows, buttons, UI, border, logo, or watermark. RASPBERRY ORCHARD. Friendly cream rabbit under a compact spreading green raspberry tree, playfully extending one foot towards the tree trunk. Several visible deep raspberry-pink red berry clusters arranged naturally in the green canopy, 3 red berries falling between the trunk and a little reed basket, quiet green clearing and low distant hills. Contrast cool jade leaves and rich red berries."
+    },
+    {
+      "asset": "menu-apple.png",
+      "generatedFile": "exec-dd6a1094-6b0c-428b-abb5-ab3eaaf6efea.png",
+      "runtime": "menu/apple.webp",
+      "transparentBackground": false,
+      "references": [
+        "model/assets/illustrated/clay_garden/source/apple-background.png",
+        "model/assets/rendered/rabbit/frames/idle/rabbit_idle_000.png"
+      ],
+      "prompt": "Single high-end, 1:1 square cropped illustration for an individual Motion Garden game selection card. Reference 1 establishes the world/lighting and reference 2 is the character model to match: the same small cream plush/clay rabbit without clothes, round head, long narrow cream ears with soft pink interiors, subtle eyes, rose cheeks. Compose a hand-made miniature clay diorama, richly modeled with soft tactile detail and airy background layers. Camera about rabbit-eye height at three quarter side/front unless specified. Main character and key action in central 75% with a little spare room at top and bottom for responsive crop, visual activity obvious to older and younger players. Balanced clean composition and generous environmental depth. Not a screenshot or card frame; only edge-to-edge standalone art. No lettering, text, symbols, arrows, buttons, UI, border, logo, or watermark. APPLE ORCHARD. Friendly cream rabbit seen from the front at slight angle, standing on the ground and reaching one arm gently towards a bright red apple on a low orchard branch; a small wicker basket and two white blossoms near its feet. Warm golden-green leaves, rose-apricot accents and bright scarlet apples, honey-peach daylight and rounded wood. Keep one visible large hanging apple and the rabbit silhouette readable at thumbnail size."
+    },
+    {
+      "asset": "menu-home.png",
+      "generatedFile": "exec-5296e5d3-ac24-4d25-82bf-17f877d642f4.png",
+      "runtime": "menu/home-game.webp",
+      "transparentBackground": false,
+      "references": [
+        "public/assets/rabbit_home/cover.webp",
+        "model/assets/rendered/rabbit/frames/idle/rabbit_idle_000.png"
+      ],
+      "prompt": "Single high-end, 1:1 square cropped illustration for an individual Motion Garden game selection card. Reference 1 establishes the world/lighting and reference 2 is the character model to match: the same small cream plush/clay rabbit without clothes, round head, long narrow cream ears with soft pink interiors, subtle eyes, rose cheeks. Compose a hand-made miniature clay diorama, richly modeled with soft tactile detail and airy background layers. Camera about rabbit-eye height at three quarter side/front unless specified. Main character and key action in central 75% with a little spare room at top and bottom for responsive crop, visual activity obvious to older and younger players. Balanced clean composition and generous environmental depth. Not a screenshot or card frame; only edge-to-edge standalone art. No lettering, text, symbols, arrows, buttons, UI, border, logo, or watermark. RABBIT GOES HOME. At gentle indigo twilight a tiny cream rabbit, viewed mostly from the back/three-quarter profile with upright ears and round tail, takes a small step along a winding path toward a rounded warm acorn cottage. Amber lantern glow, moon and a few dustlike stars, sleepy teal woods with fern fringe; the cottage resembles the reference. Foreground rabbit on path, midground warm cottage, distant night sky. Friendly and cozy, dramatic contrast only from the warm windows and soft blue light."
+    }
+  ]
+}

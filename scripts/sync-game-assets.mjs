@@ -15,6 +15,7 @@ const clayFiles = [
   ...['background', 'foreground', 'tree_left', 'tree_right', 'basket'].map(name => `berry/berry_${name}.webp`),
   'berry/berry.webp',
   ...['background', 'foreground', 'tree', 'basket', 'basket-front'].map(name => `apple/${name}.webp`),
+  ...['background', 'carrot', 'berry', 'apple', 'home-game'].map(name => `menu/${name}.webp`),
 ];
 const groups = [
   { name: 'berry_kick', source: path.join(root, 'model/dist/berry_kick'), files: ['berry_background.png', 'berry_foreground.png', 'berry_tree_left.png', 'berry_tree_right.png', 'berry.png', 'berry_basket.png', 'manifest.json', 'tree-art-v2.json'] },
