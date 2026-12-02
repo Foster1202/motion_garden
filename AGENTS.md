@@ -1,6 +1,6 @@
 # Motion Garden — agent handoff and working agreement
 
-Updated 2026-12-01. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
+Updated 2026-12-02. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
 
 ## Mandatory workflow
 
@@ -69,7 +69,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 - Shared Overlay binds and focuses actions within the current dialog, replaces duplicate handlers and closes earlier dialogs. Berry intro, pause, fallback and completion Home buttons use their own dialog bindings.
 - Vite + TypeScript + Phaser 3, 1600×900 logical world with FIT scaling. Traditional Hong Kong Chinese UI.
-- Homepage paints the supplied PNG before startup, then reveals the first native muted looping video frame in the same 16:9 layout. Start and Settings sit below the rabbit within the scaled desktop composition. Hidden pages pause the video. Reduced motion, playback errors and sustained stalls or frame drops use the PNG. Opening the game selection unloads the cover video.
+- The [layered clay homepage](docs/clay-garden-art.md#動態首頁) paints a textless WebP first, then reveals decoded scenery, rabbit, and small transparent sprites with CSS motion. Title, speech and controls are HTML. Low Performance Mode and reduced motion use the same still. Hidden pages pause motion, and entering selection removes the animated cover and resumes Phaser drawing. Menu BGM and Settings share their existing scene lifetime.
 - The [illustrated game selection](docs/clay-garden-art.md#遊戲選單) offers Carrot Pull, Berry Kick, Apple Harvest and Rabbit Goes Home. It loads a dedicated clay garden and four individual storybook covers on entry. The whole cards are keyboard and pointer controls. The fixed 16:9 frame uses a compact two-column layout at narrow widths.
 - All four intros share a two-column layout with a portrait demonstration and input actions. Carrot and Berry use muted looping MP4s. Apple displays a static placeholder. Rabbit Goes Home uses a looping stepping and lateral-shift illustration that respects reduced motion. The desktop 16:9 stage scales to the window and keeps the introductions side by side. Visibility pauses the videos, and starting an input mode or leaving releases their decoder before gameplay.
 - Rabbit Goes Home is an untimed 120-step journey through Forest Path, Brook and Bridges, and Starlight Home. Alternating feet light four lanterns. Two safe bridge lanes let a player retry in place without losing distance. Keyboard Q/E taps and arrow shifts share the route rules with MediaPipe stepping and mirrored body shifts. Camera mode calibrates a session stance from reliable shoulders, hips and paired ankles or knees. It requires a stable stance after loss or signal changes. Step debounce uses input timestamps so a slow render does not reject a spaced step. The Phaser scenery, canonical Three.js rabbit, cottage reveal, reduced effects and Sprite fallback share the same journey state. Camera failure and pause support keyboard switching with progress retained. See `docs/rabbit-home.md`.
@@ -119,6 +119,16 @@ Browser suites: `qa:carrot-game`, `qa:carrot-grab`, `qa:ik`, `qa:rig-v3`, `qa:ra
 None.
 
 ## Verification and handoff history
+
+### 2026-12-02 — 2026-12-02-lead-layered-cover — Layered clay homepage
+- Owner / agent — Codex Lead generated and integrated the cover with focused QA and benchmark workers. Lead verified the final builds and owns Git delivery.
+- Branch / base — `main` / `853c137`, confirmed current against GitHub before editing.
+- Request / scope — Match the four clay games and selection menu with an animated 16:9 cover. Keep game entry, audio, MediaPipe and movement rules.
+- Changes — Added the composition concept, five ImageGen originals and 21 WebPs with asset preparation, placement data and synchronized hashes. `HomeCoverArt` composites independent scenery, rabbit parts, fruit, flowers, clouds, leaves and butterfly wings. CSS animates the layers and HTML renders the title, dialogue and controls. Removed the runtime cover video loader. The complete WebP still serves boot, low performance and reduced motion. Phaser pauses drawing on the cover and resumes at selection. See [art documentation](docs/clay-garden-art.md#動態首頁).
+- Validation — PASS `npm run sync:assets`, `npm run typecheck`, `npm test` (490/490), `npm run build` and `git diff --check`. Chrome 158 Playwright PASS `qa:home-cover` (6), `qa:desktop-layout` (4 selection and 12 intro cases), `qa:low-performance`, `qa:bgm` (12) and `qa:audio` (14). Five cold A/B pairs passed. Home art transfer fell from 3.607 MB to 0.876 MB and motion readiness from 661 to 567 ms median. The renderer CPU and LCP increased, GPU-process CPU decreased, and rAF stayed near 60 Hz. Captures and full measurement JSON are in the task output.
+- Risks / blockers — ImageGen does not identify its exact variant. Browser measurements used one M2 Pro and Chrome. Hardware GPU utilization was not measured. Preserved the old source cover files and the pre-existing untracked `model/assets/blender/rabbit/Bunny.blend`.
+- Next action — None for this cover delivery.
+- Delivery — Normal commit and push to GitHub `origin/main`.
 
 ### 2026-12-01 — 2026-12-01-lead-cozy-bgm — Original score and adaptive music
 - Owner / agent — Codex Lead with score, settings, browser QA and independent integration review agents. Lead integrated the score and runtime, verified the final build, and owns Git delivery.

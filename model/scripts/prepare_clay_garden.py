@@ -178,6 +178,142 @@ def menu():
         write(f"menu/{asset}", cover)
 
 
+def cover_rabbit(art):
+    rabbit = original("cover-rabbit").convert("RGBA")
+    alpha = rabbit.getchannel("A").point([max(0, min(255, round((v - 16) * 255 / 238))) for v in range(256)])
+    left, top, right, bottom = alpha.getbbox()
+    scale = 654 / (bottom - top)
+    frame = [850, 133, round((right - left) * scale), 654]
+    pieces = []
+    body = alpha
+    # Follow the ear color boundaries and the visible air gap above the waving paw.
+    joints = [
+        ("rabbit-ear-left", [(0, 0), (511, 0), (511, 401), (485, 402), (462, 405),
+                             (440, 410), (418, 417), (395, 425), (370, 437), (352, 447),
+                             (0, 447)], (419, 426), 17),
+        ("rabbit-ear-right", [(525, 0), (1024, 0), (1024, 452), (679, 452), (658, 437),
+                              (636, 425), (609, 417), (579, 409), (551, 405), (525, 402)],
+         (618, 426), 17),
+        ("rabbit-arm", [(0, 720), (214, 720), (221, 750), (242, 775), (258, 795), (279, 815),
+                        (305, 835), (319, 845), (335, 855), (354, 865), (365, 876),
+                        (366, 886), (352, 901), (338, 919), (323, 942), (312, 956), (0, 962)],
+         (350, 900), None),
+    ]
+    for name, points, pivot, overlap in joints:
+        mask = Image.new("L", rabbit.size)
+        ImageDraw.Draw(mask).polygon(points, fill=255)
+        body = ImageChops.multiply(body, ImageChops.invert(mask))
+        # Underlap the moving part behind the face or torso at its hinge.
+        if overlap is None:
+            underlap = mask.copy()
+            ImageDraw.Draw(underlap).ellipse((310, 877, 401, 950), fill=255)
+        else:
+            underlap = mask.filter(ImageFilter.MaxFilter(overlap))
+        pieces.append((name, ImageChops.multiply(alpha, underlap), pivot))
+    pieces.append(("rabbit-body", body, None))
+
+    placements = []
+    for name, mask, pivot in pieces:
+        cut = mask.getbbox()
+        x1, y1, x2, y2 = cut
+        part = rabbit.copy()
+        part.putalpha(mask)
+        art[name] = part.crop(cut)
+        box = [round((x1 - left) * scale), round((y1 - top) * scale),
+               round((x2 - left) * scale) - round((x1 - left) * scale),
+               round((y2 - top) * scale) - round((y1 - top) * scale)]
+        piece = {"image": name, "box": box}
+        if pivot:
+            piece["pivot"] = [round(100 * (pivot[0] - x1) / (x2 - x1)),
+                              round(100 * (pivot[1] - y1) / (y2 - y1))]
+        placements.append(piece)
+    return {"box": frame, "sprites": placements}
+
+
+def cover():
+    background = ImageOps.fit(original("cover-background"), SIZE, RESAMPLE)
+    write("cover/background", background)
+    apple_branch, berry_branch, apple_fruit, raspberry = quadrants(original("cover-trees"))
+    foreground_left, foreground_right, flower_cream, flower_peach = quadrants(original("cover-foreground"))
+    cloud, butterfly, leaf_gold, leaf_green = quadrants(original("cover-atmosphere"))
+    midpoint = butterfly.width // 2
+    body_half = round(butterfly.width * .15)
+    art = {
+        "branch-left": trim(berry_branch.rotate(17, Image.Resampling.BICUBIC, expand=True)),
+        "branch-right": trim(apple_branch.rotate(-17, Image.Resampling.BICUBIC, expand=True)),
+        "apple": apple_fruit, "raspberry": raspberry, "cloud": cloud,
+        "foreground-left": foreground_left, "foreground-right": foreground_right,
+        "flower-cream": flower_cream, "flower-peach": flower_peach,
+        "leaf-gold": leaf_gold, "leaf-green": leaf_green,
+        "wing-left": butterfly.crop((0, 0, midpoint, butterfly.height)),
+        "wing-right": butterfly.crop((midpoint, 0, butterfly.width, butterfly.height)),
+        "butterfly-body": butterfly.crop((midpoint - body_half, 0, midpoint + body_half, butterfly.height)),
+        "rabbit-shadow": shade(Image.new("RGBA", (306, 70)), [(147, 35, 130, 15, 85), (105, 31, 90, 10, 145)]),
+    }
+
+    def place(image, x, y, width, pivot=None):
+        height = round(width * art[image].height / art[image].width)
+        placement = {"image": image, "box": [x, y, width, height]}
+        if pivot:
+            placement["pivot"] = pivot
+        return placement
+
+    layout = {
+        "clouds": [place("cloud", 353, 106, 147), place("cloud", 1051, 31, 165), place("cloud", 1435, 233, 102)],
+        "branches": [
+            {"box": [-52, -33, 488, 273], "sprites": [
+                place("branch-left", 0, 0, 488),
+                place("raspberry", 118, 207, 61, [51, 4]),
+                place("raspberry", 230, 149, 57, [51, 4]),
+                place("raspberry", 339, 83, 51, [51, 4]),
+            ]},
+            {"box": [1215, -35, 463, 285], "sprites": [
+                place("branch-right", 0, 0, 463),
+                place("apple", 112, 104, 91, [61, 5]),
+                place("apple", 250, 176, 97, [61, 5]),
+            ]},
+        ],
+        "shadow": place("rabbit-shadow", 912, 756, 309),
+        "rabbit": cover_rabbit(art),
+        "foreground": [place("foreground-left", 479, 769, 308), place("foreground-right", 1382, 764, 306)],
+        "flowers": [place("flower-cream", 630, 754, 64), place("flower-peach", 1521, 744, 68)],
+        "leaves": [place("leaf-gold", 1206, 269, 29), place("leaf-green", 1357, 236, 34)],
+        "butterfly": {"box": [1240, 171, 66, 44], "sprites": [
+            {"image": "wing-left", "box": [0, 0, 33, 44], "pivot": [100, 52]},
+            {"image": "wing-right", "box": [33, 0, 33, 44], "pivot": [0, 52]},
+            {"image": "butterfly-body", "box": [23, 0, 20, 44]},
+        ]},
+    }
+    still = background.convert("RGBA")
+
+    def compose(piece, offset_x=0, offset_y=0):
+        x, y, w, h = piece["box"]
+        x, y = x + offset_x, y + offset_y
+        stamp(still, art[piece["image"]], (x, y, x + w, y + h))
+
+    def compose_layer(layer):
+        for piece in layer["sprites"]:
+            compose(piece, *layer["box"][:2])
+
+    for piece in layout["clouds"]:
+        compose(piece)
+    for branch in layout["branches"]:
+        compose_layer(branch)
+    compose(layout["shadow"])
+    compose_layer(layout["rabbit"])
+    for piece in [*layout["foreground"], *layout["flowers"], *layout["leaves"]]:
+        compose(piece)
+    compose_layer(layout["butterfly"])
+    write("cover/still", still)
+    for name, image in art.items():
+        if name.startswith("rabbit"):
+            image.thumbnail((768, 1056), RESAMPLE)
+        else:
+            image.thumbnail((760, 520), RESAMPLE)
+        write(f"cover/{name}", image, alpha=True, photo=name != "rabbit-shadow")
+    (ART / "runtime" / "cover" / "layout.json").write_text(json.dumps(layout, indent=2) + "\n")
+
+
 def main():
     soil, basket, raspberry, platform = quadrants(original("clay-props"))
     plants = quadrants(original("clay-foreground"))
@@ -185,6 +321,7 @@ def main():
     berry(basket, raspberry, plants)
     apple(basket, plants)
     menu()
+    cover()
     manifest = {"schemaVersion": 1, "styleReference": "Rabbit Goes Home", "files": files}
     (ART / "runtime" / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 

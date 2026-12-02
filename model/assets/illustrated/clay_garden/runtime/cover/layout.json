@@ -1,0 +1,308 @@
+{
+  "clouds": [
+    {
+      "image": "cloud",
+      "box": [
+        353,
+        106,
+        147,
+        68
+      ]
+    },
+    {
+      "image": "cloud",
+      "box": [
+        1051,
+        31,
+        165,
+        77
+      ]
+    },
+    {
+      "image": "cloud",
+      "box": [
+        1435,
+        233,
+        102,
+        47
+      ]
+    }
+  ],
+  "branches": [
+    {
+      "box": [
+        -52,
+        -33,
+        488,
+        273
+      ],
+      "sprites": [
+        {
+          "image": "branch-left",
+          "box": [
+            0,
+            0,
+            488,
+            323
+          ]
+        },
+        {
+          "image": "raspberry",
+          "box": [
+            118,
+            207,
+            61,
+            84
+          ],
+          "pivot": [
+            51,
+            4
+          ]
+        },
+        {
+          "image": "raspberry",
+          "box": [
+            230,
+            149,
+            57,
+            78
+          ],
+          "pivot": [
+            51,
+            4
+          ]
+        },
+        {
+          "image": "raspberry",
+          "box": [
+            339,
+            83,
+            51,
+            70
+          ],
+          "pivot": [
+            51,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "box": [
+        1215,
+        -35,
+        463,
+        285
+      ],
+      "sprites": [
+        {
+          "image": "branch-right",
+          "box": [
+            0,
+            0,
+            463,
+            295
+          ]
+        },
+        {
+          "image": "apple",
+          "box": [
+            112,
+            104,
+            91,
+            105
+          ],
+          "pivot": [
+            61,
+            5
+          ]
+        },
+        {
+          "image": "apple",
+          "box": [
+            250,
+            176,
+            97,
+            112
+          ],
+          "pivot": [
+            61,
+            5
+          ]
+        }
+      ]
+    }
+  ],
+  "shadow": {
+    "image": "rabbit-shadow",
+    "box": [
+      912,
+      756,
+      309,
+      71
+    ]
+  },
+  "rabbit": {
+    "box": [
+      850,
+      133,
+      323,
+      654
+    ],
+    "sprites": [
+      {
+        "image": "rabbit-ear-left",
+        "box": [
+          53,
+          0,
+          133,
+          189
+        ],
+        "pivot": [
+          65,
+          93
+        ]
+      },
+      {
+        "image": "rabbit-ear-right",
+        "box": [
+          185,
+          0,
+          133,
+          192
+        ],
+        "pivot": [
+          35,
+          91
+        ]
+      },
+      {
+        "image": "rabbit-arm",
+        "box": [
+          0,
+          320,
+          131,
+          103
+        ],
+        "pivot": [
+          82,
+          74
+        ]
+      },
+      {
+        "image": "rabbit-body",
+        "box": [
+          45,
+          164,
+          278,
+          490
+        ]
+      }
+    ]
+  },
+  "foreground": [
+    {
+      "image": "foreground-left",
+      "box": [
+        479,
+        769,
+        308,
+        161
+      ]
+    },
+    {
+      "image": "foreground-right",
+      "box": [
+        1382,
+        764,
+        306,
+        156
+      ]
+    }
+  ],
+  "flowers": [
+    {
+      "image": "flower-cream",
+      "box": [
+        630,
+        754,
+        64,
+        79
+      ]
+    },
+    {
+      "image": "flower-peach",
+      "box": [
+        1521,
+        744,
+        68,
+        103
+      ]
+    }
+  ],
+  "leaves": [
+    {
+      "image": "leaf-gold",
+      "box": [
+        1206,
+        269,
+        29,
+        28
+      ]
+    },
+    {
+      "image": "leaf-green",
+      "box": [
+        1357,
+        236,
+        34,
+        30
+      ]
+    }
+  ],
+  "butterfly": {
+    "box": [
+      1240,
+      171,
+      66,
+      44
+    ],
+    "sprites": [
+      {
+        "image": "wing-left",
+        "box": [
+          0,
+          0,
+          33,
+          44
+        ],
+        "pivot": [
+          100,
+          52
+        ]
+      },
+      {
+        "image": "wing-right",
+        "box": [
+          33,
+          0,
+          33,
+          44
+        ],
+        "pivot": [
+          0,
+          52
+        ]
+      },
+      {
+        "image": "butterfly-body",
+        "box": [
+          23,
+          0,
+          20,
+          44
+        ]
+      }
+    ]
+  }
+}

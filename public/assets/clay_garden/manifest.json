@@ -185,6 +185,174 @@
       ],
       "alpha": false,
       "sha256": "888c8b882c938651b99af3dd8438bea5dc0c9d5bb5f1a196bbad41003773c8d3"
+    },
+    "cover/background.webp": {
+      "size": [
+        1600,
+        900
+      ],
+      "alpha": false,
+      "sha256": "5441ad3541d9cb1c4aeeb5023f2a2fdadcf26c705c3846892b65965e647e8764"
+    },
+    "cover/still.webp": {
+      "size": [
+        1600,
+        900
+      ],
+      "alpha": false,
+      "sha256": "f4d62d2938acc0d7619952005196296668949b6921df96165b376817e8b6d06c"
+    },
+    "cover/branch-left.webp": {
+      "size": [
+        697,
+        462
+      ],
+      "alpha": true,
+      "sha256": "e53a229b7c58f9a8290b7202641e2ac0af2952862fd69682a2f599a28469a1c2"
+    },
+    "cover/branch-right.webp": {
+      "size": [
+        690,
+        439
+      ],
+      "alpha": true,
+      "sha256": "2e18a68406409129e000f625a16a2b47e21cb6687f0455f6e4d5a4d8bf406019"
+    },
+    "cover/apple.webp": {
+      "size": [
+        284,
+        329
+      ],
+      "alpha": true,
+      "sha256": "2c42791064877e6b182fb50c2ea384f8560a247c1283a94cdad6ad8dce45edc6"
+    },
+    "cover/raspberry.webp": {
+      "size": [
+        228,
+        314
+      ],
+      "alpha": true,
+      "sha256": "51733465ae853750b0949222ccf342e82aa7d16b2adea5e8d1dcdce2003cc5b2"
+    },
+    "cover/cloud.webp": {
+      "size": [
+        591,
+        275
+      ],
+      "alpha": true,
+      "sha256": "f70a56e0ac21954cda0634538f956a119f7650a14e28d48890d927fa86e56c9c"
+    },
+    "cover/foreground-left.webp": {
+      "size": [
+        704,
+        369
+      ],
+      "alpha": true,
+      "sha256": "9e4d57f9b21a3b575b896166ced988a42f227ddb8d25a3eab2a41d5d1135b32d"
+    },
+    "cover/foreground-right.webp": {
+      "size": [
+        698,
+        356
+      ],
+      "alpha": true,
+      "sha256": "afc6d5f832c5ffa019afd01c6c8d3be2743fd7ac5920b3c0afaad06f345d4096"
+    },
+    "cover/flower-cream.webp": {
+      "size": [
+        321,
+        397
+      ],
+      "alpha": true,
+      "sha256": "3043bad4fbb41d367cff5d0b2d149687df3f812ee3a3ecc8be23f107775e9c0b"
+    },
+    "cover/flower-peach.webp": {
+      "size": [
+        265,
+        400
+      ],
+      "alpha": true,
+      "sha256": "a1456cfbfb69d0c46d01a22571eb4ec3864881eda301a1a341150e183b06505a"
+    },
+    "cover/leaf-gold.webp": {
+      "size": [
+        371,
+        360
+      ],
+      "alpha": true,
+      "sha256": "d15acda34c395aa957adeb04ad30baf50e487730071f0c6c9a65dbe97a5bda16"
+    },
+    "cover/leaf-green.webp": {
+      "size": [
+        345,
+        304
+      ],
+      "alpha": true,
+      "sha256": "3e2359c9582e99bdccf76f8142ceb114fcdda456b8eafd153ab98b32e8ff146f"
+    },
+    "cover/wing-left.webp": {
+      "size": [
+        229,
+        306
+      ],
+      "alpha": true,
+      "sha256": "6418ea3ce90b8da144e4d86e30ebcc7e4c60c6190c8ec383334ee930c0cdb190"
+    },
+    "cover/wing-right.webp": {
+      "size": [
+        230,
+        306
+      ],
+      "alpha": true,
+      "sha256": "efa428e7eaf3167480ce7d5181426632244f753a97fa1aeed1abd9e0ae04cf95"
+    },
+    "cover/butterfly-body.webp": {
+      "size": [
+        138,
+        306
+      ],
+      "alpha": true,
+      "sha256": "410da7fabd30e8a8b04a539781b5bedaff006740cced313316ad3ffd39cb29a5"
+    },
+    "cover/rabbit-shadow.webp": {
+      "size": [
+        306,
+        70
+      ],
+      "alpha": true,
+      "sha256": "f5bce6a394a8227da55d7848fa8bd1e66edbf52c54005c433516f630866add42"
+    },
+    "cover/rabbit-ear-left.webp": {
+      "size": [
+        287,
+        406
+      ],
+      "alpha": true,
+      "sha256": "74961beff32249b89e0f94d34b9f18ce93ab57345a9ea6d8837b194d848704f9"
+    },
+    "cover/rabbit-ear-right.webp": {
+      "size": [
+        285,
+        410
+      ],
+      "alpha": true,
+      "sha256": "c97e6ebca8668b718813e26f78fd69bcf2193fad226a6ddadb04156a51bb79cb"
+    },
+    "cover/rabbit-arm.webp": {
+      "size": [
+        282,
+        220
+      ],
+      "alpha": true,
+      "sha256": "02cf3333f4bb5dd32e6241921c0d1536b3698fc468b4c9557a57963063db7cbd"
+    },
+    "cover/rabbit-body.webp": {
+      "size": [
+        597,
+        1052
+      ],
+      "alpha": true,
+      "sha256": "a3adf8782efd1c5cd069141a960cd40245c65d19da21f56178328b4d6836bc3f"
     }
   }
 }

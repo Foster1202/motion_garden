@@ -16,6 +16,10 @@ const clayFiles = [
   'berry/berry.webp',
   ...['background', 'foreground', 'tree', 'basket', 'basket-front'].map(name => `apple/${name}.webp`),
   ...['background', 'carrot', 'berry', 'apple', 'home-game'].map(name => `menu/${name}.webp`),
+  ...['background', 'still', 'branch-left', 'branch-right', 'apple', 'raspberry', 'cloud',
+    'foreground-left', 'foreground-right', 'flower-cream', 'flower-peach', 'leaf-gold', 'leaf-green',
+    'wing-left', 'wing-right', 'butterfly-body', 'rabbit-shadow', 'rabbit-ear-left',
+    'rabbit-ear-right', 'rabbit-arm', 'rabbit-body'].map(name => `cover/${name}.webp`),
 ];
 const groups = [
   { name: 'berry_kick', source: path.join(root, 'model/dist/berry_kick'), files: ['berry_background.png', 'berry_foreground.png', 'berry_tree_left.png', 'berry_tree_right.png', 'berry.png', 'berry_basket.png', 'manifest.json', 'tree-art-v2.json'] },

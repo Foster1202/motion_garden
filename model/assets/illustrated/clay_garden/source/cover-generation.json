@@ -1,0 +1,74 @@
+{
+  "interface": "Codex built-in OpenAI ImageGen",
+  "model": null,
+  "modelNote": "The tool exposes neither a model selector nor a verifiable model or snapshot in the result. No Images API credential was configured.",
+  "concept": "cover-concept.png",
+  "jobs": [
+    {
+      "source": "cover-concept.png",
+      "generatedFile": "exec-1dee2e9d-dda5-47ec-984d-9d7788a8b12a.png",
+      "transparentBackground": false,
+      "references": [
+        "public/assets/clay_garden/menu/carrot.webp",
+        "public/assets/clay_garden/menu/home-game.webp",
+        "model/assets/rendered/rabbit/frames/idle/rabbit_idle_000.png",
+        "public/assets/clay_garden/menu/background.webp"
+      ],
+      "prompt": "Create a polished FULL SCREEN 16:9 concept for the home cover of Motion Garden, a Cantonese family exercise game. This is a game cover, not a website. The reference images show the established tactile 2.5D miniature clay picture-book art and exact rabbit identity. Strongly match their material, mellow garden colors, fine surface grain, round shapes, realistic miniature proportions and creamy soft sunlight. One big expressive warm ivory rabbit like reference 3, no clothes, oval body, giant round head, tiny dark brown eyes and small pink cheeks, upright slender pink-lined ears, stands fully visible on a golden curving garden path on the RIGHT at x72%, its feet around y86%, waving one small paw away from its body. The rabbit reads clearly at a distance, about 53% of canvas height and 22% of width. Design depth: powder blue sky opens behind the headline; low blue-green layered hills, distant round grove and light timber fence. A subtle warm tiny acorn cottage with green leaf roof sits far behind around x86%, y51%, the winding path leads toward it. Carrot vegetable border and soft umber earth in the left foreground; wicker fruit basket low on right of the rabbit. Two opposite upper corner branches (ivory sunlit raspberry leaves at LEFT and golden apple branch at RIGHT) organically frame the scene, with ripe raspberry clusters and a few apples. Diffuse golden sunshine and pale clouds, one small warm yellow butterfly and a tiny floating leaf, soft-contact shadows, front corners of clay flowers in sage and cream. Preserve a broad open quiet pale sky/hill space x9%–57%, y19%–68%, backdrop of UI. On LEFT in that space, cream-edged deep evergreen chunky round Traditional Chinese title `動態花園` in a single line, separate unobtrusive English `Motion Garden` below, then `阿兔 AI 小教練` in dark green beneath. Place one strong dark-green pill-shaped `開始遊戲` button and one smaller ivory `設置` next to it, entirely on left around y68%. Place a single ivory speech bubble `準備好未？` above and to the left of the rabbit head, clear of the ears, title, button and leaf branches. Prioritize arcade readability and a beautiful cinematic staged garden illustration, no extra text, no kicker, no frame around the full cover, no logos, no watermarks. Render the whole art and native-controls mockup end-to-end."
+    },
+    {
+      "source": "cover-background.png",
+      "generatedFile": "exec-1420e484-78d8-4ff8-be88-c07120c0f8e9.png",
+      "transparentBackground": false,
+      "references": [
+        "model/assets/illustrated/clay_garden/source/cover-concept.png",
+        "public/assets/clay_garden/menu/background.webp",
+        "public/assets/rabbit_home/cover.webp"
+      ],
+      "prompt": "Generate a standalone 16:9 landscape GAME BACKGROUND PLATE for the attached Motion Garden concept. This will sit behind independent transparent objects and real HTML UI. Precisely match the tactile clay diorama, ivory sunlight, powder-blue sky, golden sage meadow, round hills, tiny cottage design, perspective and scenery palette. Keep whole upper 30% mostly OPEN pale powder-blue sky, no top branches, no visible sun disc or clouds (these will be separate). Layered hazy blue-green low hills, wooded grove far behind, level quiet clearing and low wooden fence around y62%. At about x90%, y52% put a SMALL acorn-roof cottage with naturally warm windows in middle distance. Painterly miniature flowers around cottage only. An ochre footpath snakes from the cottage door down through x66%, y86%, toward bottom center-right. Left lower foreground x0–33%, y80–100% has a raised short natural honey-wood border framing a rich umber carrot patch with three round orange tops and sage leaves. Right near x82%, y82–88%, place one clearly visible little woven wicker basket with its own contact shadow. Light from upper left. Center-left x9–52%, y21–68% is reserved open and low contrast for later headline and buttons. Clean broad empty path at x55–75% in lower middle with ample room for the hero rabbit. Let plant framing remain recessive on lower sides because independent foreground flowers will be composited. IMPORTANT completely remove ALL rabbits and animals, text, typography, symbols, speech bubbles, buttons, arrows, butterflies, floating leaves, clouds, and any top framing branches from the attached concept. Do not leave any outline, shadow of a missing rabbit, faint mark, or content from the UI. Edge-to-edge scene only, no watermark."
+    },
+    {
+      "source": "cover-rabbit.png",
+      "generatedFile": "exec-e1f3fdff-bddb-4300-8005-b52b75444135.png",
+      "transparentBackground": true,
+      "references": [
+        "model/assets/rendered/rabbit/frames/idle/rabbit_idle_000.png",
+        "model/assets/illustrated/clay_garden/source/cover-concept.png",
+        "public/assets/clay_garden/menu/carrot.webp"
+      ],
+      "prompt": "Make ONE production-ready transparent alpha full-body game character cutout in portrait format. Precisely match the original Motion Garden rabbit identity in the first attachment and the waving pose/tactile material of the rabbit in the second attachment. Rabbit ONLY: ivory satin matte clay/pale felt-grain material, soft clean round cheeks, BIG single round head, pair of tiny dark brown shiny eyes, little rose nose and sweet closed mouth, long pink lined ears. No clothing or accessories. The head centered and presented near perfectly straight facing the viewer. Its viewer-left arm is raised diagonally outward to wave, at about 45 degrees away from body, with one soft rounded paw like the original model, cleanly distinct from the head contour by a visible space so arm can be segmented at the shoulder and rotate without crossing cheek. The other little arm rests at the side. Two planted rounded paws, entire body visible including ears, generous margin. Both ears should be clearly separate from each other above head, slightly angled outward, with transparent gap, resting naturally against top of head. Use soft upper-left sunlight harmonious with the clay garden art. Use ACTUAL transparent background around silhouette and the arm/head gap. No stage, shadows on the floor, gradient or matte rectangles, extra objects, lettering, logo, watermarks, or other characters. Do not echo the background or any UI from the references. This is a transparent character sprite of the incumbent mascot."
+    },
+    {
+      "source": "cover-trees.png",
+      "generatedFile": "exec-244349ec-def6-4666-be46-e81aae691df1.png",
+      "transparentBackground": true,
+      "references": [
+        "model/assets/illustrated/clay_garden/source/cover-concept.png",
+        "public/assets/clay_garden/menu/berry.webp",
+        "public/assets/clay_garden/menu/apple.webp"
+      ],
+      "prompt": "A high quality 2×2 separated sprite atlas with real transparent background for Motion Garden, following the attached clay miniatures. Give each cell generous empty transparent margin and gutters; NO shape may cross the exact quarter boundaries. TOP LEFT: a broad, horizontal apple tree branch, thick end on the RIGHT, growing left diagonally, 5–11 warm sage and amber-green hand-modeled leaves, all isolated. TOP RIGHT: broad, horizontal raspberry branch, thick end on the LEFT, growing right diagonally, thin warm wood and clusters of soft sage green serrated leaves with restrained shading. No fruit of any kind on either branch, foliage only so we can attach independent fruit. BOTTOM LEFT: exactly one isolated ripe scarlet apple hanging vertically from its own short curled stem, matte clay, comfortable soft gloss and no floating leaf. BOTTOM RIGHT: exactly one isolated hanging raspberry cluster, multiple rounded warm pink-red drupelets and tiny stem. Each is a completely detached object, no background, borders, words, matte, floor, or stray pieces. The two branches should each have a natural entry limb from their respectively specified sides, cropped only by intended composition after export, so keep the entire branch inside the cell. Upper left warm diffused illumination, restrained color, rounded handmade details. Preserve actual alpha around individual leaves and gaps."
+    },
+    {
+      "source": "cover-foreground.png",
+      "generatedFile": "exec-b3a50bb8-00b8-4a3a-b9c8-4f4499670e32.png",
+      "transparentBackground": true,
+      "references": [
+        "model/assets/illustrated/clay_garden/source/cover-concept.png",
+        "public/assets/rabbit_home/cover.webp",
+        "public/assets/clay_garden/menu/background.webp"
+      ],
+      "prompt": "Create a transparent 2×2 sprite atlas for the extreme foreground of a high-end miniature clay picture-book garden, matching attached Motion Garden clay picture-book style. Four isolated fields with generous transparent gaps at the exact quadrant center lines, nothing crosses an exact quadrant boundary, no ground plate or cast shadows. TOP LEFT wide horizontally spreading clump of rounded overlapping jade and sage leaves, short textured grasses, pale off-white and soft peach daisies, a few very small mossy stones, growing upwards from one low irregular base and spreading gently right. TOP RIGHT another horizontal clump with butter yellow and small cream flowers, round leaves in jade, muted olive and spring sage, growing upwards and spreading gently left. BOTTOM LEFT an isolated medium cream daisy and two leaves on one short green stem, gentle tilt left, clearly readable as one flower stem. BOTTOM RIGHT an isolated pastel peach daisy with one leaf and one green stem, gentle tilt right. Warm natural light from upper left, finely textured matte modeling, everyday garden plants, soft warm whites. Leave true transparent gaps between stalks, no outlines, characters, soil rectangle, text, interface, symbols or watermark. No floor."
+    },
+    {
+      "source": "cover-atmosphere.png",
+      "generatedFile": "exec-9710dc62-7547-46d9-956b-1d6f9a7b5399.png",
+      "transparentBackground": true,
+      "references": [
+        "model/assets/illustrated/clay_garden/source/cover-concept.png",
+        "public/assets/clay_garden/menu/background.webp"
+      ],
+      "prompt": "A polished transparent 2×2 game sprite atlas, four isolated objects centered in four separate quadrants, no strokes crossing exact center lines and very generous gutters. 2.5D clay miniature details exactly like the Motion Garden examples, independently compositable. TOP LEFT one horizontally broad low ivory stylized cumulus cloud with a soft complete silhouette, seen slightly from below, subtle cream/apricot shadows, no sky or haze outside it. TOP RIGHT an entirely isolated honey-yellow butterfly facing UP as viewed from directly overhead, its two pairs of wings spread left and right symmetrically, tiny orange-brown narrow centered straight body and antennae, soft fine clay shading. Wingtips supported by soft gradients, no flying accents. BOTTOM LEFT a single elegant curved small yellow-green maple-like leaf, oak shape allowed, stem, no detached bits. BOTTOM RIGHT one separate sage green pointed oval leaf angled slightly right, warm soft light. Fully transparent background, transparent gaps, no UI, no text, no watermark, no cast shadows on floors."
+    }
+  ]
+}

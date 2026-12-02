@@ -32,6 +32,8 @@
     "qa:apple": "node scripts/qa-apple-harvest.mjs",
     "qa:rabbit-home": "node scripts/qa-rabbit-home.mjs",
     "qa:desktop-layout": "node scripts/qa-desktop-layout.mjs",
+    "qa:home-cover": "node scripts/qa-home-cover.mjs",
+    "qa:home-cover-performance": "node scripts/qa-home-cover-performance.mjs",
     "qa:low-performance": "node scripts/qa-low-performance.mjs",
     "build:berry-art": "bash model/scripts/build_berry_art.sh"
   },

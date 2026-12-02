@@ -84,40 +84,6 @@ button:focus-visible {
   pointer-events:none;
 }
 
-.home-cover-media {
-  position:absolute;
-  inset:0;
-  width:100%;
-  height:auto;
-  aspect-ratio:16/9;
-  object-fit:contain;
-  pointer-events:none;
-}
-
-#home-cover-still {
-  display:none;
-}
-
-#game-frame[data-home-cover] {
-  background:#e7edd6;
-}
-
-#game-frame[data-home-cover] #home-cover-still {
-  display:block;
-}
-
-#game-frame[data-home-cover] #phaser-stage {
-  visibility:hidden;
-}
-
-.home-cover-video {
-  opacity:0;
-}
-
-.home-cover-video.is-playing {
-  opacity:1;
-}
-
 svg {
   display:block;
 }
@@ -178,46 +144,6 @@ h1,h2,p {
 .header-note {
   font-size:clamp(12px,1.45cqw,28px);
   color:#536951;
-}
-
-.home-cover-actions {
-  position:absolute;
-  bottom:4%;
-  left:52%;
-  transform:translateX(-50%);
-  display:flex;
-  align-items:center;
-  gap:clamp(8px,1.05cqw,20px);
-}
-
-.home-cover-actions .button {
-  display:inline-flex;
-  align-items:center;
-  justify-content:center;
-  gap:.55em;
-  min-height:clamp(44px,3.55cqw,68px);
-  padding:.48em 1.35em;
-  border-radius:999px;
-  border:2px solid #fff6db;
-  font-size:clamp(16px,1.53cqw,30px);
-  font-weight:750;
-  line-height:1;
-  white-space:nowrap;
-}
-
-.home-cover-start {
-  background:#245c3b;
-  box-shadow:0 4px 0 #183e2b,0 6px 12px #31492e45;
-}
-
-.home-cover-settings {
-  color:#244c34;
-  background:#fff8e3e8;
-  box-shadow:0 4px 0 #79855685,0 6px 12px #31492e30;
-}
-
-.home-cover-settings:hover {
-  background:#fff8e3;
 }
 
 .game-hud {
@@ -524,9 +450,6 @@ kbd {
 
 
 @media (prefers-reduced-motion:reduce) {
-  .home-cover-video {
-    visibility:hidden;
-  }
   *,*::before,*::after {
     animation:none!important;
     transition:none!important;
