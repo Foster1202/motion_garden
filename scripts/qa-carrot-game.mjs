@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 
 const production = process.env.QA_PRODUCTION === '1';
 const lowPerformance = process.env.QA_LOW_PERFORMANCE === '1';
+const frontal = process.env.QA_FRONTAL_ONLY === '1';
 const base = process.env.QA_URL ?? (production ? 'http://127.0.0.1:5179/' : 'http://127.0.0.1:5178/');
 const output = process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-4d2-qa';
 await mkdir(output, { recursive: true });
@@ -102,7 +103,7 @@ async function installFixture(compiled = false) {
           ]) {
             const x = center + sign * height * .12;
             const armRadians = angle * Math.PI / 180;
-            const kneeRadians = (180 - value.knee) * Math.PI / 180;
+            const kneeRadians = (180 - (value.frontFacing ? 170 : value.knee)) * Math.PI / 180;
             const bendRadians = (shoulder === 11 ? value.leftElbow : value.rightElbow) * Math.PI / 180;
             const forward = value.forward || (shoulder === 11 ? value.leftForward : value.rightForward);
             points[shoulder] = point(x + lean, shoulderY);
@@ -699,25 +700,25 @@ async function partialBodyGameplay() {
     await enter();
     await installFixture();
     await fixture({ lost: false, partialHipMotion: true, headCropped: true, armsCropped: true,
-      anklesCropped, knee: 170 });
+      anklesCropped, frontFacing: frontal, knee: 170 });
     await page.locator('[data-input-action=camera]').click();
     await waitSnapshot(value => ['BEND_INSTRUCTIONS', 'BEND_SAMPLING'].includes(value.input.calibrationState));
     await fixture({ knee: 150 });
     await waitSnapshot(value => value.input.calibrationReady);
     const profile = await calibrationProfile();
     assert.ok(profile.partial.range > .04);
-    assert.equal(profile.metric === 'partial', anklesCropped);
-    if (anklesCropped) assert.equal(profile.standingAngle, undefined);
+    assert.equal(profile.metric === 'partial', anklesCropped || frontal);
+    if (anklesCropped || frontal) assert.equal(profile.standingAngle, undefined);
     else assert.ok(Math.abs(profile.standingAngle - 170) < .1);
     await fixture({ knee: 170 });
     const initial = await waitSnapshot(ready);
-    assert.equal(initial.input.trackingMode, anklesCropped ? 'partial' : 'full');
+    assert.equal(initial.input.trackingMode, anklesCropped || frontal ? 'partial' : 'full');
     assert.equal(initial.rabbit3d.mocap.raw.headYaw, undefined);
     assert.equal(initial.rabbit3d.mocap.raw.leftArmElevation, undefined);
     return profile;
   }
 
-  const profile = await calibrateWithVisibleThighs(true);
+  const profile = await calibrateWithVisibleThighs(!frontal);
   assert.match(await page.locator('.person-status').innerText(), /Partial Tracking/);
   if (lowPerformance) {
     await measurePerformance();
@@ -749,7 +750,7 @@ async function partialBodyGameplay() {
     assert.equal(bend.input.trackingMode, 'partial');
     assert.equal(bend.rabbit3d.mocap.raw.activeKneeAngle, undefined);
     assert.ok(bend.rabbit3d.mocap.raw.estimatedBendAmount > .9);
-    if (score === 1) {
+    if (score === 1 && !frontal) {
       await capture('partial-grabbed');
       await fixture({ anklesCropped: false });
       await page.waitForTimeout(450);
@@ -771,6 +772,10 @@ async function partialBodyGameplay() {
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
 
+  if (frontal) {
+    check('Visible ankles with an unchanged 170-degree projected knee angle calibrate via thigh projection and complete five 3D harvests');
+    return;
+  }
   const paired = await calibrateWithVisibleThighs(false);
   await fixture({ knee: 150, anklesCropped: true });
   await waitSnapshot(value => value.input.trackingMode === 'partial' && value.input.suspended);
@@ -860,7 +865,7 @@ async function maximumScaleLayout() {
 }
 
 try {
-  if (process.env.QA_PARTIAL_ONLY === '1') {
+  if (process.env.QA_PARTIAL_ONLY === '1' || frontal) {
     assert.equal(production, false);
     await partialBodyGameplay();
   } else if (process.env.QA_LAYOUT_ONLY === '1') {

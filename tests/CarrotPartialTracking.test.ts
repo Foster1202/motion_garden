@@ -200,3 +200,53 @@ test('jittered 10 Hz calibration and shallow bend stay reliable with full or cro
     confirm(true, 'BENDING');
   }
 });
+
+test('frontal shallow bend calibrates with visible ankles and an unchanged projected knee angle', () => {
+  for (const lowResolution of [false, true]) {
+    const step = lowResolution ? 100 : 40;
+    const classifier = new PoseClassifier(true, lowResolution);
+    const calibration = new CalibrationController();
+    calibration.begin(0);
+    for (let t = 0; t <= 3400; t += step) calibration.update(classifier.update(frame(t, 0, { lowResolution })), t);
+    assert.equal(calibration.getSnapshot().metric, 'knee-angle');
+    calibration.startBending(3500);
+    for (let t = 3500; t <= 7400; t += step) calibration.update(classifier.update(frame(t, .03, { lowResolution })), t);
+    const profile = calibration.getSnapshot().profile!;
+    assert.equal(calibration.getSnapshot().state, 'COMPLETE');
+    assert.equal(profile.metric, 'partial');
+    assert.ok(validateCalibration(profile));
+    classifier.setCalibration(profile);
+    assert.equal(run(classifier, 7500, 7900, 0).state, 'STANDING');
+    const bent = run(classifier, 7940, 8500, .03);
+    assert.equal(bent.state, 'BENDING');
+    assert.ok(Math.abs(bent.leftKneeAngle! - 170) < .01);
+    assert.equal(bent.trackingMode, 'partial');
+    assert.equal(run(classifier, 8540, 9100, 0).state, 'STANDING');
+  }
+});
+
+test('frontal calibration ignores transient projection changes and rigid body translation', () => {
+  const classifier = new PoseClassifier(true);
+  const calibration = new CalibrationController();
+  calibration.begin(0);
+  for (let t = 0; t <= 2400; t += 40) calibration.update(classifier.update(frame(t)), t);
+  calibration.startBending(2440);
+  for (let t = 2440; t <= 4000; t += 40) {
+    const drop = t < 2640 ? .03 : 0;
+    calibration.update(classifier.update(frame(t, drop, { offset: .1, scale: .9 })), t);
+  }
+  assert.equal(calibration.getSnapshot().metric, 'knee-angle');
+  assert.equal(calibration.getSnapshot().state, 'BEND_INSTRUCTIONS');
+  assert.equal(calibration.getSnapshot().profile, undefined);
+});
+
+test('a subminimum knee range can use its stable independently calibrated thigh range', () => {
+  const classifier = new PoseClassifier(true);
+  const calibration = new CalibrationController();
+  calibration.begin(0);
+  for (let t = 0; t <= 2400; t += 40) calibration.update(classifier.update(frame(t)), t);
+  calibration.startBending(2440);
+  for (let t = 2440; t <= 5600; t += 40) calibration.update(classifier.update(frame(t, .03, { kneeAngle: 161 })), t);
+  assert.equal(calibration.getSnapshot().state, 'COMPLETE');
+  assert.equal(calibration.getSnapshot().profile?.metric, 'partial');
+});

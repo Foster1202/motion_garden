@@ -14,6 +14,7 @@ export class CalibrationController {
   private message = '準備設定你舒服嘅活動幅度。';
   private samples: CalibrationSample[] = [];
   private readySamples: CalibrationSample[] = [];
+  private frontalSamples: CalibrationSample[] = [];
   private sampleStarted: number | undefined;
   private stepStarted = 0;
   private lastTimestamp: number | undefined;
@@ -72,6 +73,24 @@ export class CalibrationController {
       this.interrupt(REQUIRED_LANDMARKS);
       return this.getSnapshot();
     }
+    // Frontal flexion can shorten both projected thighs without changing the 2D knee angle.
+    const frontalCandidate = this.metric === 'knee-angle' && this.bendArmed
+      && this.standing?.partial !== undefined && sample.partial !== undefined
+      && this.standing.active - sample.active < CONFIG.bendTriggerDrop
+      && sample.partial - this.standing.partial >= PARTIAL.minimumRange;
+    if (frontalCandidate) {
+      this.frontalSamples.push(sample);
+      if (this.frontalSamples.length > CONFIG.maximumSamples) this.frontalSamples.shift();
+      const values = this.frontalSamples.map(value => value.partial!);
+      if (Math.max(...values) - Math.min(...values) > PARTIAL.readySpread) this.frontalSamples = [sample];
+      if (nowMs - this.frontalSamples[0].time >= CONFIG.stableReadyMs) {
+        this.standing = { active: -this.standing!.partial!, partial: this.standing!.partial, iqr: 0 };
+        this.metric = 'partial';
+        this.side = undefined;
+        this.interrupt();
+        sample = { time: nowMs, active: -partial!, partial };
+      }
+    } else this.frontalSamples = [];
     this.activeAngle = this.metric === 'knee-angle' ? sample.active : undefined;
     this.partialBendSignal = sample.partial;
     const bending = this.standing !== undefined;
@@ -80,7 +99,7 @@ export class CalibrationController {
       return this.getSnapshot();
     }
     if (bending && this.standing!.active - sample.active < (this.metric === 'partial' ? PARTIAL.bendTrigger : CONFIG.bendTriggerDrop)) {
-      this.clearWindow();
+      this.clearWindow(false);
       this.state = 'BEND_INSTRUCTIONS';
       this.message = '慢慢屈膝，去到你覺得舒服嘅位置就得。';
       return this.getSnapshot();
@@ -229,9 +248,10 @@ export class CalibrationController {
     return active === undefined || pose.trackingMode === 'partial'
       ? undefined : { time: nowMs, active, left, right, partial: pose.partialBendSignal };
   }
-  private clearWindow(): void {
+  private clearWindow(clearFrontal = true): void {
     this.samples = [];
     this.readySamples = [];
+    if (clearFrontal) this.frontalSamples = [];
     this.sampleStarted = undefined;
   }
   private interrupt(message?: string): void {
@@ -295,7 +315,9 @@ export class CalibrationController {
       rightRange: standing.right !== undefined && baseline.right !== undefined ? standing.right - baseline.right : undefined,
       standingIqr: standing.iqr, bendingIqr: baseline.iqr, reliableSide: this.side,
     };
-    if (thresholds.range < CONFIG.minimumRange - CONFIG.numericAngleEpsilon) {
+    if (thresholds.range < CONFIG.minimumRange - CONFIG.numericAngleEpsilon && validatePartialMotionRange(partial)) {
+      this.complete({ metric: 'partial', partial, timestamp: nowMs });
+    } else if (thresholds.range < CONFIG.minimumRange - CONFIG.numericAngleEpsilon) {
       this.fail('range-too-small', '暫時未能穩定辨識呢個幅度，可以按舒服幅度重試或使用鍵盤，唔使勉強。');
     } else if (!validateCalibration(profile)) {
       this.fail('invalid-profile', '未設定到，我哋再試一次。');
