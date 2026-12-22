@@ -998,3 +998,26 @@ kbd {
 .berry-tracking-debug { position:absolute; top:23%; right:2%; max-width:56%; padding:.65em .9em; background:#fffbeded; color:#294d3a; border-radius:.6em; font:clamp(9px, 1cqw, 15px)/1.4 monospace; white-space:pre-wrap; pointer-events:none; }
 .berry-camera-source { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
 .berry-camera-source.camera-preview-native { right:2%; bottom:9%; width:13%; height:auto; border:4px solid #fffbed; border-radius:14px; transform:scaleX(-1); }
+
+.camera-countdown, .camera-help {
+  position:absolute;
+  top:35%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  z-index:5;
+  padding:.5em 1em;
+  border: .2cqw solid #ffe7a8;
+  border-radius:2cqw;
+  background:#fffbee;
+  color:#285338;
+  box-shadow:0 .4cqw 1cqw #59361732;
+  text-align:center;
+  white-space:nowrap;
+  font-size:2.1cqw;
+  font-weight:750;
+}
+.camera-countdown { font-size:3.2cqw; font-variant-numeric:tabular-nums; }
+.camera-help { top:40%; }
+.camera-help .dialog-actions { margin-top:1cqw; gap:1cqw; flex-direction:row; justify-content:center; }
+.camera-help .dialog-actions[hidden] { display:none; }
+.camera-help .button { min-height:0; font-size:1.65cqw; }

@@ -31,7 +31,6 @@ export class RabbitHomeInput {
   private paused = false;
   private destroyed = false;
   private lastFrame?: number;
-  private lane: HomeLane = 0;
   private pendingLane: HomeLane | null = null;
   private steps: TimedStep[] = [];
 
@@ -39,7 +38,6 @@ export class RabbitHomeInput {
     window.addEventListener('keydown', this.onKey);
   }
 
-  get hasCameraReference() { return this.detector.hasReference; }
   get trackingMode(): TrackingMode { return this.phase; }
   get cameraReadyForSteps() { return this.stanceReady; }
 
@@ -89,6 +87,10 @@ export class RabbitHomeInput {
     }
   }
 
+  beginWalking(): void {
+    this.detector.beginWalking();
+  }
+
   useKeyboard(): void {
     if (this.destroyed) return;
     ++this.generation;
@@ -100,7 +102,6 @@ export class RabbitHomeInput {
     if (this.mode === 'camera' && this.lastFrame !== undefined
       && performance.now() - this.lastFrame >= HOME_MAXIMUM_FRAME_GAP_MS) this.clearTracking();
     const sample = { steps: this.steps, lane: this.pendingLane };
-    if (this.pendingLane !== null) this.lane = this.pendingLane;
     this.clearPending();
     return sample;
   }
@@ -136,18 +137,12 @@ export class RabbitHomeInput {
     switch (event.code) {
       case 'KeyQ': this.steps.push({ foot: 'left', timeMs: event.timeStamp }); break;
       case 'KeyE': this.steps.push({ foot: 'right', timeMs: event.timeStamp }); break;
-      case 'ArrowLeft': this.move(-1); break;
-      case 'ArrowRight': this.move(1); break;
+      case 'ArrowLeft': this.pendingLane = -1; break;
+      case 'ArrowRight': this.pendingLane = 1; break;
       default: return;
     }
     event.preventDefault();
   };
-
-  private move(direction: -1 | 1): void {
-    const next = (this.pendingLane ?? this.lane) + direction;
-    if (next < -1 || next > 1) return;
-    this.pendingLane = next as HomeLane;
-  }
 
   private onFrame(frame: PoseFrame, settings: GameSettings): void {
     const age = performance.now() - frame.timestampMs;
@@ -170,7 +165,7 @@ export class RabbitHomeInput {
       return;
     }
     if (sample.step) this.steps.push({ foot: sample.step, timeMs: frame.timestampMs });
-    if (sample.shift) this.move(sample.shift);
+    if (sample.shift) this.pendingLane = sample.shift;
   }
 
   private clearPending(): void {

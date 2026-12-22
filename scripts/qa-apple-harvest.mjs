@@ -507,7 +507,14 @@ async function cameraRun() {
   await page.waitForTimeout(600);
   assert.equal((await snapshot()).input.hasReference, false);
   assert.equal((await snapshot()).elapsedMs, 0);
+  await until(value => value.audio.voiceId === 'calibrationStanding');
   await fixture({ hideLeft: false });
+  await page.locator('.camera-countdown:visible').filter({ hasText: '3' }).waitFor();
+  const starting = await snapshot();
+  assert.equal(starting.elapsedMs, 0);
+  assert.notEqual(starting.audio.voiceId, 'calibrationStanding');
+  await capture('camera-ready');
+  check('Standing narration stops before the 3-2-1 countdown and the clock stays full');
   const neutral = await until(value => value.active && value.input.hasReference && value.input.reliable
     && value.elapsedMs > 250 && Math.abs(value.playerX) < .05);
   assert.equal(neutral.mode, 'camera');
@@ -613,6 +620,17 @@ async function cameraRun() {
   sample = await until(value => value.score === 1 && value.view?.basket.apples === 1);
   assert.equal(Boolean(sample.carrying), false);
   await capture('08-simulated-camera-deposited');
+  await fixture({ lost: true });
+  const missing = await until(value => value.input.trackingMode === 'lost');
+  const held = await until(value => value.trackingFrozen);
+  assert.ok(Math.abs(held.elapsedMs - missing.elapsedMs - 1500) < 250);
+  await page.waitForTimeout(750);
+  assert.equal((await snapshot()).elapsedMs, held.elapsedMs);
+  await fixture({ lost: false });
+  await page.locator('.camera-countdown:visible').filter({ hasText: '即將繼續' }).waitFor();
+  assert.equal((await snapshot()).elapsedMs, held.elapsedMs);
+  await until(value => value.elapsedMs > held.elapsedMs && value.score === 1);
+  check('Sustained loss freezes the orchard until stable hands and the resume countdown');
 
   await action('home').click();
   await action('start').waitFor();
@@ -666,6 +684,28 @@ async function cameraRun() {
   await dialogAction('keyboard').click();
   await until(value => value.active && value.mode === 'keyboard');
   check('A camera track ending pauses hand input, releases the stream and offers keyboard recovery');
+  await action('home').click();
+  await enter();
+  await dialogAction('camera').click();
+  await until(value => value.active && value.elapsedMs > 100);
+  await fixture({ lost: true });
+  const interrupted = await until(value => value.trackingFrozen);
+  await action('reopen-camera').waitFor();
+  await capture('camera-help');
+  const hint = await hud('hint').boundingBox();
+  assert.ok(hint.y + hint.height < (await page.locator('.camera-help').boundingBox()).y);
+  assert.equal((await snapshot()).elapsedMs, interrupted.elapsedMs);
+  await action('reopen-camera').click();
+  await fixture({ lost: false });
+  await until(value => value.input.hasReference);
+  assert.equal((await snapshot()).elapsedMs, interrupted.elapsedMs);
+  const restarted = await until(value => value.active && value.elapsedMs > interrupted.elapsedMs);
+  assert.equal(restarted.target, interrupted.target);
+  assert.deepEqual((await cameraResources()).tracks.slice(-2), [['ended'], ['live']]);
+  await action('home').click();
+  await action('start').waitFor();
+  assert.deepEqual((await cameraResources()).tracks.at(-1), ['ended']);
+  check('Long absence offers camera restart and Home. Restart keeps time and target and releases the old track');
   await context.close();
 }
 

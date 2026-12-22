@@ -1,3 +1,4 @@
+import { OrchardTracking } from '../ui/OrchardTracking';
 import { TRACKING_MODE_LABEL } from '../vision/trackingMode';
 import Phaser from 'phaser';
 import { Overlay } from '../ui/Overlay';
@@ -36,16 +37,16 @@ export class BerryKickScene extends Phaser.Scene {
   private debug!: Phaser.GameObjects.Graphics;
   private shadow!: Phaser.GameObjects.Ellipse;
   private request?: AbortController;
-  private active = false;
+  private phase: 'intro' | 'opening' | 'standing' | 'playing' | 'error' | 'ended' = 'intro';
+  private tracking!: OrchardTracking;
+  private get active() { return this.phase === 'playing'; }
+  private get canPause() { return this.active || this.phase === 'opening' || this.phase === 'standing'; }
   private paused = false;
   private dead = false;
   private failed = false;
   private completeShown = false;
   private safetyVoicePending = true;
   private restVoiceRequest = 0;
-  private trackingLostAt?: number;
-  private trackingVoiceIssued = false;
-  private voiceTrackingReliable = false;
   private skipNextDelta = true;
   private feedback?: { kind: 'harvest' | 'wrong-tree'; until: number };
   private targetBadge!: HTMLElement;
@@ -66,12 +67,10 @@ export class BerryKickScene extends Phaser.Scene {
   create() {
     this.audio = new AudioManager('berry');
     playSceneBgm(this.audio, 'berry-bounce');
-    this.dead = this.active = this.paused = this.failed = this.completeShown = false;
+    this.phase = 'intro';
+    this.dead = this.paused = this.failed = this.completeShown = false;
     this.safetyVoicePending = true;
     this.restVoiceRequest = 0;
-    this.trackingLostAt = undefined;
-    this.trackingVoiceIssued = false;
-    this.voiceTrackingReliable = false;
     this.skipNextDelta = true;
     this.feedback = undefined;
     this.popupIndex = 0;
@@ -99,12 +98,8 @@ export class BerryKickScene extends Phaser.Scene {
       this.trackingHud.hidden = true;
       this.ui.root.append(this.trackingHud);
     }
-    this.inputSource = new BerryKickInput(() => this.togglePause(), message => {
-      if (this.dead || this.failed || this.completeShown) return;
-      this.pause(); this.ui.closeModal(); this.ui.dialog(`<h2 id="dialog-title">相機暫停咗</h2><p>${message}</p>
-        <button class="button primary" data-action="keyboard">使用鍵盤</button><button class="button quiet" data-action="camera-home">返回主頁</button>`);
-      this.ui.on('keyboard', () => { this.inputSource.useKeyboard(); this.active = true; this.resume(); }); this.ui.on('camera-home', () => this.home());
-    });
+    this.inputSource = new BerryKickInput(() => this.togglePause(), message => this.cameraFailed(message));
+    this.tracking = new OrchardTracking(this.ui.root, this.audio, () => void this.startCamera(), () => this.home());
     window.addEventListener('blur', this.onBlur); document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
     this.ui.text('[data-berry-hint]', '正在準備花園同 3D 阿兔…');
@@ -127,13 +122,14 @@ export class BerryKickScene extends Phaser.Scene {
           <button class="button quiet" data-action="home">返回主頁</button>
         </div>`));
       this.ui.on('keyboard', () => { this.inputSource.useKeyboard(); this.begin(); });
-      this.ui.on('camera', () => { this.begin(); void this.inputSource.startCamera(this.ui.root); });
+      this.ui.on('camera', () => void this.startCamera());
       this.ui.on('home', () => { this.ui.closeModal(); this.home(); });
     } catch { if (!this.dead && !signal.aborted) this.modelFailure(); }
   }
   private modelFailure() {
     if (this.failed || this.dead || this.completeShown) return;
-    this.failed = true; this.active = false;
+    this.failed = true; this.phase = 'ended';
+    this.tracking.hide();
     this.audio.stopAll();
     this.clearAnimations();
     this.inputSource?.destroy(); this.view?.destroy(); this.view = undefined;
@@ -143,9 +139,43 @@ export class BerryKickScene extends Phaser.Scene {
       <button class="button primary" data-action="home">返回主頁</button>`);
     this.ui.on('home', () => this.home());
   }
+  private async startCamera() {
+    this.safetyVoicePending = false;
+    this.ui.closeModal();
+    this.tracking.reset();
+    this.phase = 'opening';
+    this.targetBadge.hidden = true;
+    this.ui.text('[data-berry-hint]', '正在開啟鏡頭…');
+    this.ui.text('[data-berry-controls]', '攝像頭體感 · 左右小幅移動，再輕輕伸腳');
+    const source = this.inputSource;
+    await source.startCamera(this.ui.root);
+    if (source !== this.inputSource || this.phase !== 'opening') return;
+    this.phase = 'standing';
+    this.ui.text('[data-berry-hint]', this.cameraTrackingHint());
+  }
+  private cameraFailed(message: string) {
+    if (this.dead || this.failed || this.completeShown) return;
+    this.phase = 'error';
+    this.tracking.reset();
+    this.round.paused = true;
+    this.audio.pause();
+    ++this.restVoiceRequest;
+    this.ui.dialog(`<h2 id="dialog-title">相機暫停咗</h2><p data-camera-error></p>
+      <button class="button primary" data-action="keyboard">使用鍵盤</button>
+      <button class="button quiet" data-action="camera-home">返回主頁</button>`);
+    this.ui.text('[data-camera-error]', message);
+    this.ui.on('keyboard', () => {
+      this.inputSource.useKeyboard();
+      this.inputSource.resume();
+      this.updateTrackingDiagnostics();
+      this.audio.resume();
+      this.begin();
+    });
+    this.ui.on('camera-home', () => this.home());
+  }
   private begin() {
     this.safetyVoicePending = false;
-    this.ui.closeModal(); this.active = true; this.paused = false; this.skipNextDelta = true;
+    this.ui.closeModal(); this.phase = 'playing'; this.round.paused = this.paused = false; this.skipNextDelta = true;
     this.updateTarget();
     this.ui.text('[data-berry-hint]', this.targetHint());
   }
@@ -187,16 +217,14 @@ export class BerryKickScene extends Phaser.Scene {
     const seconds = Math.ceil(milliseconds / 1000);
     return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
   }
-  private onBlur = () => { if (this.active && !this.paused && !this.round.complete) this.pause(); };
+  private onBlur = () => { if (this.canPause && !this.paused && !this.round.complete) this.pause(); };
   private onVisibility = () => { if (document.hidden) this.onBlur(); };
-  private togglePause() { if (!this.active || this.failed || this.completeShown) return; if (this.paused) this.resume(); else this.pause(true); }
+  private togglePause() { if (!this.canPause || this.failed || this.completeShown) return; if (this.paused) this.resume(); else this.pause(true); }
   private pause(explicit = false) {
-    if (this.paused || !this.active || this.round.complete) return;
+    if (this.paused || !this.canPause || this.round.complete) return;
     this.paused = this.round.paused = true; this.inputSource.pause();
+    this.tracking.hide();
     this.updateTrackingDiagnostics(true);
-    this.trackingLostAt = undefined;
-    this.trackingVoiceIssued = false;
-    this.voiceTrackingReliable = false;
     this.audio.pause();
     const audio = this.audio;
     const restRequest = ++this.restVoiceRequest;
@@ -212,7 +240,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.ui.on('resume', () => this.resume()); this.ui.on('restart', () => this.scene.restart()); this.ui.on('home', () => this.home());
   }
   private resume() {
-    if (this.dead || this.failed || this.completeShown || document.hidden) return;
+    if (!this.canPause || this.dead || document.hidden) return;
     ++this.restVoiceRequest;
     this.audio.stopVoice('rest');
     this.ui.closeModal(); this.paused = this.round.paused = false; this.skipNextDelta = true; this.inputSource.resume();
@@ -220,17 +248,39 @@ export class BerryKickScene extends Phaser.Scene {
   }
   private home() { this.scene.start('Menu'); }
   update(_time: number, delta: number) {
-    if (!this.active && this.view && !this.paused && !this.dead && !this.failed && !this.completeShown && this.safetyVoicePending) {
+    if (this.phase === 'intro' && this.view && this.safetyVoicePending) {
       this.safetyVoicePending = !tryVoiceCue(this.audio, 'safety');
     }
-    if (!this.active || this.paused || !this.view || this.failed || this.completeShown) return;
+    if (!this.canPause || this.paused || !this.view) return;
     if (document.hidden) { this.pause(); return; }
     if (this.skipNextDelta) { this.skipNextDelta = false; return; }
-    const deltaMs = delta * this.time.timeScale;
+    let deltaMs = delta * this.time.timeScale;
     if (!Number.isFinite(deltaMs) || deltaMs <= 0) return;
-    const dt = Math.min(deltaMs, 100) / 1000;
-    const sample = this.inputSource.update(dt);
+    const sample = this.inputSource.update(Math.min(deltaMs, 100) / 1000);
     const legs = sample.legTracking;
+    const missingLeg = legs?.[this.round.target].mode === 'lost';
+    const legHint = `請畀鏡頭睇清楚${TARGET_LABEL[this.round.target]}邊膝頭。`;
+    if (this.inputSource.mode === 'camera') {
+      this.updateTrackingDiagnostics();
+      const reliable = sample.lateralReliable && !missingLeg;
+      if (!this.active) {
+        this.view.update(Math.min(delta, 100) / 1000, undefined, 0, 0);
+        if (this.phase === 'standing') {
+          const ready = reliable && this.inputSource.hasCameraReference && sample.reliable;
+          this.ui.text('[data-berry-hint]', ready ? '企穩一陣，準備開始。'
+            : sample.lateralReliable && missingLeg ? legHint : '畀鏡頭睇到肩膊、腰同膝頭，雙腳放鬆。');
+          if (this.tracking.ready(delta, ready)) this.begin();
+        }
+        return;
+      }
+      deltaMs = this.tracking.advance(delta, reliable) * this.time.timeScale;
+      if (!deltaMs) {
+        this.ui.text('[data-berry-hint]', reliable ? '企穩一陣，準備繼續。'
+          : sample.lateralReliable ? legHint : this.cameraTrackingHint());
+        return;
+      }
+    }
+    const dt = Math.min(deltaMs, 100) / 1000;
     const legReliable = legs && { left: legs.left.reliable, right: legs.right.reliable };
     this.feet = this.view.update(dt, sample.lateralReliable ? sample.lateralOffset : undefined,
       legs || sample.reliable ? sample.leftLegExtensionAmount : 0, legs || sample.reliable ? sample.rightLegExtensionAmount : 0);
@@ -241,7 +291,6 @@ export class BerryKickScene extends Phaser.Scene {
     this.ui.text('[data-berry-time]', this.formatTime(this.round.remainingMs));
     this.ui.root.querySelector('[data-berry-timer]')?.setAttribute('data-urgent', String(this.round.remainingMs <= 10000));
     if (this.round.complete) { this.finish(); return; }
-    this.updateTrackingVoice(sample.lateralReliable);
     for (const tween of this.tweens.getTweens()) {
       if (tween.update(deltaMs)) { this.tweens.remove(tween); tween.destroy(); }
     }
@@ -268,13 +317,12 @@ export class BerryKickScene extends Phaser.Scene {
     this.ui.text('[data-berry-controls]', this.inputSource.mode === 'camera' ? '攝像頭體感 · 左右小幅移動，再輕輕伸腳' : 'A / D 左右移動 · Q / E 伸腳 · 放開收腳 · Esc 暫停');
     const feedback = this.feedback && this.round.elapsedMs < this.feedback.until ? this.feedback.kind : undefined;
     this.ui.text('[data-berry-hint]', !sample.lateralReliable ? this.cameraTrackingHint()
-      : legs?.[this.round.target].mode === 'lost' ? `請畀鏡頭睇清楚${TARGET_LABEL[this.round.target]}邊膝頭。`
+      : missingLeg ? legHint
         : !sample.reliable || (legs && !legs[this.round.target].reliable) ? '慢慢收返隻腳，等阿兔準備好。'
         : feedback === 'wrong-tree' ? `請去${TARGET_LABEL[this.round.target]}邊嘅樹！`
           : feedback === 'harvest' ? `好叻呀！下一個目標係${TARGET_LABEL[this.round.target]}邊。`
             : this.targetHint());
     this.drawDebug();
-    this.updateTrackingDiagnostics();
   }
   private cameraTrackingHint() {
     return this.inputSource.hasCameraReference
@@ -295,7 +343,7 @@ export class BerryKickScene extends Phaser.Scene {
   private updateTrackingDiagnostics(force = false) {
     const camera = this.inputSource.mode === 'camera';
     if (this.trackingStatus) {
-      this.trackingStatus.hidden = !camera;
+      this.trackingStatus.hidden = !camera || this.phase === 'opening';
       if (camera) this.ui.text('[data-berry-tracking]', TRACKING_MODE_LABEL[this.inputSource.trackingMode]);
     }
     if (!this.trackingHud && !this.trackingLog) return;
@@ -317,21 +365,6 @@ export class BerryKickScene extends Phaser.Scene {
         `Frame age ${number(tracking.frameAgeMs, 0)} ms · pose/3D FPS ${number(tracking.poseFps, 1)}/${number(tracking.fps, 1)}`,
         `Reset ${tracking.resetReason} · ${tracking.rejection ?? 'valid'}`,
       ].join('\n');
-    }
-  }
-
-  private updateTrackingVoice(reliable: boolean) {
-    if (!reliable && this.voiceTrackingReliable) this.audio.stopVoice();
-    this.voiceTrackingReliable = reliable;
-    if (this.inputSource.mode !== 'camera' || reliable) {
-      if (this.trackingLostAt !== undefined) this.audio.stopVoice('trackingLost');
-      this.trackingLostAt = undefined;
-      this.trackingVoiceIssued = false;
-      return;
-    }
-    this.trackingLostAt ??= performance.now();
-    if (!this.trackingVoiceIssued && performance.now() - this.trackingLostAt >= 1500) {
-      this.trackingVoiceIssued = tryVoiceCue(this.audio, 'trackingLost', { cooldownMs: 15000 });
     }
   }
 
@@ -374,9 +407,10 @@ export class BerryKickScene extends Phaser.Scene {
   }
   private finish() {
     if (this.completeShown) return;
-    this.completeShown = true; this.active = false; this.inputSource.pause();
+    this.completeShown = true; this.phase = 'ended'; this.inputSource.destroy();
     if (this.trackingHud) this.trackingHud.hidden = true;
     if (this.trackingStatus) this.trackingStatus.hidden = true;
+    this.tracking.hide();
     this.audio.stopAll();
     this.audio.playSfx('complete');
     this.audio.playVoice('complete');
@@ -406,12 +440,12 @@ export class BerryKickScene extends Phaser.Scene {
       this.debug.fillStyle(side === 'left' ? 0x0077ff : 0xee00aa).fillCircle(foot.x, foot.y, 7);
     }
   }
-  snapshot() { return { ...this.round.snapshot(), active: this.active, failed: this.failed, completeShown: this.completeShown,
+  snapshot() { return { ...this.round.snapshot(), active: this.active, phase: this.phase, trackingFrozen: this.tracking.frozen, failed: this.failed, completeShown: this.completeShown,
     renderMode: this.view ? '3d' : 'fallback', feet: this.feet, zones: this.round.zones, rootX: this.view?.rootX,
     tracking: this.inputSource.mode === 'camera' ? this.trackingSnapshot() : null,
     audio: this.audio.snapshot(), fps: this.view?.fps ?? 0, mode: this.inputSource.mode, maxTravel: this.view?.maxTravel, effectCount: this.effects.size }; }
   private cleanup() {
-    this.dead = true; this.active = false; this.request?.abort(); this.request = undefined;
+    this.dead = true; this.phase = 'ended'; this.request?.abort(); this.request = undefined;
     this.inputSource.destroy(); this.view?.destroy(); this.view = undefined;
     this.audio.destroy();
     this.clearAnimations(); this.ui.destroy();

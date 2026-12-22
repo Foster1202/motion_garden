@@ -12,6 +12,7 @@ import { playSceneBgm } from '../systems/bgmCatalog';
 import { AudioManager, type VoiceId } from '../systems/AudioManager';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { resumeTweenClock } from '../systems/pauseTweenClock';
+import { CameraCountdown } from '../ui/CameraCountdown';
 import { Overlay, sproutIcon, carrotIcon } from '../ui/Overlay';
 import { REDUCED_MOTION, SHOW_KEYBOARD_HINTS } from '../config';
 import { Rabbit3DPreview } from '../3d/Rabbit3DPreview';
@@ -49,6 +50,7 @@ export class CarrotPullScene extends Phaser.Scene {
   private motion!: MotionInput;
   private audio!: AudioManager;
   private ui!: Overlay;
+  private countdown!: CameraCountdown;
   private garden!: SceneLayerGroup;
   private rabbit!: RabbitCharacter;
   private rabbit3d?: Rabbit3DPreview;
@@ -132,6 +134,7 @@ export class CarrotPullScene extends Phaser.Scene {
       <div class="steps" aria-label="拔蘿蔔步驟"><span data-step="bend" class="current"><b>1</b> 淺屈膝</span><i aria-hidden="true">—</i><span data-step="stand"><b>2</b> 企返起身</span><i aria-hidden="true">—</i><span data-step="collect"><b>3</b> 收穫蘿蔔</span></div>
       <div class="hold-indicator" aria-hidden="true"><span id="hold-caption">準備好未？</span><div class="hold-track"><div id="hold-fill"></div></div></div>
       <footer class="game-footer"><div class="keyboard-hints" ${SHOW_KEYBOARD_HINTS ? '' : 'hidden'}><span>測試操作</span><span><kbd>↓</kbd> / <kbd>S</kbd>：屈膝</span><span><kbd>↑</kbd> / <kbd>W</kbd>：站立</span><span><kbd>Esc</kbd>：休息</span></div><p>慢慢嚟，唔使急。</p></footer>`);
+    this.countdown = new CameraCountdown(this.ui.root);
     this.ui.on('pause', () => this.pauseGame(true));
     window.addEventListener('keydown', this.onEscape);
     window.addEventListener('blur', this.onBlur);
@@ -149,6 +152,8 @@ export class CarrotPullScene extends Phaser.Scene {
     this.motion = new MotionInputController(this.ui.root, () => this.scene.start('Menu'), {
       onFrame: (frame, pose, profile) => this.rabbit3d?.acceptMotionFrame(frame, pose, profile),
       onReset: () => {
+        if (this.completionShown) return;
+        this.countdown.reset();
         if (this.voiceInputMode !== null || this.audio.snapshot().voiceId !== 'safety') this.audio.stopVoice();
         this.instructionVoicePending = true;
         this.calibrationVoicePhase = undefined;
@@ -165,6 +170,7 @@ export class CarrotPullScene extends Phaser.Scene {
         this.rabbit3d?.resetMotionReference();
       },
       onStatus: status => {
+        if (this.completionShown) return;
         this.rabbit3d?.setInputStatus(status);
         this.setTrackingSuspended(status.mode === 'camera' && (!status.ready || status.suspended));
         this.updateVoiceContext(status);
@@ -216,6 +222,7 @@ export class CarrotPullScene extends Phaser.Scene {
   private pauseGame(explicit = false) {
     if (this.paused || this.model.state === 'COMPLETE') return;
     this.paused = true;
+    this.countdown.hide();
     this.clearGameplayVoiceCues();
     this.trackingLostAt = undefined;
     this.trackingVoiceIssued = false;
@@ -257,10 +264,9 @@ export class CarrotPullScene extends Phaser.Scene {
   private complete() {
     if (this.completionShown) return;
     this.completionShown = true;
+    this.motion.destroy();
     this.audio.stopAll();
     this.audio.playSfx('complete');
-    this.motion.pause?.();
-    this.motion.reset();
     this.audio.playVoice('complete');
     this.ui.dialog(`<div class="dialog-symbol harvest">${carrotIcon}</div><h2 id="dialog-title">完成啦！</h2><p class="completion-score">今次拔到 <strong>5</strong> 棵蘿蔔</p><p>做得好，休息一下啦。</p><div class="dialog-actions"><button class="button primary" data-action="again">再玩一次</button><button class="button secondary" data-action="home">返回主頁</button></div>`);
     this.ui.on('again', () => this.scene.restart());
@@ -358,16 +364,20 @@ export class CarrotPullScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
-    if (!this.model || this.paused) return;
+    if (!this.model || this.paused || this.completionShown) return;
     const inputSample = this.motion.sample();
     const inputStatus = this.motion.getStatus?.();
     if (inputStatus?.requestPause) { this.pauseGame(); return; }
     this.rabbit3d?.setMotionSample(inputSample);
     this.rabbit3d?.setRoundState(this.model.state, this.model.progress, this.model.score);
     if (this.rabbit3d?.mode === '3d') this.rabbit3d.update(delta / 1000);
-    if (this.model.state === 'COMPLETE') return;
+    if (this.model.state === 'COMPLETE' || this.rabbit3d?.isDebugPreview) return;
+    if (inputStatus?.mode === 'camera') {
+      const reliable = inputStatus.ready && !inputStatus.suspended
+        && (!this.rabbit3d?.gameplaySelected || this.rabbit3d.gameplayReady);
+      if (!this.countdown.ready(delta, reliable)) return;
+    }
     if (this.rabbit3d?.gameplaySelected && !this.rabbit3d.canAdvanceGameRound) { this.renderHoldIndicator(); return; }
-    if (this.rabbit3d?.isDebugPreview) return;
     if (inputStatus && (!inputStatus.ready || inputStatus.suspended)) {
       if (this.rabbit3d?.isGameplay) this.renderHoldIndicator();
       else this.animateWorld();

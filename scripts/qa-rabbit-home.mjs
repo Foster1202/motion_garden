@@ -104,7 +104,6 @@ async function reachBridge(distance, lane, arrow, direction) {
   await page.waitForTimeout(500);
   await assertDistance(distance - 1);
   if (lane === -1) await capture('bridge-wait');
-  if (lane === 1) await move(arrow, 0);
   await move(arrow, lane);
   await page.waitForTimeout(350);
   await assertDistance(distance - 1);
@@ -223,7 +222,7 @@ async function keyboardRun() {
   await hud('stage').filter({ hasText: '星光歸途' }).waitFor();
   await walk(82, 113);
   await capture('starlight');
-  check('All four lanterns light. Both bridges hold progress in the wrong lane and allow a safe-lane retry');
+  check('All four lanterns light. Both bridges hold progress in the wrong lane and accept a single arrow press before retry');
 
   await walk(113, 120);
   await waitForPhase('arrival');
@@ -290,11 +289,72 @@ async function cameraFallbackRun() {
   await context.close();
 }
 
+async function cameraRun() {
+  const context = await browser.newContext({ viewport: desktop, permissions: ['camera'] });
+  await openPage(context);
+  await page.evaluate(async () => {
+    const { PoseEstimator } = await import('/src/game/vision/PoseEstimator.ts');
+    const initialize = PoseEstimator.prototype.initialize;
+    window.homePose = { lost: true, shift: 0, lift: 0 };
+    PoseEstimator.prototype.initialize = function () {
+      this.options.createLandmarker = async () => ({
+        close() {},
+        detectForVideo() {
+          const { lost, shift, lift } = window.homePose;
+          if (lost) return { landmarks: [] };
+          const points = Array.from({ length: 33 }, () => ({ x: .5, y: .5, z: 0, visibility: 1, presence: 1 }));
+          for (const [index, width, height] of [[11, .075, .26], [23, .045, .49], [25, .05, .685], [27, .055, .885]]) {
+            points[index].x += width + shift;
+            points[index + 1].x += shift - width;
+            points[index].y = height - (index >= 25 ? lift : 0);
+            points[index + 1].y = height;
+          }
+          return { landmarks: [points] };
+        },
+      });
+      return initialize.call(this);
+    };
+  });
+  const pose = changes => page.evaluate(changes => Object.assign(window.homePose, changes), changes);
+  const countdown = page.locator('.camera-countdown:not([hidden])');
+  await enterGame();
+  await modalAction('camera').click();
+  await waitForPhase('camera-ready');
+  await pose({ lost: false });
+  await countdown.filter({ hasText: '3' }).waitFor();
+  await pose({ lost: true });
+  await countdown.waitFor({ state: 'hidden' });
+  await waitForPhase('camera-ready');
+  await pose({ lost: false });
+  await countdown.filter({ hasText: '3' }).waitFor();
+  await capture('camera-countdown');
+  await pose({ lift: .03 });
+  await countdown.filter({ hasText: '2' }).waitFor();
+  await pose({ lift: 0 });
+  await countdown.filter({ hasText: '1' }).waitFor();
+  await waitForPhase('playing');
+  await assertDistance(0);
+  check('Synthetic camera loss resets the countdown and early steps do not advance the journey');
+
+  await pose({ shift: .034 });
+  await page.locator(root + '[data-home-lane="-1"]').waitFor();
+  await pose({ shift: -.034 });
+  await page.locator(root + '[data-home-lane="1"]').waitFor();
+  await assertDistance(0);
+  await pose({ lift: .03 });
+  await waitForDistance(1);
+  await action('home').click();
+  await action('start').waitFor();
+  check('A single mirrored body shift moves from left to right and a fresh lift counts after startup');
+  await context.close();
+}
+
 try {
+  if (process.env.QA_CAMERA === '1') await cameraRun();
   await keyboardRun();
   await cameraFallbackRun();
   assert.deepEqual(report.errors, []);
-  check('No browser errors across both sessions');
+  check('No browser errors across sessions');
   report.status = 'PASS';
 } catch (error) {
   report.status = 'FAIL';

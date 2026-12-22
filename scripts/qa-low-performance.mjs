@@ -65,6 +65,9 @@ async function measure(mode, expectedWidth, expectedHeight) {
     measurements.push({ inferenceMs, averageInferenceMs, poseFps, phaserFps, threeFps });
     await page.waitForTimeout(1100);
   }
+  assert.equal(await page.locator('[data-berry-time]').innerText(), '02:00');
+  assert.equal(await page.locator('[data-berry-target]').isVisible(), false);
+  assert.equal(await page.locator('.camera-countdown').isVisible(), false);
   const details = await video.evaluate(video => {
     const { frameRate } = window.cameraRequest.stream.getVideoTracks()[0].getSettings();
     return {

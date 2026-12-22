@@ -197,6 +197,21 @@ async function lowPerformanceRun() {
   assert.deepEqual(resumed.tracking.reference, neutral.tracking.reference);
   check('Tracking loss and explicit pause preserve score and standing reference, and pause stops inference');
 
+  await fixture({ lost: true });
+  const frozen = await wait(s => s.trackingFrozen);
+  await page.locator('[data-action=reopen-camera]').waitFor();
+  assert.equal((await snapshot()).clock, frozen.clock);
+  await page.screenshot({ path: output + '/camera-help.png' });
+  await page.locator('[data-action=reopen-camera]').click();
+  await fixture({ lost: false });
+  await page.locator('.camera-countdown:visible').waitFor();
+  assert.equal((await snapshot()).clock, frozen.clock);
+  const restarted = await wait(s => s.active && s.clock > frozen.clock);
+  assert.equal(restarted.score, 3);
+  assert.equal(restarted.target, hit.target);
+  assert.equal(await page.evaluate(() => window.__berryStats.closed), 1);
+  assert.equal(await page.evaluate(() => window.__berryStats.streams[0].getTracks()[0].readyState), 'ended');
+  check('Camera restart after long loss preserves the harvest, target and timer');
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.locator('.berry-camera-source').count(), 0);
@@ -205,14 +220,22 @@ async function lowPerformanceRun() {
     tracks: window.__berryStats.streams.flatMap(stream => stream.getTracks().map(track => track.readyState)),
     textures: (await import('/src/main.ts')).game.textures.getTextureKeys().filter(key => key.startsWith('berry-rabbit-')),
   }));
-  assert.deepEqual(resources, { models: 1, closed: 1, tracks: ['ended'], textures: [] });
+  assert.deepEqual(resources, { models: 2, closed: 2, tracks: ['ended', 'ended'], textures: [] });
   report.resources = resources;
   check('Home removes the preview and releases the camera, pose model and rabbit texture');
 }
 
 async function standardRun() {
+  await fixture({ delay: 2300 });
   await enter(); await page.locator('[data-action=camera]').click();
   await page.waitForFunction(() => window.__berryStats.streams.length === 1);
+  await page.waitForTimeout(1750);
+  const loading = await snapshot();
+  assert.equal(loading.phase, 'opening');
+  assert.equal(loading.active, false);
+  assert.equal(loading.clock, 0);
+  assert.notEqual(loading.audio.voiceId, 'trackingLost');
+  assert.equal(loading.audio.playedVoices.trackingLost ?? 0, 0);
   await page.locator('[data-action=pause]').click();
   const pause = await snapshot(); await page.waitForTimeout(1300);
   assert.equal((await snapshot()).clock, pause.clock);
@@ -222,11 +245,17 @@ async function standardRun() {
   await page.locator('[data-action=resume]').click();
   await page.waitForTimeout(720);
   const unsettled = await snapshot();
+  assert.equal(unsettled.clock, 0);
   assert.equal(unsettled.tracking.reference, null);
   assert.equal(unsettled.tracking.reliable, false);
   closeTo(unsettled.rootX, 800, 1, 'Movement during reference acquisition');
   trackingTrace('moving before stable reference', unsettled);
   await fixture({ sweep: null });
+  for (const digit of ['3', '2', '1']) {
+    await page.locator('.camera-countdown:visible').filter({ hasText: digit }).waitFor();
+    assert.equal((await snapshot()).clock, 0);
+  }
+  check('Loading, standing and the full 3-2-1 countdown consume no time or tracking-loss speech');
   await wait(s => s.armed.left && s.armed.right);
   assert.equal(await page.locator('.calibration-panel,[data-calibration-state]').count(), 0);
   const personPreview = await page.evaluate(() => {
@@ -459,6 +488,18 @@ async function standardRun() {
   closeTo(sustainedLoss.rootX, lostPose.rootX, 1, 'Missing person freeze');
   assert.deepEqual(sustainedLoss.tracking.reference, reference);
   trackingTrace('missing person', sustainedLoss);
+  assert.ok(sustainedLoss.clock > lostPose.clock);
+  const frozen = await wait(s => s.trackingFrozen);
+  closeTo(frozen.clock - lostPose.clock, 1500, 250, 'Grace period');
+  await page.waitForTimeout(900);
+  assert.equal((await snapshot()).clock, frozen.clock);
+  await fixture({ lost: false, shift: 0, left: 0, right: 0, hidden: null });
+  await page.locator('.camera-countdown:visible').filter({ hasText: '即將繼續' }).waitFor();
+  assert.equal((await snapshot()).clock, frozen.clock);
+  await fixture({ lost: true });
+  await page.locator('.camera-help:visible').waitFor();
+  assert.equal((await snapshot()).clock, frozen.clock);
+  check('Continuous loss freezes game time after 1.5s; interrupted recovery cannot spend time');
   assert.match(await page.locator('[data-berry-hint]').innerText(), /睇唔清楚/);
   await fixture({ lost: false, shift: 0, left: 0, right: 0, hidden: null }); await wait(s => s.armed.left && s.armed.right);
   await fixture({ shift: .13 }); await wait(s => s.rootX < 540);
@@ -487,6 +528,10 @@ async function standardRun() {
   assert.equal(complete.elapsedMs, complete.durationMs);
   assert.equal(complete.score, 6);
   assert.match(await page.locator('dialog.berry-results').innerText(), /挑戰完成/);
+  assert.equal(await page.locator('.berry-camera,.berry-camera-source').count(), 0);
+  assert.equal(await page.evaluate(() => window.__berryStats.closed), 1);
+  assert.ok(await page.evaluate(() => window.__berryStats.streams[0].getTracks().every(t => t.readyState === 'ended')));
+  check('Results release the model, preview and stream before any navigation');
   const completedInferences = await page.evaluate(() => window.__berryStats.inferences);
   await fixture({ left: .07 });
   await page.waitForTimeout(500);
@@ -527,7 +572,12 @@ async function standardRun() {
   assert.equal(await page.evaluate(() => window.__berryEndedErrors), 1);
   assert.equal(await page.evaluate(() => window.__berryStats.closed), 3);
   assert.equal(await page.locator('.berry-camera').count(), 0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  assert.equal((await snapshot()).phase, 'error');
+  assert.equal((await snapshot()).clock, 0);
   await page.locator('dialog [data-action=camera-home]').click();
+  check('Escape cannot bypass a camera error');
   check('Camera ending during initialization clears the preview and reports failure once after the late model closes');
 
   await fixture({ delay: 0, mirrored: true, cropAnkles: true, dimensions: { width: 640, height: 480 } });
@@ -557,6 +607,8 @@ async function standardRun() {
   check('A fresh 640×480 mirrored camera session starts with both ankles out of view and retains anatomical direction, travel and edge clamp');
   await page.evaluate(() => window.__berryStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')));
   await page.locator('dialog [data-action=keyboard]').waitFor();
+  await page.keyboard.press('Escape');
+  assert.equal((await snapshot()).phase, 'error');
   assert.match(await page.locator('dialog').innerText(), /相機暫停/);
   await page.locator('dialog [data-action=keyboard]').click();
   await page.keyboard.down('a'); await page.waitForTimeout(1800); await page.keyboard.up('a');

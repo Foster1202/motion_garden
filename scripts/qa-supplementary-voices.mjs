@@ -413,8 +413,9 @@ try {
   await page.waitForTimeout(100);
   await page.evaluate(() => { window.__supplementaryBerryReliable = false; });
   await poll(() => count('tracking-lost'), value => value === berryTracking + 1, 4000);
+  await page.evaluate(() => { window.__supplementaryBerryReliable = true; });
+  await page.locator('.camera-countdown:visible').filter({ hasText: '即將繼續' }).waitFor();
   await page.evaluate(() => window.__restoreSupplementaryBerryInput());
-  await page.waitForTimeout(150);
   assert.equal((await audio()).active.some(event => event.id === 'tracking-lost'), false);
   assert.equal((await sceneSnapshot('BerryKick')).score, 0);
   await page.locator('.berry-hud [data-action=home]').click();

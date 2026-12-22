@@ -154,6 +154,27 @@ test('camera shifts are mirrored, require a sustained small move, latch, and re-
   }
 });
 
+test('a countdown lift cannot score on hold or block the same foot after landing', () => {
+  const person = new Walk();
+  person.hold(840);
+  person.hold(360, { left: .03 });
+  person.detector.beginWalking();
+  person.hold(600, { left: .03 });
+  assert.deepEqual(person.steps, ['left']);
+  person.hold(400);
+  person.hold(360, { left: .03 });
+  assert.deepEqual(person.steps, ['left', 'left']);
+});
+
+test('one sustained shift selects the opposite bridge even without pausing at center', () => {
+  const person = new Walk();
+  person.hold(840);
+  person.hold(600, { shift: .033 });
+  person.hold(600, { shift: -.033 });
+  assert.deepEqual(person.shifts, [-1, 1]);
+  assert.deepEqual(person.steps, []);
+});
+
 test('tracking losses and missing stale frames retain the reference, but a raised foot is not counted on return', () => {
   for (const method of ['missing', 'gap', 'pause'] as const) {
     const person = new Walk();

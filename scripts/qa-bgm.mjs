@@ -368,10 +368,10 @@ async function journeyRun() {
   async function walk(from, to) {
     for (let distance = from + 1; distance <= to; distance++) await step(distance);
   }
-  async function reachBridge(distance, lane, arrow, moves) {
+  async function reachBridge(distance, lane, arrow) {
     await step(distance, true);
     assert.equal(Number(await hud('distance').innerText()), distance - 1);
-    for (let move = 0; move < moves; move++) await page.keyboard.press(arrow);
+    await page.keyboard.press(arrow);
     await page.locator(`.rabbit-home-ui[data-home-lane="${lane}"]`).waitFor();
     await step(distance);
   }
@@ -409,9 +409,9 @@ async function journeyRun() {
   assertOnBeat(layerChange(brook, afterPause, 'starlit-brook', true, resumed.changes.length), afterPause);
   assert.equal(Number(await hud('lanterns').innerText()), 4);
   await walk(40, 52);
-  await reachBridge(53, -1, 'ArrowLeft', 1);
+  await reachBridge(53, -1, 'ArrowLeft');
   await walk(53, 70);
-  await reachBridge(71, 1, 'ArrowRight', 2);
+  await reachBridge(71, 1, 'ArrowRight');
   await walk(71, 82);
   assert.equal(await hud('stage').innerText(), '星光歸途');
   const stars = await poll(audio, stats => layerChange(stats, afterPause, 'starlit-home', true, brook.changes.length),

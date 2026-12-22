@@ -6,6 +6,7 @@ import { HOME_END, HOME_LANTERNS, HOME_STAGES, RabbitHomeRound, type HomeStep } 
 import { AudioManager } from '../systems/AudioManager';
 import { RabbitHomeMusic } from '../home/RabbitHomeMusic';
 import { tryVoiceCue } from '../systems/voiceCue';
+import { CameraCountdown } from '../ui/CameraCountdown';
 import { GameIntroLayout } from '../ui/GameIntroLayout';
 import { Overlay, homeIcon } from '../ui/Overlay';
 import '../home/rabbitHome.css';
@@ -19,6 +20,8 @@ const ARRIVAL_REVEAL_MS = 2600;
 
 export class RabbitHomeScene extends Phaser.Scene {
   private ui!: Overlay;
+  private countdown!: CameraCountdown;
+  private cameraStarted = false;
   private round!: RabbitHomeRound;
   private source!: RabbitHomeInput;
   private audio!: AudioManager;
@@ -54,6 +57,8 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.source = new RabbitHomeInput(() => this.togglePause(), message => this.cameraFailed(message));
     this.view = new HomeJourneyView(this);
     this.renderHud();
+    this.countdown = new CameraCountdown(this.ui.root);
+    this.cameraStarted = false;
     this.drawWorld();
     this.showIntro();
     window.addEventListener('blur', this.onBlur);
@@ -140,6 +145,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     if (this.dead || this.phase === 'result' || this.phase === 'arrival') return;
     this.source.pause();
     this.audio.pause();
+    this.countdown.reset();
     this.setPhase('camera-error');
     this.ui.dialog(`
       <h2 id="dialog-title">鏡頭未能使用</h2>
@@ -155,6 +161,7 @@ export class RabbitHomeScene extends Phaser.Scene {
   }
 
   private useKeyboard() {
+    this.countdown.reset();
     this.source.useKeyboard();
     this.resume();
   }
@@ -173,6 +180,8 @@ export class RabbitHomeScene extends Phaser.Scene {
   }
 
   private pause(explicit = false) {
+    this.countdown.hide();
+    this.standingCue = false;
     this.source.pause();
     this.audio.pause();
     this.lostAt = undefined;
@@ -220,8 +229,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.audio.stopVoice('rest');
     this.audio.resume();
     this.skipDelta = true;
-    const waitingForReference = this.source.mode === 'camera' && !this.source.hasCameraReference;
-    this.setPhase(waitingForReference ? 'camera-ready' : 'playing');
+    this.setPhase(this.source.mode === 'camera' && !this.cameraStarted ? 'camera-ready' : 'playing');
     this.ui.focus('pause');
   }
 
@@ -246,11 +254,13 @@ export class RabbitHomeScene extends Phaser.Scene {
 
     if (this.phase === 'playing' || this.phase === 'camera-ready') {
       const sample = this.source.update();
-      if (this.phase === 'camera-ready' && this.source.cameraReadyForSteps) {
-        this.audio.stopVoice('calibrationStanding');
-        this.setPhase('playing');
-      }
-      if (this.phase === 'playing') {
+      if (this.phase === 'camera-ready') {
+        if (this.countdown.ready(delta, this.source.cameraReadyForSteps)) {
+          this.source.beginWalking();
+          this.cameraStarted = true;
+          this.setPhase('playing');
+        }
+      } else {
         this.music.update(this.round.sinceStepMs);
         if (sample.lane !== null) this.round.selectLane(sample.lane);
         for (const { foot, timeMs } of sample.steps) {
@@ -318,9 +328,10 @@ export class RabbitHomeScene extends Phaser.Scene {
 
   private controlHint() {
     if (this.source.mode === 'keyboard') return KEYBOARD_HELP;
+    if (this.phase === 'camera-ready') return '';
     const gate = this.round.nextGate;
     if (gate && gate.at - this.round.distance <= 8 && gate.lane !== this.round.lane) {
-      return '移完企返中間，就可以再換路';
+      return '跟住箭嘴輕輕移一次';
     }
     return '輪流抬腳，再輕輕放低';
   }
@@ -328,7 +339,8 @@ export class RabbitHomeScene extends Phaser.Scene {
   private hint() {
     if (this.phase === 'arrival' || this.phase === 'result') return '好叻！阿兔返到屋企啦！';
     if (this.phase === 'camera-starting') return '正在開啟鏡頭…';
-    if (this.phase === 'camera-ready') return '面向鏡頭企定，畀鏡頭睇到肩膊、腰同膝頭。';
+    if (this.phase === 'camera-ready') return this.source.cameraReadyForSteps
+      ? '準備好，倒數完就可以踏步！' : '面向鏡頭企定，畀鏡頭睇到肩膊、腰同膝頭。';
     if (this.source.mode === 'camera') {
       if (this.source.trackingMode === 'lost') return '阿兔等緊你。畀鏡頭睇到肩膊、腰同膝頭，再繼續。';
       if (!this.source.cameraReadyForSteps) return '雙腳放返落地，企定一陣再踏步。';
@@ -347,7 +359,12 @@ export class RabbitHomeScene extends Phaser.Scene {
   private updateTrackingVoice() {
     if (this.source.mode !== 'camera' || this.phase === 'arrival') return;
     if (this.phase === 'camera-ready') {
-      if (!this.standingCue) this.standingCue = tryVoiceCue(this.audio, 'calibrationStanding');
+      if (this.source.cameraReadyForSteps) {
+        if (this.standingCue) this.audio.stopVoice('calibrationStanding');
+        this.standingCue = false;
+      } else if (!this.standingCue) {
+        this.standingCue = tryVoiceCue(this.audio, 'calibrationStanding');
+      }
       return;
     }
     if (this.source.trackingMode !== 'lost') {

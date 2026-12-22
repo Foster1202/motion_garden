@@ -67,6 +67,9 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- All four camera games wait for their automatic reference and a continuous 3-2-1 countdown before accepting gameplay. Keyboard starts directly. Results release camera tracks, inference and preview before replay. Rabbit Home selects either bridge lane with one sustained body shift or one arrow press.
+- Berry and Apple allow 1.5 seconds of missing essential tracking before freezing game time and effects. Camera sampling continues. Three seconds of uninterrupted recovery resume the same round. At 10 seconds players may reopen the camera or go Home. Berry loading is silent about tracking loss and camera errors require an explicit keyboard or Home choice. Apple ends standing narration on reference acquisition.
+
 - Shared Overlay binds and focuses actions within the current dialog, replaces duplicate handlers and closes earlier dialogs. Berry intro, pause, fallback and completion Home buttons use their own dialog bindings.
 - Vite + TypeScript + Phaser 3, 1600×900 logical world with FIT scaling. Traditional Hong Kong Chinese UI.
 - The [layered clay homepage](docs/clay-garden-art.md#動態首頁) paints a textless WebP first, then reveals decoded scenery, rabbit, and small transparent sprites with CSS motion. Title, speech and controls are HTML. Low Performance Mode and reduced motion use the same still. Hidden pages pause motion, and entering selection removes the animated cover and resumes Phaser drawing. Menu BGM and Settings share their existing scene lifetime.
@@ -119,6 +122,16 @@ Browser suites: `qa:carrot-game`, `qa:carrot-grab`, `qa:ik`, `qa:rig-v3`, `qa:ra
 None.
 
 ## Verification and handoff history
+
+### 2026-12-22 — 2026-12-22-lead-camera-rounds — Camera readiness and recovery
+- Owner / agent — Codex Lead with Carrot and Rabbit Home workers.
+- Branch / base — `fix/camera-rounds` and local `main` synced to GitHub `main` at `97a3c0b`.
+- Request / scope — Camera startup, voice timing, tracking, results cleanup and one-move bridge changes. Keep scoring, assets and gesture thresholds.
+- Changes — The four scenes share `ui/CameraCountdown.ts`. `ui/OrchardTracking.ts` gates both timed scenes before round, renderer and effect updates. Pause still stops inference. Automatic freezes keep it running for recovery. Berry separates opening, standing, gameplay and error. Carrot and Berry destroy input at results. Home input and detector select the requested side directly. Updated CSS, instructions, browser checks and step tests.
+- Validation — PASS `npm run typecheck`, `npm test` (495/495 with the existing local V1 backup fixture), `npm run build`, `git diff --cached --check`. Chrome 159 PASS `QA_FRONTAL_ONLY=1 npm run qa:carrot-game` (8), `QA_CAMERA=1 npm run qa:rabbit-home` (11), `npm run qa:berry-camera` (22 standard, 5 with QA_LOW_PERFORMANCE=1), `QA_SUITE=camera npm run qa:apple` (12 standard, 13 low), `npm run qa:supplementary-voices` (13), production `npm run qa:low-performance` (real MediaPipe on empty virtual video). Inspected screenshots. Early Berry stale-frame assertion passed on rerun. Restarted Vite after a stale stylesheet and rechecked both recovery panels and Apple hint spacing. Local evidence under `/private/tmp/mgc-*`.
+- Risks / blockers — Human webcam and physical Raspberry Pi NOT RUN. Motion QA used synthetic landmarks. Historical V1 test fixture remains ignored. Preserved the existing untracked Bunny.blend.
+- Next action — None for this delivery.
+- Delivery — Fast-forward to `main`, push to `origin/main` and verify the remote commit.
 
 ### 2026-12-17 — 2026-12-17-codex-frontal-bend — Frontal shallow-bend calibration
 - Owner / agent: Codex.

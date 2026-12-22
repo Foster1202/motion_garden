@@ -1,3 +1,4 @@
+import { OrchardTracking } from '../ui/OrchardTracking';
 import { TRACKING_MODE_LABEL } from '../vision/trackingMode';
 import Phaser from 'phaser';
 import { AppleHarvestInput, type AppleHarvestSample } from '../apple/AppleHarvestInput';
@@ -53,10 +54,9 @@ export class AppleHarvestScene extends Phaser.Scene {
   private playerX = 0;
   private countdown: number | null = null;
   private wrongUntil = 0;
-  private trackingLostAt?: number;
+  private tracking!: OrchardTracking;
   private readyCue = false;
   private safetyCue = false;
-  private trackingCue = false;
   private targetBadge!: HTMLElement;
   private trackingBadge!: HTMLElement;
   private effectsHost!: HTMLElement;
@@ -72,8 +72,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.clockStarted = this.skipDelta = this.dead = false;
     this.playerX = this.wrongUntil = 0;
     this.countdown = null;
-    this.trackingLostAt = undefined;
-    this.readyCue = this.safetyCue = this.trackingCue = false;
+    this.readyCue = this.safetyCue = false;
     this.round = new AppleHarvestRound(getGameSettings().appleDurationSeconds);
     this.ui = new Overlay();
     this.ui.root.classList.add('apple-harvest-ui');
@@ -82,6 +81,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.source = new AppleHarvestInput(() => this.togglePause(), message => this.cameraFailed(message));
     this.view = new AppleOrchardView(this, () => this.artFailed());
     this.renderHud();
+    this.tracking = new OrchardTracking(this.ui.root, this.audio, () => void this.startCamera(), () => this.home());
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
@@ -152,6 +152,8 @@ export class AppleHarvestScene extends Phaser.Scene {
   private async startCamera() {
     const source = this.source;
     this.ui.closeModal();
+    this.tracking.reset();
+    this.clockStarted = this.readyCue = false;
     this.setPhase('camera-starting');
     this.ui.text('[data-apple-hint]', '正在開啟鏡頭…');
     if (await source.startCamera(this.ui.root) && !this.dead && source === this.source && this.phase === 'camera-starting') {
@@ -164,6 +166,7 @@ export class AppleHarvestScene extends Phaser.Scene {
 
   private useKeyboard() {
     this.ui.closeModal();
+    this.tracking.reset();
     this.source.useKeyboard();
     this.showControls(KEYBOARD_CONTROLS);
     this.clockStarted = true;
@@ -194,6 +197,7 @@ export class AppleHarvestScene extends Phaser.Scene {
 
   private artFailed() {
     if (this.dead || this.phase === 'art-error' || this.phase === 'result') return;
+    this.tracking.hide();
     this.setPhase('art-error');
     this.audio.stopAll();
     this.source.destroy();
@@ -215,8 +219,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.round.paused = true;
     this.source.pause();
     this.audio.pause();
-    this.trackingLostAt = undefined;
-    this.trackingCue = false;
+    this.tracking.hide();
   }
 
   private pause(explicit = false) {
@@ -257,21 +260,34 @@ export class AppleHarvestScene extends Phaser.Scene {
     if (this.phase !== 'playing' && this.phase !== 'camera-ready') return;
     if (document.hidden) { this.pause(); return; }
     if (this.skipDelta) { this.skipDelta = false; return; }
-    const deltaMs = delta * this.time.timeScale;
+    let deltaMs = delta * this.time.timeScale;
     if (!Number.isFinite(deltaMs) || deltaMs <= 0) return;
 
     const sample = this.source.update(Math.min(deltaMs, 100));
     this.refreshTrackingStatus();
-    this.playerX = sample.x;
-    if (!this.clockStarted) {
-      if (!sample.lateralReliable || !this.source.hasCameraReference) {
-        if (!this.readyCue) this.readyCue = tryVoiceCue(this.audio, 'calibrationStanding');
+    if (this.source.mode === 'camera') {
+      const reliable = this.source.trackingMode !== 'lost';
+      if (!this.clockStarted) {
+        if (this.source.hasCameraReference && this.readyCue) {
+          this.audio.stopVoice('calibrationStanding');
+          this.readyCue = false;
+        } else if (!this.source.hasCameraReference && !this.readyCue) {
+          this.readyCue = tryVoiceCue(this.audio, 'calibrationStanding');
+        }
+        if (this.tracking.ready(delta, reliable && this.source.hasCameraReference)) {
+          this.clockStarted = true;
+          this.setPhase('playing');
+          this.refreshHud(sample);
+        }
         return;
       }
-      this.clockStarted = true;
-      this.setPhase('playing');
+      deltaMs = this.tracking.advance(delta, reliable) * this.time.timeScale;
+      if (!deltaMs) {
+        this.ui.text('[data-apple-hint]', reliable ? '企穩一陣，準備繼續。' : this.hint(sample));
+        return;
+      }
     }
-
+    this.playerX = sample.x;
     const before = this.round.elapsedMs;
     const event = this.round.update(deltaMs, sample);
     if (this.round.complete && !event) {
@@ -284,7 +300,6 @@ export class AppleHarvestScene extends Phaser.Scene {
     if (event) this.handleEvent(event);
     this.refreshHud(sample);
     if (this.round.complete) { this.finish(); return; }
-    this.updateTrackingVoice(sample);
     this.updateEffects();
     this.showCountdown();
   }
@@ -344,20 +359,6 @@ export class AppleHarvestScene extends Phaser.Scene {
     badge.textContent = TRACKING_MODE_LABEL[mode];
   }
 
-  private updateTrackingVoice(sample: AppleHarvestSample) {
-    if (this.source.mode !== 'camera') return;
-    if (sample.lateralReliable) {
-      if (this.trackingLostAt !== undefined) this.audio.stopVoice('trackingLost');
-      this.trackingLostAt = undefined;
-      this.trackingCue = false;
-      return;
-    }
-    this.trackingLostAt ??= this.round.elapsedMs;
-    if (!this.trackingCue && this.round.elapsedMs - this.trackingLostAt >= 1500) {
-      this.trackingCue = tryVoiceCue(this.audio, 'trackingLost', { cooldownMs: 15000 });
-    }
-  }
-
   private formatTime() {
     const seconds = Math.ceil(this.round.remainingMs / 1000);
     return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
@@ -401,6 +402,7 @@ export class AppleHarvestScene extends Phaser.Scene {
   }
 
   private finish() {
+    this.tracking.hide();
     this.setPhase('result');
     this.source.destroy();
     this.view.finish();
@@ -445,7 +447,7 @@ export class AppleHarvestScene extends Phaser.Scene {
   snapshot() {
     return {
       ...this.round.snapshot(),
-      phase: this.phase,
+      phase: this.phase, trackingFrozen: this.tracking.frozen,
       active: this.phase === 'playing',
       ready: this.phase !== 'loading' && this.phase !== 'art-error',
       paused: this.round.paused,

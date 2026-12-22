@@ -125,7 +125,7 @@ export class HomeStepDetector {
   private armed = false;
   private lastFoot?: HomeFoot;
   private lastStepAt = -Infinity;
-  private shiftArmed = false;
+  private lastShift?: HomeLane;
   private filteredShift?: number;
   private shiftPose?: HomeLane;
   private shiftSince = 0;
@@ -164,6 +164,12 @@ export class HomeStepDetector {
     return { trackingMode: mode, ready: this.armed, step, shift };
   }
 
+  beginWalking(): void {
+    this.lastFoot = undefined;
+    this.lastStepAt = -Infinity;
+    this.armed = this.pose === 'ground';
+  }
+
   interrupt(): void {
     this.previousBody = undefined;
     this.candidates.full = [];
@@ -172,7 +178,7 @@ export class HomeStepDetector {
     this.fullVisibleSince = undefined;
     this.filteredShift = undefined;
     this.shiftPose = undefined;
-    this.shiftArmed = false;
+    this.lastShift = undefined;
   }
 
   private captureStanding(body: BodyGeometry, time: number): void {
@@ -269,9 +275,9 @@ export class HomeStepDetector {
       this.shiftSince = time;
     }
     if (!continuous || time - this.shiftSince < SHIFT_MS) return null;
-    if (pose === 0) this.shiftArmed = true;
-    if (!pose || !this.shiftArmed) return null;
-    this.shiftArmed = false;
+    if (pose === 0) this.lastShift = 0;
+    if (!pose || this.lastShift === undefined || pose === this.lastShift) return null;
+    this.lastShift = pose;
     return pose;
   }
 }

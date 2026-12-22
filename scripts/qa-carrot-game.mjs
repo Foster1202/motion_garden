@@ -143,6 +143,38 @@ async function installFixture(compiled = false) {
   }, compiled);
 }
 
+async function waitForCountdown(interrupt = false) {
+  const countdown = page.locator('.camera-countdown:not([hidden])');
+  if (interrupt) {
+    await countdown.filter({ hasText: '2' }).waitFor();
+    await fixture({ lost: true });
+    await countdown.waitFor({ state: 'hidden' });
+    await waitSnapshot(value => value.input.suspended);
+    await fixture({ lost: false });
+  }
+  for (const digit of ['3', '2', '1']) {
+    await countdown.filter({ hasText: digit }).waitFor();
+    assert.equal(await page.locator('#game-ui').getAttribute('data-round-state'), 'READY');
+    if (interrupt && digit === '3') {
+      await capture('countdown-restarted');
+      await fixture({ knee: 150 });
+    }
+  }
+  if (interrupt) {
+    assert.equal((await snapshot()).progress, 0);
+    await fixture({ knee: 170 });
+    check('Tracking loss restarts the countdown and early bending cannot advance the round');
+  }
+  await countdown.waitFor({ state: 'hidden' });
+}
+
+async function checkCameraReleased() {
+  assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
+  assert.equal(await page.evaluate(() => window.__carrotGameStats.closed), 1);
+  assert.equal(await page.locator('.pose-preview').count(), 0);
+  check('The results screen has already released the stream, inference model and camera preview');
+}
+
 async function calibrationProfile() {
   return page.evaluate(async () =>
     (await import('/src/main.ts')).game.scene.getScene('CarrotPull').motion.active.getCalibration());
@@ -157,6 +189,7 @@ async function calibrate() {
   assert.ok(Math.abs(profile.bendingAngle - 150) < 1);
   await fixture({ knee: 170 });
   await waitSnapshot(value => value.rabbit3d.mocap?.trackingState === 'tracking' && value.input.ready);
+  await waitForCountdown();
   return profile;
 }
 async function resourceSnapshot() {
@@ -469,6 +502,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await waitDom(value => value.calibration === undefined);
   await fixture({ knee: 170 });
   await waitDom(value => /即時動作同步中/.test(value.status ?? ''));
+  await waitForCountdown();
   await capture('production-ready');
   check('Production camera uses the automatic comfortable calibration and standing reference');
   await productionShoulderVisuals();
@@ -481,6 +515,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
     if (round < 5) await waitDom(value => value.state === 'READY');
   }
   const completed = await waitDom(value => value.state === 'COMPLETE' && /5\s*\/\s*5/.test(value.progress ?? ''));
+  await checkCameraReleased();
   await capture('production-complete');
   const inferences = await page.evaluate(() => window.__carrotGameStats.inferences);
   await fixture({ knee: 150 });
@@ -496,7 +531,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.closed), 1);
-  check('Production home ends camera tracks and closes the single inference model');
+  check('Returning Home leaves the stream stopped and model closed exactly once');
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
   await page.locator('[data-input-action=keyboard]').click();
@@ -615,7 +650,7 @@ async function developmentLifecycle() {
   });
   assert.equal(retired.destroyed, true);
   assert.equal(retired.textureExists, false);
-  check('Restart clears completed 3D resources, ends camera input and begins a fresh keyboard Sprite round', retired);
+  check('Restart clears completed 3D resources and begins a fresh keyboard Sprite round', retired);
   await page.locator('[data-action=pause]').click();
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
@@ -712,6 +747,7 @@ async function partialBodyGameplay() {
     else assert.ok(Math.abs(profile.standingAngle - 170) < .1);
     await fixture({ knee: 170 });
     const initial = await waitSnapshot(ready);
+    await waitForCountdown(frontal);
     assert.equal(initial.input.trackingMode, anklesCropped || frontal ? 'partial' : 'full');
     assert.equal(initial.rabbit3d.mocap.raw.headYaw, undefined);
     assert.equal(initial.rabbit3d.mocap.raw.leftArmElevation, undefined);
@@ -766,8 +802,19 @@ async function partialBodyGameplay() {
     report.rounds.push({ score, trackingMode: harvest.input.trackingMode, state: harvest.state });
   }
   await waitSnapshot(value => value.state === 'COMPLETE');
+  await checkCameraReleased();
   await capture('partial-complete');
   check('Partial-only calibration retains its metric when ankles appear and completes five normal 3D harvests');
+  if (frontal) {
+    await page.locator('[data-action=again]').click();
+    await page.locator('[data-input-action=camera]').waitFor();
+    assert.equal(await page.evaluate(() => window.__carrotGameStats.streams), 1);
+    await page.locator('[data-input-action=camera]').click();
+    await waitSnapshot(value => value.input.cameraStatus === 'running' && value.score === 0);
+    assert.equal(await page.evaluate(() => window.__carrotGameStats.streams), 2);
+    await page.locator('[data-action=pause]').click();
+    check('Replay starts at zero and only opens a fresh stream once camera input is selected');
+  }
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
@@ -1080,6 +1127,7 @@ try {
     }
     value = await waitSnapshot(item => item.state === 'COMPLETE' && item.score === 5);
     assert.match(await page.locator('#progress-label').innerText(), /5\s*\/\s*5/);
+    await checkCameraReleased();
     await capture('07-complete');
     const completeFrames = value.rabbit3d.renderedFrames;
     await fixture({ knee: 150 });
