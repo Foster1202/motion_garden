@@ -175,6 +175,18 @@ test('one sustained shift selects the opposite bridge even without pausing at ce
   assert.deepEqual(person.steps, []);
 });
 
+test('resuming on the first bridge side still allows a direct shift to the opposite one', () => {
+  const person = new Walk();
+  person.hold(840);
+  person.hold(600, { shift: .033 });
+  person.detector.interrupt();
+  person.hold(600, { shift: .033 });
+  assert.deepEqual(person.shifts, [-1]);
+  person.hold(600, { shift: -.033 });
+  assert.deepEqual(person.shifts, [-1, 1]);
+  assert.deepEqual(person.steps, []);
+});
+
 test('tracking losses and missing stale frames retain the reference, but a raised foot is not counted on return', () => {
   for (const method of ['missing', 'gap', 'pause'] as const) {
     const person = new Walk();
@@ -231,4 +243,18 @@ test('a stable torso without a usable leg pair does not acquire a false standing
   person.hold(880, t => ({ left: .035 * Number(t % 320 < 160), right: .035 * Number(t % 320 >= 160) }));
   assert.equal(person.detector.hasReference, false);
   assert.equal(person.hold(800).ready, true);
+});
+
+test('an ankle dropout during a lane shift delivers one shift after stance recovery', () => {
+  const person = new Walk();
+  person.hold(840);
+  person.hold(200, { shift: .033 });
+  const partial = { shift: .033, hidden: [27, 28] };
+  const changed = person.hold(40, partial);
+  assert.equal(changed.trackingMode, 'partial');
+  assert.equal(changed.ready, false);
+  assert.equal(changed.shift, null);
+  assert.equal(person.hold(400, partial).ready, true);
+  assert.deepEqual(person.shifts, [-1]);
+  assert.deepEqual(person.steps, []);
 });

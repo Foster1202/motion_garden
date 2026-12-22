@@ -13,8 +13,8 @@ test('full scene layers share one centered transform at the design resolution', 
   assert.ok(CARROT_PULL_DEPTHS.basketContents < CARROT_PULL_DEPTHS.rabbit);
   assert.ok(CARROT_PULL_DEPTHS.carriedCarrot < CARROT_PULL_DEPTHS.basketFront);
   assert.ok(CARROT_PULL_DEPTHS.foreground < CARROT_PULL_DEPTHS.hud);
-  const placements = Array.from({ length: 5 }, (_, index) => getBasketCarrotPlacement(index));
-  assert.equal(new Set(placements.map(slot => slot.x)).size, 5);
+  const placements = Array.from({ length: 8 }, (_, index) => getBasketCarrotPlacement(index));
+  assert.equal(new Set(placements.map(slot => slot.x)).size, 8);
   assert.ok(placements.every(slot => slot.y < BASKET_POSITION.y && slot.scale > 0));
 });
 

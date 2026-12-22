@@ -90,3 +90,35 @@ test('each stage begins once, lanterns activate once, and arrival is terminal', 
   assert.equal(replay.lastFoot, null);
   assert.equal(replay.lanterns, 0);
 });
+
+test('all routes accept one direct shift per bridge, even after a rejected step', () => {
+  for (const end of [60, 120, 180] as const) {
+    const round = new RabbitHomeRound(end);
+    assert.equal(round.resting, false);
+    assert.equal(round.approachingGate?.at, undefined);
+    walkTo(round, round.stages[1].start);
+    assert.equal(round.lanterns, 4);
+    assert.equal(round.stageIndex, 1);
+    round.advanceTime(3000);
+    assert.equal(round.resting, true);
+    walkTo(round, round.stages[1].start + 1);
+    assert.equal(round.resting, false);
+    for (const gate of round.gates) {
+      walkTo(round, gate.at - 1);
+      assert.equal(round.approachingGate?.lane, gate.lane);
+      round.advanceTime(400);
+      const foot = opposite(round);
+      assert.equal(round.takeStep(foot), null);
+      assert.equal(round.blocked, true);
+      round.selectLane(gate.lane);
+      assert.equal(round.blocked, false);
+      assert.ok(round.takeStep(foot)?.crossing);
+    }
+    walkTo(round, round.stages[2].start);
+    assert.equal(round.stageIndex, 2);
+    walkTo(round, end);
+    assert.equal(round.arrived, true);
+    round.advanceTime(4000);
+    assert.equal(round.resting, false);
+  }
+});

@@ -38,6 +38,7 @@
 }
 
 .selection-screen .selection-brand {
+  margin-right:auto;
   padding:.37em .63em .39em .5em;
   font-size:clamp(15px,2.2cqw,42px);
   font-weight:800;

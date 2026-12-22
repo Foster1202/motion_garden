@@ -1,4 +1,4 @@
-import { DEFAULT_GAME_SETTINGS, GAME_SETTING_LIMITS, getGameSettings, saveGameSettings, type GameSettings, type NumericGameSetting } from './gameSettings';
+import { CARROT_COUNTS, HOME_STEPS, DEFAULT_GAME_SETTINGS, GAME_SETTING_LIMITS, getGameSettings, saveGameSettings, type GameSettings, type NumericGameSetting } from './gameSettings';
 import { BERRY_CONFIG as C } from '../berry/berryConfig';
 import { APPLE_CONFIG } from '../apple/appleConfig';
 import type { AudioManager } from '../systems/AudioManager';
@@ -27,6 +27,10 @@ export class SettingsPanel {
   private readonly backgroundModeHint = document.createElement('small');
   private readonly lowPerformanceMode = document.createElement('input');
   private readonly showPerformanceMetrics = document.createElement('input');
+  private readonly carrotCount = document.createElement('select');
+  private readonly homeSteps = document.createElement('select');
+  private readonly appleEasyMode = document.createElement('input');
+  private readonly berryUntimed = document.createElement('input');
   private readonly berryDuration = document.createElement('select');
   private readonly appleDuration = document.createElement('select');
   private readonly sfxEnabled = document.createElement('input');
@@ -50,18 +54,39 @@ export class SettingsPanel {
     heading.id = 'game-settings-title';
     heading.textContent = '設置';
     const intro = document.createElement('p');
-    intro.textContent = '毋須校準，使用預設值即可開始。只需舒適輕屈膝，保持雙腳着地；如有不適請休息。設定會儲存在此瀏覽器。音效、語音、背景音樂及效能數據儲存後即時套用，其餘選項於下一次開始遊戲時套用。';
+    intro.textContent = '設定會儲存在此瀏覽器。音訊及效能數據即時套用，其他設定於下一局生效。';
     form.append(heading, intro);
     const fields = document.createElement('div');
     fields.className = 'game-settings-fields';
+    const games = document.createElement('fieldset');
+    games.className = 'game-settings-preview';
+    const gamesLegend = document.createElement('legend');
+    gamesLegend.textContent = '遊戲玩法';
+    games.append(gamesLegend);
+    for (const [select, key, title, choices, unit] of [
+      [this.carrotCount, 'carrotCount', '拔蘿蔔數量', CARROT_COUNTS, '棵'],
+      [this.homeSteps, 'homeSteps', '阿兔回家路程', HOME_STEPS, '步'],
+      [this.berryDuration, 'berryDurationSeconds', '莓果挑戰時間', C.durationOptions, '秒'],
+      [this.appleDuration, 'appleDurationSeconds', '摘蘋果挑戰時間', APPLE_CONFIG.durationOptions, '秒'],
+    ] as const) {
+      const label = document.createElement('label');
+      select.name = key;
+      for (const choice of choices) select.add(new Option(`${choice} ${unit}`, String(choice)));
+      label.append(title, select);
+      games.append(label);
+    }
+    this.berryUntimed.addEventListener('change', () => { this.berryDuration.disabled = this.berryUntimed.checked; });
+    fields.append(games);
     const performance = document.createElement('fieldset');
     performance.className = 'game-settings-preview';
     const performanceLegend = document.createElement('legend');
     performanceLegend.textContent = '效能';
     performance.append(performanceLegend);
-    for (const [input, name, title, hint] of [
-      [this.lowPerformanceMode, 'lowPerformanceMode', '低效能模式', '適合 Raspberry Pi 或較慢的電腦。降低相機解像度、姿勢取樣頻率及 3D 畫質。'],
-      [this.showPerformanceMetrics, 'showPerformanceMetrics', '顯示效能數據', '顯示推論時間、畫面更新率及相機實際解像度。'],
+    for (const [group, input, name, title, hint] of [
+      [games, this.berryUntimed, 'berryUntimed', '莓果不限時', '按自己節奏收集，隨時按「完成」結算。'],
+      [games, this.appleEasyMode, 'appleEasyMode', '摘蘋果簡易模式', '摘到蘋果後，行返籃子旁就會自動放入。'],
+      [performance, this.lowPerformanceMode, 'lowPerformanceMode', '低效能模式', '適合 Raspberry Pi 或較慢的電腦。降低相機解像度、姿勢取樣頻率及 3D 畫質。'],
+      [performance, this.showPerformanceMetrics, 'showPerformanceMetrics', '顯示效能數據', '顯示推論時間、畫面更新率及相機實際解像度。'],
     ] as const) {
       const field = document.createElement('div');
       const label = document.createElement('label');
@@ -74,7 +99,7 @@ export class SettingsPanel {
       input.setAttribute('aria-describedby', help.id);
       label.append(input, title);
       field.append(label, help);
-      performance.append(field);
+      group.append(field);
     }
     this.lowPerformanceMode.addEventListener('change', () => this.updateBackgroundMode());
     fields.append(performance);
@@ -126,22 +151,6 @@ export class SettingsPanel {
     });
     audio.append(listen);
     fields.append(audio);
-    for (const [select, key, title, durations, hint] of [
-      [this.berryDuration, 'berryDurationSeconds', '莓果挑戰時間', C.durationOptions, '選擇每局莓果大豐收的限時，時間內可持續收集莓果。'],
-      [this.appleDuration, 'appleDurationSeconds', '摘蘋果挑戰時間', APPLE_CONFIG.durationOptions, '選擇每局摘蘋果的限時，放入籃子的蘋果會計入分數。'],
-    ] as const) {
-      const label = document.createElement('label');
-      const caption = document.createElement('span');
-      caption.textContent = title;
-      select.name = key;
-      for (const duration of durations) select.add(new Option(`${duration} 秒`, String(duration)));
-      const help = document.createElement('small');
-      help.id = `settings-help-${key}`;
-      help.textContent = hint;
-      select.setAttribute('aria-describedby', help.id);
-      label.append(caption, select, help);
-      fields.append(label);
-    }
     const preview = document.createElement('fieldset');
     preview.className = 'game-settings-preview';
     const legend = document.createElement('legend');
@@ -223,6 +232,10 @@ export class SettingsPanel {
         showBodyKeypoints: this.showBodyKeypoints.checked,
         backgroundProcessing: this.backgroundProcessing.checked,
         backgroundMode: this.backgroundMode.value as GameSettings['backgroundMode'],
+        carrotCount: Number(this.carrotCount.value) as GameSettings['carrotCount'],
+        homeSteps: Number(this.homeSteps.value) as GameSettings['homeSteps'],
+        berryUntimed: this.berryUntimed.checked,
+        appleEasyMode: this.appleEasyMode.checked,
         berryDurationSeconds: Number(this.berryDuration.value) as GameSettings['berryDurationSeconds'],
         appleDurationSeconds: Number(this.appleDuration.value) as GameSettings['appleDurationSeconds'],
         sfxEnabled: this.sfxEnabled.checked,
@@ -248,6 +261,10 @@ export class SettingsPanel {
     this.showBodyKeypoints.checked = settings.showBodyKeypoints;
     this.backgroundProcessing.checked = settings.backgroundProcessing;
     this.backgroundMode.value = settings.backgroundMode;
+    this.carrotCount.value = String(settings.carrotCount);
+    this.homeSteps.value = String(settings.homeSteps);
+    this.berryUntimed.checked = this.berryDuration.disabled = settings.berryUntimed;
+    this.appleEasyMode.checked = settings.appleEasyMode;
     this.berryDuration.value = String(settings.berryDurationSeconds);
     this.appleDuration.value = String(settings.appleDurationSeconds);
     this.sfxEnabled.checked = settings.sfxEnabled;

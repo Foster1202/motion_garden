@@ -101,11 +101,15 @@ async function reachBridge(distance, lane, arrow, direction) {
   await page.locator(`${root}[data-home-blocked="true"]`).waitFor();
   assert.match(await hud('hint').innerText(), direction);
   assert.equal(await modal().count(), 0);
-  await page.waitForTimeout(500);
+  await page.waitForTimeout(lane === -1 ? 500 : 4200);
   await assertDistance(distance - 1);
-  if (lane === -1) await capture('bridge-wait');
+  const suffix = distance > 71 ? '-long' : '';
+  await capture((lane === -1 ? 'bridge-wait' : 'bridge-rest') + suffix);
   await move(arrow, lane);
-  await page.waitForTimeout(350);
+  await page.locator(root + '[data-home-aligned="true"]').waitFor();
+  assert.match(await hud('hint').innerText(), /繼續踏步過橋/);
+  await page.waitForTimeout(440);
+  if (lane === 1) await capture('bridge-aligned' + suffix);
   await assertDistance(distance - 1);
   await step(keyForDistance(distance));
   await waitForDistance(distance);
@@ -182,7 +186,10 @@ async function keyboardRun() {
   await capture('lantern');
   check('Held and repeated keys add no extra steps. Alternating feet advance and light a lantern');
 
-  await page.waitForTimeout(1700);
+  assert.equal(await page.locator('.home-lantern-icon[data-lit]').count(), 1);
+  await hud('hint').filter({ hasText: '抖一抖' }).waitFor();
+  await page.waitForTimeout(1100);
+  await capture('resting');
   await assertDistance(8);
   assert.equal(await modal().count(), 0);
   await page.keyboard.press('Escape');
@@ -210,7 +217,12 @@ async function keyboardRun() {
   assert.equal(await page.locator(root).getAttribute('data-home-lane'), '0');
   check('Pause button and confirmed restart return to input selection and reset route, progress and lanterns');
 
-  await walk(0, 40);
+  await walk(0, 30);
+  await page.locator('.home-praise').filter({ hasText: '30 步' }).waitFor();
+  await capture('milestone');
+  await walk(30, 40);
+  assert.equal(await page.locator('.home-lantern-icon[data-lit]').count(), 4);
+  check('Resting pose, 30-step encouragement, and four collected lanterns');
   await hud('stage').filter({ hasText: '小溪與木橋' }).waitFor();
   assert.equal(await hud('lanterns').innerText(), '4');
   await walk(40, 52);
@@ -226,7 +238,8 @@ async function keyboardRun() {
 
   await walk(113, 120);
   await waitForPhase('arrival');
-  await page.waitForTimeout(1250);
+  await page.locator('.home-praise').filter({ hasText: '120 步' }).waitFor();
+  await page.waitForTimeout(2000);
   await capture('cottage');
   await modal().getByRole('heading', { name: '返到屋企啦！', exact: true }).waitFor();
   assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '120');
@@ -260,12 +273,15 @@ async function cameraFallbackRun() {
 
   await action('settings').click();
   const settings = page.locator('.game-settings');
+  await settings.locator('[name=homeSteps]').selectOption('180');
   await settings.locator('[name=lowPerformanceMode]').check();
   await settings.locator('[type=submit]').click();
   await settings.waitFor({ state: 'detached' });
 
   await enterGame();
   await verifyCompactIntro();
+  assert.match(await modal().innerText(), /180 步/);
+  assert.equal(await page.locator(root + ' progress').getAttribute('max'), '180');
   assert.equal(await modal().locator('.home-demo').evaluate(element => element.getAnimations({ subtree: true }).length), 0);
   await capture('intro-640x360');
   await modalAction('camera').click();
@@ -282,7 +298,21 @@ async function cameraFallbackRun() {
     assertInside(await bounds(target), frame);
   }
   await capture('low-mode-640x360');
-  await action('home').click();
+  if (process.env.QA_LONG === '1') {
+    await walk(2, 79);
+    await reachBridge(80, -1, 'ArrowLeft', /左/);
+    await walk(80, 106);
+    await reachBridge(107, 1, 'ArrowRight', /右/);
+    await walk(107, 180);
+    await waitForPhase('arrival');
+    await page.waitForTimeout(1500);
+    await capture('long-arrival');
+    await waitForPhase('result');
+    assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '180');
+    assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
+    check('Reduced-motion, low-performance keyboard journey completes 180 steps');
+    await modalAction('home').click();
+  } else await action('home').click();
   await action('start').waitFor();
   await page.locator(root).waitFor({ state: 'detached' });
   check('At 640×360, the demo honors reduced motion. In Low Performance Mode, Chrome camera permission denial falls back to usable keyboard controls');
@@ -292,6 +322,11 @@ async function cameraFallbackRun() {
 async function cameraRun() {
   const context = await browser.newContext({ viewport: desktop, permissions: ['camera'] });
   await openPage(context);
+  await action('settings').click();
+  const settings = page.locator('.game-settings');
+  await settings.locator('[name=homeSteps]').selectOption('60');
+  await settings.locator('[type=submit]').click();
+  await settings.waitFor({ state: 'detached' });
   await page.evaluate(async () => {
     const { PoseEstimator } = await import('/src/game/vision/PoseEstimator.ts');
     const initialize = PoseEstimator.prototype.initialize;
@@ -306,8 +341,8 @@ async function cameraRun() {
           for (const [index, width, height] of [[11, .075, .26], [23, .045, .49], [25, .05, .685], [27, .055, .885]]) {
             points[index].x += width + shift;
             points[index + 1].x += shift - width;
-            points[index].y = height - (index >= 25 ? lift : 0);
-            points[index + 1].y = height;
+            points[index].y = height - (index >= 25 ? Math.max(lift, 0) : 0);
+            points[index + 1].y = height - (index >= 25 ? Math.max(-lift, 0) : 0);
           }
           return { landmarks: [points] };
         },
@@ -341,11 +376,40 @@ async function cameraRun() {
   await pose({ shift: -.034 });
   await page.locator(root + '[data-home-lane="1"]').waitFor();
   await assertDistance(0);
-  await pose({ lift: .03 });
-  await waitForDistance(1);
-  await action('home').click();
+  assert.equal(await page.locator(root + ' progress').getAttribute('max'), '60');
+  for (let distance = 1; distance <= 60; distance++) {
+    const lift = distance % 2 ? .03 : -.03;
+    if (distance === 31) {
+      await pose({ lift: 0 });
+      await action('pause').click();
+      await modalAction('resume').click();
+      await waitForPhase('playing');
+      await hud('tracking').filter({ hasText: '鏡頭追蹤正常' }).waitFor();
+      await page.waitForTimeout(550);
+      await assertDistance(30);
+      assert.equal(await page.locator(root).getAttribute('data-home-lane'), '-1');
+    }
+    if (distance === 27 || distance === 36) {
+      await pose({ lift });
+      await page.locator(root + '[data-home-blocked="true"]').waitFor();
+      await assertDistance(distance - 1);
+      await pose({ lift: 0, shift: distance === 27 ? .034 : -.034 });
+      await page.locator(root + '[data-home-aligned="true"]').waitFor();
+      await page.waitForTimeout(350);
+      await assertDistance(distance - 1);
+      if (distance === 36) await capture('camera-aligned');
+    }
+    await pose({ lift });
+    await waitForDistance(distance);
+  }
+  await waitForPhase('arrival');
+  assert.equal(await page.locator('.home-camera, .home-camera-source').count(), 0);
+  await waitForPhase('result');
+  assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '60');
+  assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
+  await modalAction('home').click();
   await action('start').waitFor();
-  check('A single mirrored body shift moves from left to right and a fresh lift counts after startup');
+  check('Synthetic camera completes 60 steps. Both bridges allow one direct body shift and a retry with the rejected foot');
   await context.close();
 }
 

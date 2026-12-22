@@ -51,12 +51,15 @@ async function capture(name) {
   await page.screenshot({ path: `${output}/${name}.png` });
   report.screenshots.push(`${name}.png`);
 }
-async function enter(search = '?carrotGameDebug=1') {
+async function enter(search = '?carrotGameDebug=1', count) {
   await page.goto(`${base}${search}`);
-  if (lowPerformance) {
+  if (lowPerformance || count) {
     await page.locator('[data-action=settings]').click();
-    await page.locator('[name=lowPerformanceMode]').check();
-    await page.locator('[name=showPerformanceMetrics]').check();
+    if (count) await page.locator('[name=carrotCount]').selectOption(String(count));
+    if (lowPerformance) {
+      await page.locator('[name=lowPerformanceMode]').check();
+      await page.locator('[name=showPerformanceMetrics]').check();
+    }
     await page.locator('.game-settings [type=submit]').click();
   }
   await page.locator('[data-action=start]').click();
@@ -911,8 +914,65 @@ async function maximumScaleLayout() {
   check('Maximum rabbit scale keeps ears, head, score, pause and instructions clear at desktop and narrow viewports', report.layoutCases);
 }
 
+async function harvestFeedback(renderer, count) {
+  const camera = renderer === 'camera';
+  const prefix = renderer + '-' + count;
+  await enter('', count);
+  if (camera) await installFixture();
+  await page.locator('[data-input-action=' + renderer + ']').click();
+  if (camera) await calibrate();
+  assert.equal(await page.locator('#game-ui').getAttribute('data-carrot-render'), camera ? '3d-game' : 'sprite');
+  assert.equal(await page.locator('#progress-label').innerText(), '進度：0 / ' + count);
+  const faces = new Set();
+  const scales = new Set();
+  for (let score = 0; score < count; score++) {
+    await waitSnapshot(value => value.state === 'READY' && value.input.ready);
+    const plant = await page.evaluate(async camera => {
+      const scene = (await import('/src/main.ts')).game.scene.getScene('CarrotPull');
+      return { texture: scene.carrot.vegetable.texture.key, scale: camera ? scene.rabbit3d.carrot.root.scale.x : scene.carrot.root.scaleX };
+    }, camera);
+    faces.add(plant.texture);
+    scales.add(plant.scale);
+    const last = score === count - 1;
+    assert.equal(plant.texture === 'carrot-star', last);
+    if (last) assert.match(await page.locator('#helper').innerText(), /金蘿蔔/);
+    if (last || score === 0) await capture(prefix + '-ready-' + score);
+    if (camera) await fixture({ knee: 150 });
+    else await page.keyboard.down('ArrowDown');
+    await waitSnapshot(value => value.state === 'BENDING' && value.progress > .35);
+    if (score === 0) await capture(prefix + '-hold');
+    await waitSnapshot(value => value.state === 'GRABBED' && (!camera || value.rabbit3d.gameplay.phase === 'ATTACHED'));
+    if (camera) await fixture({ knee: 170 });
+    else {
+      await page.keyboard.up('ArrowDown');
+      await page.keyboard.down('ArrowUp');
+    }
+    if (score === 0 || last) {
+      await waitSnapshot(value => value.pullEffect > .14);
+      assert.equal((await snapshot()).score, score);
+      await capture(prefix + '-burst-' + score);
+    }
+    await waitSnapshot(value => value.state === 'SUCCESS' && (camera ? value.rabbit3d.gameplay.phase === 'TRANSFERRING' : value.phase === 'celebrate'));
+    if (!camera) await page.keyboard.up('ArrowUp');
+    if (score < 2 || last) await capture(prefix + '-carry-' + score);
+    const finished = await waitSnapshot(value => value.score === score + 1);
+    assert.equal(finished.basket.contents.length, score + 1);
+  }
+  assert.equal(faces.size, count);
+  assert.equal(scales.size, count);
+  assert.equal((await snapshot()).state, 'COMPLETE');
+  assert.equal(await page.locator('.completion-score strong').innerText(), String(count));
+  if (camera) await checkCameraReleased();
+  await capture(prefix + '-complete');
+  check(prefix + ' distinct carrots, final gold, pull effect, basket contents, result and score');
+}
+
 try {
-  if (process.env.QA_PARTIAL_ONLY === '1' || frontal) {
+  if (process.env.QA_FEEDBACK === '1') {
+    assert.equal(production, false);
+    await harvestFeedback('keyboard', 8);
+    await harvestFeedback('camera', 3);
+  } else if (process.env.QA_PARTIAL_ONLY === '1' || frontal) {
     assert.equal(production, false);
     await partialBodyGameplay();
   } else if (process.env.QA_LAYOUT_ONLY === '1') {

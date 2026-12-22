@@ -18,7 +18,6 @@ type ScenePhase = 'loading' | 'intro' | 'camera-starting' | 'camera-ready' | 'pl
 
 const DIRECTION = { left: '← 左', right: '右 →' } as const;
 const KEYBOARD_CONTROLS = 'A / D 或 ← / → 移動 · 按住 Q / E 抬手，放開落手';
-const PICKED_HINT = '成功摘到蘋果！返去籃子啦！';
 
 const COUNTDOWN_FRAMES = [
   { transform: 'translateX(-50%) scale(.45) rotate(-9deg)', opacity: 0, offset: 0 },
@@ -54,6 +53,7 @@ export class AppleHarvestScene extends Phaser.Scene {
   private playerX = 0;
   private countdown: number | null = null;
   private wrongUntil = 0;
+  private successUntil = 0;
   private tracking!: OrchardTracking;
   private readyCue = false;
   private safetyCue = false;
@@ -70,10 +70,11 @@ export class AppleHarvestScene extends Phaser.Scene {
   create() {
     this.phase = 'loading';
     this.clockStarted = this.skipDelta = this.dead = false;
-    this.playerX = this.wrongUntil = 0;
+    this.playerX = this.wrongUntil = this.successUntil = 0;
     this.countdown = null;
     this.readyCue = this.safetyCue = false;
-    this.round = new AppleHarvestRound(getGameSettings().appleDurationSeconds);
+    const settings = getGameSettings();
+    this.round = new AppleHarvestRound(settings.appleDurationSeconds, Math.random, settings.appleEasyMode);
     this.ui = new Overlay();
     this.ui.root.classList.add('apple-harvest-ui');
     this.audio = new AudioManager('apple');
@@ -98,10 +99,10 @@ export class AppleHarvestScene extends Phaser.Scene {
         <h2 id="dialog-title">同阿兔摘蘋果</h2>
         <ol class="apple-how-to">
           <li>跟住箭嘴，移去發光嘅蘋果樹。</li>
-          <li>輕輕抬起一隻手到胸口附近，再放低，摘一個蘋果。</li>
-          <li>返去中間籃子，再抬手同放低，蘋果入籃就加一分。</li>
+          <li>輕輕抬起一隻手到胸口，再放低就摘到。</li>
+          <li>${this.round.easyMode ? '返去中間個籃，蘋果會自動入籃加一分。' : '返去中間個籃，再抬手同放低，蘋果入籃就加一分。'}</li>
         </ol>
-        <p class="game-intro-note">${this.round.durationMs / 1000} 秒挑戰 · 舒服咁郁動，隨時可以休息。</p>
+        <p class="game-intro-note">${this.round.easyMode ? '簡易模式 · ' : ''}${this.round.durationMs / 1000} 秒挑戰 · 慢慢嚟，隨時休息。</p>
         <div class="game-intro-actions">
           <button class="button primary" data-action="camera">開啟攝像頭</button>
           <button class="button secondary" data-action="keyboard">鍵盤試玩</button>
@@ -319,6 +320,7 @@ export class AppleHarvestScene extends Phaser.Scene {
         this.view.deposit();
         break;
       case 'deposited':
+        this.successUntil = this.round.elapsedMs + 1100;
         this.audio.playSfx('success');
         this.addEffect('berry-score-popup apple-score-popup', '🍎 +1', 1000, this.round.elapsedMs, SCORE_FRAMES);
         break;
@@ -329,7 +331,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     const basket = !!this.round.carrying;
     this.targetBadge.hidden = false;
     this.targetBadge.dataset.goal = basket ? 'basket' : this.round.target;
-    this.ui.text('[data-apple-target-title]', basket ? '放入' : '目標樹');
+    this.ui.text('[data-apple-target-title]', basket ? (this.round.easyMode ? '自動放入' : '放入') : '目標樹');
     this.ui.text('[data-apple-target-label]', basket ? '籃子' : DIRECTION[this.round.target]);
     this.ui.text('[data-apple-score]', String(this.round.score));
     this.ui.text('[data-apple-time]', this.formatTime());
@@ -341,12 +343,16 @@ export class AppleHarvestScene extends Phaser.Scene {
     if (this.round.depositing) return '蘋果就快落入籃子！';
     if (sample && !sample.lateralReliable) return '請畀鏡頭睇清楚肩膊同腰部。';
     if (sample && sample.left === null && sample.right === null) return '請畀鏡頭睇到至少一隻手腕。';
+    if (isInAppleZone(this.playerX, this.round.carrying ? 'basket' : this.round.target)) {
+      if (this.round.state === 'PICKING' || this.round.state === 'DEPOSITING') return '慢慢放低隻手';
+      if (this.round.carrying && this.round.easyMode) return '蘋果會自動入籃';
+      if (sample && this.round.needsLowering(sample)) return '先放低隻手，再抬起';
+      return this.round.carrying ? '抬手，再放低' : '抬起一隻手';
+    }
+    if (this.round.carrying) return '返去中間個籃';
     if (this.round.elapsedMs < this.wrongUntil) return '請去指定嘅蘋果樹！';
-    if (this.round.state === 'DEPOSITING') return '放低隻手，將蘋果放入籃子。';
-    if (this.round.state === 'PICKING') return '放低隻手，完成採摘。';
-    if (this.round.carrying) return isInAppleZone(this.playerX, 'basket')
-      ? '到籃子啦！抬起一隻手，再放低。' : PICKED_HINT;
-    return '行到發光嘅樹旁，抬起一隻手，再放低。';
+    if (this.round.elapsedMs < this.successUntil) return '好叻呀！＋1';
+    return '行去發光嘅蘋果樹';
   }
 
   private refreshTrackingStatus() {

@@ -19,9 +19,12 @@ export const ROUND_TIMINGS = {
 export class CarrotRound {
   state: RoundState = 'READY';
   progress = 0;
-  readonly target = 5;
   private elapsedMs = 0;
-  private readonly scores = new ScoreManager(this.target);
+  private readonly scores: ScoreManager;
+
+  constructor(readonly target = getGameSettings().carrotCount) {
+    this.scores = new ScoreManager(target);
+  }
 
   get score(): number {
     return this.scores.score;

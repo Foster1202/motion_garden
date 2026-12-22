@@ -4,10 +4,10 @@ import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { getGameSettings } from '../settings/gameSettings';
 import { HomeRabbitView } from './HomeRabbitView';
 import {
-  blendColor, cottage, fillPoly, grain, HOME_PALETTES, lantern, makeTree, oval, paintGlow, softLight, trail, tuft,
+  bird, blendColor, butterfly, cottage, family, fillPoly, grain, HOME_PALETTES, lantern, makeTree, oval, paintGlow, softLight, trail, tuft,
   type HomePalette,
 } from './HomeScenery';
-import { HOME_END, HOME_GATES, HOME_LANTERNS, HOME_STAGES, type HomeFoot, type HomeGate, type HomeLane } from './RabbitHomeRound';
+import type { HomeFoot, HomeGate, RabbitHomeRound } from './RabbitHomeRound';
 
 const MIDPOINT = GAME_WIDTH / 2;
 const HORIZON = 402;
@@ -15,31 +15,12 @@ const FEET = 720;
 const CAMERA_DEPTH = 13;
 const LANE_WIDTH = 154;
 const TAU = 2 * Math.PI;
-const COTTAGE_AT = HOME_END + 4.6;
 const COTTAGE_LANE = 1.53;
 const ART = ['forest', 'brook', 'stars'] as const;
 
 type Point = [number, number];
 type Tree = { at: number; lane: number; size: number; index: number; far: boolean };
 type Dust = { timeMs: number; at: number; x: number; side: HomeFoot; seed: number };
-
-export interface HomeJourneyFrame {
-  distance: number;
-  lane: HomeLane;
-  steps: number;
-  lastFoot: HomeFoot | null;
-  lanterns: number;
-  gate: HomeGate | null;
-  timeMs: number;
-  moving: boolean;
-  arrived: boolean;
-  blocked: boolean;
-}
-
-const initialFrame: HomeJourneyFrame = {
-  distance: 0, lane: 0, steps: 0, lastFoot: null, lanterns: 0,
-  gate: HOME_GATES[0], timeMs: 0, moving: false, arrived: false, blocked: false,
-};
 
 const clamp = (value: number, low = 0, high = 1) => Math.max(low, Math.min(high, value));
 const mix = (from: number, to: number, amount: number) => from + (to - from) * amount;
@@ -57,6 +38,7 @@ export class HomeJourneyView {
   private readonly texture: Phaser.Textures.CanvasTexture;
   private readonly image: Phaser.GameObjects.Image;
   private readonly rabbit: HomeRabbitView;
+  private readonly cottageAt: number;
   private readonly key = 'rabbit-home-scenery';
   private readonly glow = softLight('#ffc376');
   private readonly mote = softLight('#ffdf8b');
@@ -78,13 +60,14 @@ export class HomeJourneyView {
   private arrivalTime: number | null = null;
   private destroyed = false;
 
-  constructor(private readonly scene: Phaser.Scene) {
+  constructor(private readonly scene: Phaser.Scene, private readonly route: RabbitHomeRound) {
+    this.cottageAt = route.end + 4.6;
     const width = this.lowPerformance ? 640 : 1120;
     const height = width * GAME_HEIGHT / GAME_WIDTH;
     this.texture = scene.textures.createCanvas(this.key, width, height)!;
     this.image = scene.add.image(0, 0, this.key).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
     this.texture.context.setTransform(width / GAME_WIDTH, 0, 0, height / GAME_HEIGHT, 0, 0);
-    for (let i = -4; i < 35; i++) {
+    for (let i = -4; i * 4.85 < route.end + 50; i++) {
       for (const side of [-1, 1]) {
         const k = i * 29 + side * 7;
         this.grove.push({
@@ -98,10 +81,10 @@ export class HomeJourneyView {
     }
     this.grove.sort((a, b) => b.at - a.at);
     this.rabbit = new HomeRabbitView(scene, this.lowPerformance, this.reducedMotion);
-    this.draw(initialFrame);
   }
 
-  update(frame: HomeJourneyFrame) {
+  update() {
+    const frame = this.route;
     if (this.destroyed) return;
     const dt = clamp(frame.timeMs - this.time, 0, 100);
     this.time = frame.timeMs;
@@ -114,16 +97,16 @@ export class HomeJourneyView {
     }
     const arrivalShift = arrivedMs === null ? 0 : smooth(arrivedMs, 60, 1150);
     const laneX = MIDPOINT + frame.lane * LANE_WIDTH;
-    const goalX = mix(laneX, this.project(COTTAGE_AT, COTTAGE_LANE)[0] - 110, arrivalShift);
+    const goalX = mix(laneX, this.project(this.cottageAt, COTTAGE_LANE)[0] - 170, arrivalShift);
     this.x = mix(this.x, goalX, 1 - Math.exp(-dt / 105));
     const y = FEET - 28 * arrivalShift;
-    if (frame.steps !== this.lastSteps && frame.lastFoot !== null && !this.reducedMotion) {
-      this.dust.push({ timeMs: frame.timeMs, at: this.distance, x: this.x, side: frame.lastFoot, seed: frame.steps });
+    if (frame.distance !== this.lastSteps && frame.lastFoot !== null && !this.reducedMotion) {
+      this.dust.push({ timeMs: frame.timeMs, at: this.distance, x: this.x, side: frame.lastFoot, seed: frame.distance });
     }
-    this.lastSteps = frame.steps;
+    this.lastSteps = frame.distance;
     while (this.dust.length && frame.timeMs - this.dust[0].timeMs > 640) this.dust.shift();
-    if (this.drawGate.isDue(frame.timeMs)) this.draw(frame);
-    this.rabbit.update({ x: this.x, y, side: frame.lastFoot, steps: frame.steps, timeMs: frame.timeMs, arrivedMs });
+    if (this.drawGate.isDue(frame.timeMs)) this.draw();
+    this.rabbit.update({ x: this.x, y, side: frame.lastFoot, steps: frame.distance, timeMs: frame.timeMs, arrivedMs, resting: frame.resting });
   }
 
   private scale(depth: number) { return CAMERA_DEPTH / (CAMERA_DEPTH + depth); }
@@ -135,8 +118,8 @@ export class HomeJourneyView {
   }
 
   private mood() {
-    const brook = HOME_STAGES[1].start;
-    const night = HOME_STAGES[2].start;
+    const brook = this.route.stages[1].start;
+    const night = this.route.stages[2].start;
     const from = this.distance < night - 2 ? 0 : 1;
     const target = from === 0 ? brook : night;
     const blend = smooth(this.distance, target - 2, target + 3);
@@ -149,16 +132,16 @@ export class HomeJourneyView {
     return { from, blend, color };
   }
 
-  private draw(frame: HomeJourneyFrame) {
+  private draw() {
     const ctx = this.texture.context;
     const mood = this.mood();
     ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
     this.background(ctx, mood.from, mood.blend, mood.color);
     this.ground(ctx, mood.color);
-    this.drawBridges(ctx, frame);
+    this.drawBridges(ctx);
     this.vegetation(ctx, mood.color);
-    this.landmarks(ctx, frame);
-    this.ambient(ctx, frame);
+    this.landmarks(ctx);
+    this.ambient(ctx);
     const arrivalShift = this.arrivalTime === null ? 0 : smooth(this.time - this.arrivalTime, 60, 1150);
     oval(ctx, '#29283653', this.x + 2, FEET + 2 - 28 * arrivalShift, 59, 11);
     this.texture.refresh();
@@ -195,7 +178,7 @@ export class HomeJourneyView {
         fillPoly(ctx, layer < 2 ? color.far : color.hill, vertices);
       }
     }
-    const night = smooth(this.distance, HOME_STAGES[2].start - 3, HOME_STAGES[2].start + 3);
+    const night = smooth(this.distance, this.route.stages[2].start - 3, this.route.stages[2].start + 3);
     if (night > 0) {
       ctx.globalAlpha = night;
       for (let i = 0; i < (this.lowPerformance ? 10 : 30); i++) {
@@ -258,11 +241,10 @@ export class HomeJourneyView {
     }
   }
 
-  private drawBridges(ctx: CanvasRenderingContext2D, frame: HomeJourneyFrame) {
-    for (let i = HOME_GATES.length - 1; i >= 0; i--) {
-      const gate = HOME_GATES[i];
+  private drawBridges(ctx: CanvasRenderingContext2D) {
+    for (let i = this.route.gates.length - 1; i >= 0; i--) {
+      const gate = this.route.gates[i];
       if (gate.at - this.distance > 28 || gate.at - this.distance < -6) continue;
-      const active = frame.gate?.at === gate.at;
       const waveTime = this.reducedMotion ? 0 : this.time;
       const near = gate.at - 1.08;
       const far = gate.at + 1.22;
@@ -305,11 +287,13 @@ export class HomeJourneyView {
         const alpha = (j % 3 ? .35 : .67) * Math.sin(Math.PI * a);
         trail(ctx, `rgba(208,242,218,${alpha})`, 1.8 * s, [[x - length * s, y + 3], [x, y], [x + length * s, y + 2]]);
       }
-      this.bridge(ctx, gate, near + bankCurve(gate.lane), far + bankCurve(gate.lane), active, frame.blocked);
+      this.bridge(ctx, gate, near + bankCurve(gate.lane), far + bankCurve(gate.lane));
     }
   }
 
-  private bridge(ctx: CanvasRenderingContext2D, gate: HomeGate, near: number, far: number, active: boolean, blocked: boolean) {
+  private bridge(ctx: CanvasRenderingContext2D, gate: HomeGate, near: number, far: number) {
+    const active = this.route.approachingGate === gate;
+    const aligned = active && this.route.lane === gate.lane;
     const center = gate.lane;
     near -= .46;
     far += .48;
@@ -318,7 +302,7 @@ export class HomeJourneyView {
     const p = (distance: number, edge: number) => this.project(distance, center + edge);
     const [x, y] = p(at, 0);
     const s = this.scale(at - this.distance);
-    if (active) paintGlow(ctx, this.glow, x, y, 150 * s, 73 * s, blocked ? 1 : .76);
+    if (active) paintGlow(ctx, aligned ? this.ripple : this.glow, x, y, 150 * s, 73 * s, this.route.blocked ? 1 : .76);
     const corners = [p(far, -width), p(far, width), p(near, width), p(near, -width)];
     fillPoly(ctx, '#533b41', corners.map(([px, py]) => [px, py + 8 * s] as Point));
     fillPoly(ctx, '#b6805f', corners);
@@ -341,16 +325,17 @@ export class HomeJourneyView {
         posts.push(top);
       }
       trail(ctx, '#79544a', 6 * s, posts);
-      trail(ctx, active ? '#ffcf83' : '#ac7d65', 2.9 * s, posts);
+      trail(ctx, aligned ? '#83fa9b' : active ? '#ffcf83' : '#ac7d65', (aligned ? 5 : 3) * s, posts);
     }
-    if (active && at - this.distance < 12) {
+    if (active) {
       const pulse = this.reducedMotion ? 1 : .84 + Math.sin(this.time / 260) * .16;
       for (let i = 0; i < 3; i++) {
         const [px, py] = p(near - .75 - i * 1.09, 0);
+        if (py > FEET + 28) break;
         const spread = (20 + i * 3) * s;
         ctx.globalAlpha = (1 - i * .19) * pulse;
         trail(ctx, '#56464cb4', 12 * s, [[px - spread, py + 6 * s], [px, py - 4 * s], [px + spread, py + 6 * s]]);
-        trail(ctx, '#ffe59e', 6.6 * s, [[px - spread, py + 6 * s], [px, py - 4 * s], [px + spread, py + 6 * s]]);
+        trail(ctx, aligned ? '#84ffa6' : '#ffe59e', 6.6 * s, [[px - spread, py + 6 * s], [px, py - 4 * s], [px + spread, py + 6 * s]]);
       }
       ctx.globalAlpha = 1;
     }
@@ -362,7 +347,7 @@ export class HomeJourneyView {
         const depth = tree.at - this.distance;
         if (tree.far !== far || depth < -5.1 || depth > 49) continue;
         if (this.lowPerformance && far && tree.index % 2) continue;
-        if (HOME_GATES.some(gate => Math.abs(gate.at - tree.at) < 1.8)) continue;
+        if (this.route.gates.some(gate => Math.abs(gate.at - tree.at) < 1.8)) continue;
         const pushedBack = far ? tree.at + 1.6 : tree.at;
         const [x, y] = this.project(pushedBack, tree.lane);
         const s = this.scale(pushedBack - this.distance) * tree.size;
@@ -379,7 +364,7 @@ export class HomeJourneyView {
     const count = this.lowPerformance ? 13 : 22;
     for (let i = count; i >= 0; i--) {
       const at = Math.floor(this.distance - 4) + i * 1.68;
-      if (HOME_GATES.some(gate => Math.abs(gate.at - at) < 2.1)) continue;
+      if (this.route.gates.some(gate => Math.abs(gate.at - at) < 2.1)) continue;
       const s = this.scale(at - this.distance);
       for (const side of [-1, 1]) {
         const k = at * 7 + side * 167;
@@ -397,37 +382,74 @@ export class HomeJourneyView {
     }
   }
 
-  private landmarks(ctx: CanvasRenderingContext2D, frame: HomeJourneyFrame) {
-    for (let i = HOME_LANTERNS.length - 1; i >= 0; i--) {
-      const at = HOME_LANTERNS[i];
+  private landmarks(ctx: CanvasRenderingContext2D) {
+    for (let i = this.route.lanternSteps.length - 1; i >= 0; i--) {
+      const at = this.route.lanternSteps[i];
       const depth = at - this.distance;
       if (depth > 23 || depth < -4.6) continue;
       const [x, y] = this.project(at, i % 2 ? -1.81 : 1.83);
       ctx.globalAlpha = smooth(depth, -4.6, -3.8);
       const shimmer = this.reducedMotion ? 0 : Math.sin(this.time / 460 + i);
-      lantern(ctx, x, y, this.scale(depth), i < frame.lanterns, this.glow, shimmer);
+      lantern(ctx, x, y, this.scale(depth), i < this.route.lanterns, this.glow, shimmer);
       ctx.globalAlpha = 1;
     }
-    if (this.distance < HOME_STAGES[2].start - 7) return;
-    const s = this.scale(COTTAGE_AT - this.distance) * 1.31;
-    const [x, y] = this.project(COTTAGE_AT, COTTAGE_LANE);
-    const open = this.arrivalTime === null ? 0 : smooth(this.time - this.arrivalTime, 190, 1230);
-    const fade = smooth(this.distance, HOME_STAGES[2].start - 7, HOME_STAGES[2].start + 2);
+    const gate = this.route.approachingGate;
+    if (gate) {
+      const [x, y] = this.project(gate.at, gate.lane * 1.81);
+      const aligned = gate.lane === this.route.lane;
+      const size = .78 + .22 * this.scale(gate.at - this.distance);
+      ctx.save();
+      ctx.translate(x, y - 105 * size);
+      ctx.scale(size, size);
+      trail(ctx, '#553c35', 13, [[0, 0], [0, 61]]);
+      trail(ctx, '#cc9563', 5, [[-1, 0], [-1, 59]]);
+      paintGlow(ctx, aligned ? this.ripple : this.glow, 0, 0, 92, 92);
+      oval(ctx, '#523c3b', 0, 2, 39);
+      oval(ctx, '#fff8df', 0, 0, 36);
+      oval(ctx, aligned ? '#268050' : '#f9c255', 0, 0, 31);
+      if (aligned) {
+        trail(ctx, '#fff', 8, [[-15, -1], [-4, 11], [16, -11]]);
+      } else {
+        ctx.scale(gate.lane, 1);
+        trail(ctx, '#594325', 8, [[-17, 0], [14, 0]]);
+        trail(ctx, '#594325', 8, [[3, -14], [17, 0], [3, 14]]);
+      }
+      ctx.restore();
+    }
+    if (this.distance < this.route.stages[2].start - 7) return;
+    const s = this.scale(this.cottageAt - this.distance) * 1.31;
+    const [x, y] = this.project(this.cottageAt, COTTAGE_LANE);
+    const arrival = this.arrivalTime === null ? 0 : this.reducedMotion ? 2000 : this.time - this.arrivalTime;
+    const open = smooth(arrival, 190, 1200);
+    const fade = smooth(this.distance, this.route.stages[2].start - 7, this.route.stages[2].start + 2);
     ctx.globalAlpha = fade;
     for (let i = 0; i < 5; i++) {
       const t = (i + 1) / 6;
-      const [px, py] = this.project(mix(COTTAGE_AT, HOME_END - 4, t), COTTAGE_LANE * (1 - t * t * .79));
+      const [px, py] = this.project(mix(this.cottageAt, this.route.end - 4, t), COTTAGE_LANE * (1 - t * t * .79));
       const stepSize = s * (15 + t * 12);
       oval(ctx, '#4b444f9c', px + 3 * s, py + 3 * s, stepSize, s * (5 + t * 3), -.1);
       oval(ctx, '#9f9294', px, py, stepSize, s * (4 + t * 3), -.1);
     }
     cottage(ctx, x, y, s, open, this.glow, this.time, this.reducedMotion);
+    if (arrival > 690) family(ctx, x, y, s, smooth(arrival, 690, 1530), smooth(arrival, 1070, 1850), arrival);
     ctx.globalAlpha = 1;
   }
 
-  private ambient(ctx: CanvasRenderingContext2D, frame: HomeJourneyFrame) {
+  private ambient(ctx: CanvasRenderingContext2D) {
     const fireflies = this.lowPerformance ? 9 : 21;
     const clock = this.reducedMotion ? 0 : this.time;
+    const brook = this.route.stages[1].start;
+    const night = this.route.stages[2].start;
+    if (this.distance < brook) {
+      ctx.globalAlpha = 1 - smooth(this.distance, brook - 3, brook);
+      butterfly(ctx, 350, 459, 1.06, clock, '#ffb768');
+      if (!this.lowPerformance) butterfly(ctx, 1220, 378, .87, clock + 1700, '#a0e9f4');
+    }
+    if (this.distance >= brook - 2 && this.distance < night) {
+      ctx.globalAlpha = smooth(this.distance, brook - 2, brook + 2) * (1 - smooth(this.distance, night - 3, night));
+      bird(ctx, clock);
+    }
+    ctx.globalAlpha = 1;
     for (let i = 0; i < fireflies; i++) {
       const phase = i * 17.17;
       const left = i % 2 === 0;
@@ -499,7 +521,7 @@ export class HomeJourneyView {
       }
       ctx.globalAlpha = 1;
     }
-    if (frame.moving) paintGlow(ctx, this.mote, this.x, FEET + 8, 83, 27, .23);
+    if (this.route.sinceStepMs < 600) paintGlow(ctx, this.mote, this.x, FEET + 8, 83, 27, .23);
   }
 
   destroy() {

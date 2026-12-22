@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import type { RabbitCharacter } from '../characters/RabbitCharacter';
 import { CARROT_LEAF_HEIGHT } from '../assets/carrotPullAssets';
-import { CARROT_PULL_DEPTHS, PLANTED_CARROT, getBasketCarrotPlacement } from '../assets/carrotPullLayout';
+import { CARROT_PULL_DEPTHS, CARROT_SCALE, PLANTED_CARROT, getBasketCarrotPlacement } from '../assets/carrotPullLayout';
 import { Rabbit3D } from './Rabbit3D';
 import { RabbitWorldMotion } from './RabbitWorldMotion';
 import { ThreeOverlay, CARROT_GAME_VIEWPORT, CARROT_GRAB_VIEWPORT, RABBIT_VIEWPORT, phaserToRabbitWorld, rabbitWorldToPhaser } from './ThreeOverlay';
@@ -15,6 +15,8 @@ import type { MotionInputStatus, MotionSample } from '../input/MotionInput';
 import { rabbitPreviewModelUrl } from './rabbit3dConfig';
 import { RabbitIKDebug } from './RabbitIKDebug';
 import { Carrot3D } from './Carrot3D';
+import { CarrotAppearance3D } from './CarrotAppearance3D';
+import { carrotVariety } from '../art/carrotVarieties';
 import { RabbitHandTracker } from './interaction/RabbitHandTracker';
 import { CarrotAttachmentController } from './interaction/CarrotAttachmentController';
 import { CarrotGrabDebug, DEV_CARROT_GRAB_DEBUG } from './CarrotGrabDebug';
@@ -39,6 +41,8 @@ export class Rabbit3DPreview {
   private mocap?: MocapController;
   private mocapDebug?: MocapDebug;
   private carrot?: Carrot3D;
+  private appearance?: CarrotAppearance3D;
+  private spriteToWorldScale!: number;
   private handTracker?: RabbitHandTracker;
   private grabController?: CarrotAttachmentController;
   private grabDebug?: CarrotGrabDebug;
@@ -109,7 +113,8 @@ export class Rabbit3DPreview {
 
   constructor(private readonly scene: Phaser.Scene, private readonly sprite: RabbitCharacter,
     private readonly host: HTMLElement, private readonly changed: (preview: boolean) => void,
-    private readonly onHarvestComplete?: () => void) {
+    private readonly onHarvestComplete: () => void, private readonly carrotCount: number,
+    private readonly onUproot: (plant: { x: number; y: number }) => void) {
     this.bar.className = 'rabbit-render-mode';
     this.bar.append(this.label);
     if (import.meta.env.DEV) {
@@ -168,21 +173,25 @@ export class Rabbit3DPreview {
         this.handTracker = new RabbitHandTracker(rabbit);
         if (purpose === 'game') {
           const leafHeight = this.carrot.bounds.max.y - this.carrot.gripWorld().y;
+          this.spriteToWorldScale = CARROT_LEAF_HEIGHT / (leafHeight * rabbit.pixelsPerUnit);
+          this.appearance = new CarrotAppearance3D(this.carrot.model);
           this.coordinator = new CarrotPull3DCoordinator(rabbit, this.carrot, this.handTracker, {
+            onUproot: plant => this.onUproot(rabbitWorldToPhaser(plant.x, plant.y, rabbit.pixelsPerUnit)),
             basketTarget: () => {
               const slot = getBasketCarrotPlacement(this.score);
               const basket = phaserToRabbitWorld(slot.x, slot.y, rabbit.pixelsPerUnit);
               return {
                 position: new Vector3(basket.x, basket.y, 1),
                 rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), MathUtils.degToRad(-slot.angle)),
-                scale: slot.scale * CARROT_LEAF_HEIGHT / (leafHeight * rabbit.pixelsPerUnit),
+                scale: slot.scale * this.spriteToWorldScale,
               };
             },
             onHarvestComplete: () => {
-              if (generation === this.generation && !this.destroyed) this.onHarvestComplete?.();
+              if (generation === this.generation && !this.destroyed) this.onHarvestComplete();
             },
             onAssistanceUnavailable: reason => { this.pendingFallback = reason; },
           });
+          this.updateVariety(this.score);
           this.environment = new CarrotPull3DEnvironment(this.scene, {
             plantedGrip: this.coordinator.plantedGrip,
             soilWorldY: this.coordinator.soilWorldY,
@@ -341,9 +350,27 @@ export class Rabbit3DPreview {
     if (desired !== this.target) void this.setMode(game ? '3d' : 'sprite', 'game');
   }
 
+  get carrotGrip() {
+    const grip = this.carrot!.gripWorld();
+    return rabbitWorldToPhaser(grip.x, grip.y, this.overlay!.rabbit.pixelsPerUnit);
+  }
+
+  animatePull(sway: number, recoil: number) {
+    this.appearance?.sway(sway);
+    if (this.coordinator) this.coordinator.recoil = recoil;
+  }
+
+  private updateVariety(score: number) {
+    if (score >= this.carrotCount) return;
+    const variety = carrotVariety(score, this.carrotCount);
+    this.appearance!.setVariety(variety);
+    this.coordinator!.setPlantScale(CARROT_SCALE * variety.scale * this.spriteToWorldScale);
+  }
+
   setRoundState(state: RoundState, progress: number, score: number) {
     this.roundState = state;
     this.roundProgress = progress;
+    if (this.coordinator && this.score !== score) this.updateVariety(score);
     this.score = score;
     this.coordinator?.onRoundState(state);
   }
@@ -473,6 +500,7 @@ export class Rabbit3DPreview {
     this.grabController?.dispose(); this.grabController = undefined;
     this.handTracker?.dispose(); this.handTracker = undefined;
     this.carrot?.dispose(); this.carrot = undefined;
+    this.appearance = undefined;
     this.debug?.destroy(); this.debug = undefined;
     this.ikDebug?.destroy(); this.ikDebug = undefined;
     this.mocap?.dispose(); this.mocap = undefined; this.mocapEnabled = false;

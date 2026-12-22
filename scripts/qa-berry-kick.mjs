@@ -431,6 +431,7 @@ try {
 
   await dialog().locator('[data-action=restart]').click();
   await dialog().locator('[data-action=keyboard]').click();
+  await page.locator('[data-action=skip-practice]').click();
   const restarted = await snapshot();
   assert.equal(restarted.score, 0);
   assert.ok(restarted.remainingMs > 59000);

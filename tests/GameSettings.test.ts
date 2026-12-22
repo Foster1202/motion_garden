@@ -23,6 +23,8 @@ test('manual defaults allow a shallow bend and form valid separated thresholds',
 
 test('settings reject nonfinite, missing, excessive and overlapping thresholds', () => {
   for (const change of [
+    { carrotCount: 4 }, { carrotCount: '5' }, { homeSteps: 90 }, { homeSteps: '60' },
+    { berryUntimed: 1 }, { appleEasyMode: 'true' },
     { standingAngle: NaN }, { bendingAngle: Infinity }, { smoothingAlpha: 0 },
     { mocapGain: 10 }, { rabbitScale: -1 }, { bendHoldMs: 0 },
     { standingAngle: 150, bendingAngle: 150 }, { standingAngle: 150, bendingAngle: 148 },
@@ -60,6 +62,16 @@ test('persist only supported settings, recover invalid storage, reset defaults',
   } });
   try {
     assert.deepEqual(getGameSettings(), DEFAULT_GAME_SETTINGS);
+    const { carrotCount, homeSteps, berryUntimed, appleEasyMode, ...previousSettings } = DEFAULT_GAME_SETTINGS;
+    assert.deepEqual([carrotCount, homeSteps, berryUntimed, appleEasyMode], [5, 120, false, false]);
+    values.set(SETTINGS_STORAGE_KEY, JSON.stringify({ ...previousSettings, berryDurationSeconds: 90, bendingAngle: 155 }));
+    assert.deepEqual(getGameSettings(), { ...DEFAULT_GAME_SETTINGS, berryDurationSeconds: 90, bendingAngle: 155 });
+    for (const [count, steps] of [[3, 60], [5, 120], [8, 180]] as const) {
+      const options = { ...DEFAULT_GAME_SETTINGS, carrotCount: count, homeSteps: steps, berryUntimed: true, appleEasyMode: true };
+      saveGameSettings(options);
+      assert.deepEqual(getGameSettings(), options);
+    }
+    assert.deepEqual(resetGameSettings(), DEFAULT_GAME_SETTINGS);
     const settings = { ...DEFAULT_GAME_SETTINGS, bendingAngle: 155,
       lowPerformanceMode: true, showPerformanceMetrics: true, backgroundProcessing: true, rawPose: ['never store'] };
     saveGameSettings(settings);

@@ -133,7 +133,14 @@
   aspect-ratio: .86;
   border: .13em solid #8a5134;
   border-radius: .26em;
-  background: linear-gradient(90deg, #edb963, #fff0b2 52%, #e8ac56);
+  background: #ddd4ba;
+  opacity: .62;
+}
+
+.home-lantern-icon[data-lit] {
+  opacity: 1;
+  box-shadow: 0 0 .5em .12em #ffd46c;
+  background: linear-gradient(90deg, #ed9b39, #fff8a4 52%, #e88636);
 }
 
 .home-lantern-icon::before {
@@ -151,6 +158,21 @@
   border-color: #b87930;
   background: #fff0b8;
   box-shadow: 0 0 1cqw #ffe496bb, var(--home-shadow);
+}
+
+.home-praise {
+  position: absolute;
+  top: 17%;
+  left: 50%;
+  translate: -50% 0;
+  padding: .34em 1em;
+  font-size: 1.8cqw;
+  font-weight: 800;
+  color: #684216;
+  background: linear-gradient(#fff6c1, #ffdc86);
+  border: 2px solid #fff7cb;
+  border-radius: 2em;
+  box-shadow: var(--home-shadow);
 }
 
 .home-instructions {
@@ -175,6 +197,13 @@
 .rabbit-home-ui[data-home-blocked=true] .home-instructions {
   border-color: #a86b36;
   background: #fff0c3;
+}
+
+.rabbit-home-ui[data-home-aligned=true] .home-instructions {
+  background: #c9f9cd;
+  color: #125032;
+  border-color: #288448;
+  box-shadow: 0 0 1.2cqw #8bf792b0, var(--home-shadow);
 }
 
 .home-control-hint {

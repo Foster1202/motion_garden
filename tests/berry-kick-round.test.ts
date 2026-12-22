@@ -463,3 +463,55 @@ test('complementary random draws produce symmetric mirrored target sequences', (
   assert.equal(left.counts.left, right.counts.right);
   assert.equal(left.counts.right, right.counts.left);
 });
+
+test('practice keeps the full timer and requires contact followed by reliable retraction', () => {
+  const round = new BerryKickRound(zones, 60, () => 0, true);
+  round.update(120000, sample());
+  assert.equal(round.practice, 'reach');
+  assert.equal(hit(round, 'right')?.kind, 'wrong-tree');
+  assert.equal(round.practice, 'reach');
+  assert.equal(hit(round, 'left')?.kind, 'practice-hit');
+  assert.equal(round.practice, 'retract');
+  assert.equal(round.update(2000, sample('left', 1)), undefined);
+  round.update(100, { ...sample(), reliable: false });
+  round.update(100, { ...sample(), legReliable: { left: false, right: true } });
+  assert.equal(round.practice, 'retract');
+  assert.equal(round.remainingMs, 60000);
+  assert.equal(round.score, 0);
+  assert.equal(round.update(16, sample())?.kind, 'practised');
+  assert.equal(round.elapsedMs, 0);
+  assert.equal(round.practice, null);
+  assert.equal(round.update(16, sample('left', 1)), undefined);
+  assert.equal(hit(round, 'left')?.kind, 'harvest');
+  assert.equal(round.score, 3);
+  assert.equal(round.remainingMs, 59952);
+});
+
+test('skipping practice mid-contact resets cooldown and requires a fresh action', () => {
+  const round = new BerryKickRound(zones, 90, () => 1, true);
+  assert.equal(hit(round, 'right')?.kind, 'practice-hit');
+  round.endPractice();
+  assert.equal(round.remainingMs, 90000);
+  assert.equal(round.update(16, sample('right', 1)), undefined);
+  assert.equal(round.needsRetraction, true);
+  assert.equal(hit(round, 'right')?.kind, 'harvest');
+  assert.equal(round.score, 3);
+});
+
+test('untimed collection pauses, resumes and locks the result on manual finish', () => {
+  const round = new BerryKickRound(zones, 'free', () => 0);
+  assert.equal(round.untimed, true);
+  round.update(3600000, sample());
+  assert.equal(hit(round, 'left')?.kind, 'harvest');
+  round.paused = true;
+  round.update(60000, sample());
+  assert.equal(round.elapsedMs, 3600032);
+  round.paused = false;
+  round.update(1000, sample());
+  assert.equal(hit(round, 'left')?.kind, 'harvest');
+  round.finish();
+  assert.equal(round.complete, true);
+  round.update(1000, sample());
+  assert.equal(hit(round, 'left'), undefined);
+  assert.equal(round.score, 6);
+});

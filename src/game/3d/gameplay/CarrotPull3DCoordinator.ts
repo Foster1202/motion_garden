@@ -19,6 +19,7 @@ interface BasketPlacement {
 export interface CarrotPull3DOptions {
   basketTarget: () => BasketPlacement;
   onHarvestComplete: () => void;
+  onUproot?: (plant: Vector3) => void;
   onAssistanceUnavailable?: (reason: string) => void;
 }
 
@@ -30,6 +31,8 @@ export class CarrotPull3DCoordinator {
   private roundState: RoundState = 'READY';
   private phase: CarrotGamePhase = 'PLANTED';
   private pullProgress = 0;
+  private plantScale: number = CONFIG.carrotScale;
+  recoil = 0;
   private reachElapsed = 0;
   private transferElapsed = 0;
   private grabBend = 1;
@@ -94,6 +97,11 @@ export class CarrotPull3DCoordinator {
     this.previousGrip.copy(carrot.gripWorld());
   }
 
+  setPlantScale(scale: number) {
+    this.plantScale = scale;
+    this.carrot.setScale(this.plantScale);
+  }
+
   get canAdvanceRound(): boolean {
     if (this.frozen || this.roundState === 'COMPLETE') return false;
     const requiresGrip = this.roundState === 'GRABBED' || this.roundState === 'RETURNING';
@@ -136,6 +144,7 @@ export class CarrotPull3DCoordinator {
     if (this.phase === 'TRANSFERRING') {
       this.transferElapsed = Math.min(CONFIG.transferSeconds, this.transferElapsed + step);
       const blend = smooth(this.transferElapsed / CONFIG.returnArmSeconds);
+      this.rabbit.rig.setBodyLean(finite(sourcePose?.torsoLean) + 7 * this.recoil, finite(sourcePose?.torsoForward) - 16 * this.recoil);
       this.stageArm({ raise: MathUtils.lerp(this.releaseArm.raise, source.raise, blend),
         elbow: MathUtils.lerp(this.releaseArm.elbow, source.elbow, blend),
         plane: MathUtils.lerp(this.releaseArm.plane, source.plane, blend) });
@@ -159,7 +168,9 @@ export class CarrotPull3DCoordinator {
     const stableReturn = this.roundState === 'RETURNING' ? MathUtils.clamp(finite(roundProgress), 0, 1) : 0;
     const desiredPull = this.roundState === 'SUCCESS' ? 1 : Math.max(visualReturn, stableReturn);
     if (this.phase === 'ATTACHED' || this.phase === 'LIFTING') {
-      this.pullProgress = Math.max(this.pullProgress, Math.min(desiredPull, this.pullProgress + step / CONFIG.pullSeconds));
+      const previous = this.pullProgress;
+      this.pullProgress = Math.max(previous, Math.min(desiredPull, previous + step / CONFIG.pullSeconds));
+      if (previous < .36 && this.pullProgress >= .36) this.options.onUproot?.(this.plantedGrip);
     }
     const progress = this.pullProgress;
     this.stageReachPose(sourcePose, bendAmount, 1 - smooth(progress));
@@ -264,7 +275,11 @@ export class CarrotPull3DCoordinator {
   }
 
   private stageReachPose(pose: RabbitPose | undefined, bendAmount: number, blend: number): void {
-    this.rabbit.rig.setCarrotReachPose({ ...(pose ?? neutralRabbitPose()), bendAmount }, blend, this.reachPitch);
+    const source = pose ?? neutralRabbitPose();
+    this.rabbit.rig.setCarrotReachPose({ ...source, bendAmount,
+      torsoForward: source.torsoForward - 16 * this.recoil,
+      torsoLean: source.torsoLean + 7 * this.recoil,
+    }, blend, this.reachPitch);
   }
 
   private stageContactTarget(): void {
@@ -285,7 +300,7 @@ export class CarrotPull3DCoordinator {
     const target = this.transferStart.clone().lerp(this.transferEnd.position, progress);
     target.y += Math.sin(progress * Math.PI) * CONFIG.basketArcHeight;
     const rotation = this.transferRotation.clone().slerp(this.transferEnd.rotation, progress);
-    this.carrot.setScale(MathUtils.lerp(CONFIG.carrotScale, this.transferEnd.scale, progress));
+    this.carrot.setScale(MathUtils.lerp(this.plantScale, this.transferEnd.scale, progress));
     this.carrot.setGripWorld(target, rotation);
     if (this.soilOcclusion && (this.carrotBottom() >= this.soilWorldY
       || Math.abs(target.x - this.plantedGrip.x) > .6)) this.soilOcclusion = false;
@@ -315,6 +330,8 @@ export class CarrotPull3DCoordinator {
   private resetPlant(): void {
     this.attachment.resume();
     this.attachment.reset();
+    this.carrot.setScale(this.plantScale);
+    this.recoil = 0;
     if (this.frozen) this.attachment.pause();
     this.carrot.root.visible = true;
     this.phase = 'PLANTED';

@@ -27,6 +27,7 @@
     "qa:mocap": "node scripts/qa-rabbit-mocap.mjs",
     "qa:mocap-engine": "node scripts/qa-mocap-engine.mjs",
     "qa:person-preview": "node scripts/qa-person-preview.mjs",
+    "qa:gameplay-feedback": "node scripts/qa-gameplay-feedback.mjs",
     "qa:berry": "node scripts/qa-berry-kick.mjs",
     "qa:berry-camera": "node scripts/qa-berry-camera.mjs",
     "qa:apple": "node scripts/qa-apple-harvest.mjs",

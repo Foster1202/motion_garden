@@ -1,5 +1,5 @@
 import {
-  BackSide, CanvasTexture, CatmullRomCurve3, CircleGeometry, CylinderGeometry, FrontSide, Group, InstancedMesh, LatheGeometry,
+  BackSide, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, FrontSide, Group, InstancedMesh, LatheGeometry,
   MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RingGeometry,
   SphereGeometry, SRGBColorSpace, Texture, TorusGeometry, TubeGeometry, Vector2, Vector3, type OrthographicCamera,
 } from 'three';
@@ -78,8 +78,8 @@ function crownSilhouette(image: HTMLImageElement) {
   return canvas;
 }
 
-function crownOutline(silhouette: HTMLCanvasElement, radius: number) {
-  const { width, height } = TREE_PICTURE;
+function pictureOutline(silhouette: HTMLCanvasElement | HTMLImageElement, frame: typeof TREE_PICTURE, radius: number) {
+  const { width, height } = frame;
   const pad = OUTLINE_PADDING;
   const canvas = document.createElement('canvas');
   canvas.width = width + 2 * pad;
@@ -87,13 +87,14 @@ function crownOutline(silhouette: HTMLCanvasElement, radius: number) {
   const ctx = canvas.getContext('2d')!;
   for (let i = 0; i < 24; i++) {
     const angle = i * 2 * Math.PI / 24;
-    ctx.drawImage(silhouette, pad + radius * Math.cos(angle), pad + radius * Math.sin(angle));
+    ctx.drawImage(silhouette, pad + radius * Math.cos(angle), pad + radius * Math.sin(angle), width, height);
   }
   ctx.globalCompositeOperation = 'source-in';
   ctx.fillStyle = '#fff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.globalCompositeOperation = 'destination-out';
-  ctx.drawImage(silhouette, pad, pad);
+  ctx.drawImage(silhouette, pad, pad, width, height);
+  if (frame === BASKET_PICTURE) return new CanvasTexture(canvas);
   ctx.globalCompositeOperation = 'destination-in';
   const fade = ctx.createLinearGradient(0, pad + height * .59, 0, pad + height * .73);
   fade.addColorStop(0, '#fff');
@@ -106,8 +107,8 @@ function crownOutline(silhouette: HTMLCanvasElement, radius: number) {
 function addIllustratedTrees(trees: Record<AppleSide, AppleTreeArt>, camera: OrthographicCamera, image: HTMLImageElement) {
   const artwork = imageMaterial(image);
   const silhouette = crownSilhouette(image);
-  const edgeMap = crownOutline(silhouette, 10);
-  const goldMap = crownOutline(silhouette, 6);
+  const edgeMap = pictureOutline(silhouette, TREE_PICTURE, 10);
+  const goldMap = pictureOutline(silhouette, TREE_PICTURE, 6);
   const { x, y, width, height } = TREE_PICTURE;
   const pad = OUTLINE_PADDING;
   const glowFrame = { x: x - pad, y: y - pad, width: width + 2 * pad, height: height + 2 * pad };
@@ -446,10 +447,18 @@ function buildBasket(parent: Group, disk: CircleGeometry, ring: RingGeometry, ar
   const zoneMarker = buildZoneMarker(basket, 'basket', ring, 2.32);
   const dropPoint = new Vector3(0, .45, z + .07);
   if (art?.basket && art.basketFront) {
+    const pad = OUTLINE_PADDING;
+    const { x, y, width, height } = BASKET_PICTURE;
+    const outline = new MeshBasicMaterial({
+      color: 0xffea74, map: pictureOutline(art.basket, BASKET_PICTURE, 9),
+      transparent: true, opacity: 0, depthWrite: false, toneMapped: false,
+    });
+    addPicture(basket, art.camera, { x: x - pad, y: y - pad, width: width + 2 * pad, height: height + 2 * pad },
+      17.76, outline);
     // The front lip occludes stored fruit while the opening remains behind it.
     addPicture(basket, art.camera, BASKET_PICTURE, 17.75, imageMaterial(art.basket));
     addPicture(basket, art.camera, BASKET_PICTURE, 16.78, imageMaterial(art.basketFront));
-    return { zoneMarker, dropPoint, root: basket };
+    return { zoneMarker, dropPoint, root: basket, outline };
   }
 
   const darkWicker = paint(0xa77243);
@@ -499,22 +508,32 @@ export class AppleOrchardEnvironment {
   readonly rabbitShadow: Mesh;
   readonly stores: Group[] = [];
   readonly movingApple: Group;
+  private readonly treeColors = new Map<Color, Color>();
   private readonly maxGlow = { left: 0, right: 0, basket: 0 };
 
   constructor(art?: OrchardIllustrations) {
     const ball = sphere(), disk = new CircleGeometry(1, 64);
     const ring = new RingGeometry(.935, 1, 64);
-    const apples = new AppleArt(ball);
+    const treeApples = new AppleArt(ball);
     if (!art?.backdrop) buildLandscape(this.root, ball, disk);
     this.trees = {
-      left: buildTree(this.root, 'left', ball, disk, ring, apples, Boolean(art?.tree)),
-      right: buildTree(this.root, 'right', ball, disk, ring, apples, Boolean(art?.tree)),
+      left: buildTree(this.root, 'left', ball, disk, ring, treeApples, Boolean(art?.tree)),
+      right: buildTree(this.root, 'right', ball, disk, ring, treeApples, Boolean(art?.tree)),
     };
     if (art?.tree) addIllustratedTrees(this.trees, art.camera, art.tree);
+    for (const tree of Object.values(this.trees)) {
+      tree.root.traverse(mesh => {
+        if (!(mesh instanceof Mesh) || !mesh.material.depthWrite) return;
+        const color = mesh.material.color;
+        if (!this.treeColors.has(color)) this.treeColors.set(color, color.clone());
+      });
+    }
     this.basket = buildBasket(this.root, disk, ring, art);
     this.rabbitShadow = groundEllipse(this.root, disk,
       new MeshBasicMaterial({ color: 0xa28454, transparent: true, opacity: .26, depthWrite: false }),
       0, -.018, .02, .70, .65);
+    // The fruit in hand and basket stays bright when the trees dim.
+    const apples = new AppleArt(ball);
     this.movingApple = apples.create();
     this.movingApple.visible = false;
     this.root.add(this.movingApple);
@@ -539,7 +558,11 @@ export class AppleOrchardEnvironment {
       const marker = name === 'basket' ? this.basket.zoneMarker : this.trees[name].zoneMarker;
       marker.visible = strength > .015;
       marker.material.opacity = strength * .85;
-      if (name === 'basket') continue;
+      if (name === 'basket') {
+        for (const [color, base] of this.treeColors) color.copy(base).multiplyScalar(1 - strength * .56);
+        if (this.basket.outline) this.basket.outline.opacity = strength * (.75 + pulse * .25);
+        continue;
+      }
       const crown = this.trees[name].crownMarker;
       crown.root.visible = marker.visible;
       crown.edge.opacity = strength * .95;

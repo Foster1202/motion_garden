@@ -405,6 +405,7 @@ try {
   check('Normal full five-carrot keyboard game has five grabs/pulls and one completion; return retry, pause and restart avoid duplicate/stale audio');
 
   await enter('BerryKick');
+  await page.locator('[data-action=skip-practice]').click();
   await poll(() => sceneSnapshot('BerryKick'), value => value.active && value.renderMode === '3d');
   const beforeBerry = await count('berry');
   const berryTarget = (await sceneSnapshot('BerryKick')).target;

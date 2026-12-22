@@ -80,8 +80,18 @@ async function seedLeft() {
     scene.round = new AppleHarvestRound(duration, () => {
       window.__appleTargetDraws++;
       return .1;
-    });
+    }, scene.round.easyMode);
   });
+}
+
+async function enableEasyMode() {
+  await action('settings').click();
+  const panel = page.locator('.game-settings');
+  const easyMode = panel.locator('[name=appleEasyMode]');
+  assert.equal(await easyMode.isChecked(), false);
+  await easyMode.check();
+  await panel.locator('[type=submit]').click();
+  await panel.waitFor({ state: 'detached' });
 }
 
 async function settings(duration) {
@@ -131,6 +141,7 @@ function heldFruit(value) {
 function assertHeld(value) {
   const fruit = value.view.fruit;
   assert.equal(fruit.phase, 'held');
+  assert.ok(fruit.scale > 1.4);
   const separation = distance(fruit, value.view.hands[fruit.hand]);
   assert.ok(separation < 36, `Held fruit is ${separation} logical px from the tracked palm`);
   return separation;
@@ -248,6 +259,7 @@ async function keyboardRun() {
   assert.ok(initial.view.trees.left.x < initial.view.basket.x && initial.view.basket.x < initial.view.trees.right.x);
   assert.ok(Math.abs(initial.view.basket.x - initial.view.root.x) < 10);
   assert.equal(initial.view.rig.armControl, 'shoulder');
+  assert.equal(await hud('hint').innerText(), '行去發光嘅蘋果樹');
   await capture('01-keyboard-orchard');
   check('Left target, 3D orchard, rabbit, trees, fruit and central basket', initial.view);
   await verifyZoneCircles();
@@ -274,6 +286,7 @@ async function keyboardRun() {
   try {
     await page.waitForTimeout(250);
     await moveTo('left', true);
+    assert.equal(await hud('hint').innerText(), '先放低隻手，再抬起');
   } finally {
     await page.keyboard.up('q');
   }
@@ -281,8 +294,10 @@ async function keyboardRun() {
   assert.equal(Boolean((await snapshot()).carrying), false);
   check('A pre-raised arm carried into the target zone cannot pick');
 
+  assert.equal(await hud('hint').innerText(), '抬起一隻手');
   await holdAndRelease('e', async () => {
     const raised = await until(value => value.state === 'PICKING');
+    assert.equal(await hud('hint').innerText(), '慢慢放低隻手');
     assert.equal(Boolean(raised.carrying), false);
     assert.equal(raised.score, 0);
     assert.deepEqual(raised.view.rig.forearmRotations, initial.view.rig.forearmRotations);
@@ -297,7 +312,7 @@ async function keyboardRun() {
   const contact = assertPickContact(sample, 'left', 'right');
   assert.equal(Boolean(sample.carrying), true);
   assert.equal(sample.score, 0);
-  assert.match(await hud('hint').innerText(), /成功摘到蘋果！返去籃子啦！/);
+  assert.equal(await hud('hint').innerText(), '返去中間個籃');
   assert.ok(sample.view.trees.left.visibleApples < initial.view.trees.left.visibleApples);
   verifyGlow(sample, 'basket');
   await capture('02-keyboard-picked');
@@ -314,6 +329,8 @@ async function keyboardRun() {
   assert.ok(travel > 30 && Math.abs(sample.view.fruit.x - firstFruit.x - travel) < 26);
   assert.equal(sample.score, 0);
   assert.equal(sample.state, 'RETURN_TO_BASKET');
+  assert.equal(await hud('hint').innerText(), '抬手，再放低');
+  await capture('basket-ready');
   check('The widened tree and basket zones work outside both former boundaries, and carrying preserves zero score',
     { pickX, basketX, contact, firstFruit, returnedFruit: sample.view.fruit, holdingError, movingError });
 
@@ -339,11 +356,14 @@ async function keyboardRun() {
   assert.equal(sample.target, 'left');
   assert.ok(sample.audio.playedSfx.success || sample.audio.playedSfx.berry);
   assert.ok(await page.getByText(/🍎\s*\+1/).count());
-  await page.waitForTimeout(200);
+  assert.equal(await hud('hint').innerText(), '好叻呀！＋1');
+  await until(value => value.view.basket.bounce > .2, 1500, 20);
   await capture('03-keyboard-deposited');
   await page.waitForTimeout(1150);
   assert.equal(await page.getByText(/🍎\s*\+1/).count(), 0);
   assert.equal((await snapshot()).score, 1);
+  assert.equal((await snapshot()).view.basket.bounce, 0);
+  check('All six stage hints follow the gesture state and the deposited apple bounces then settles');
   check('Pause freezes a mid-flight apple, glow and clock; resume finishes one drop, scores once and clears the +1 popup');
 
   for (const score of [2, 3, 4]) {
@@ -435,6 +455,24 @@ async function keyboardRun() {
   assert.ok(staticGlow.min > .8 && staticGlow.max - staticGlow.min < .01, JSON.stringify(staticGlow));
   await capture('apple-reduced-motion');
   check('Reduced motion keeps the target crown steadily visible without pulsing', staticGlow);
+  await action('home').click();
+  await enableEasyMode();
+  await page.reload();
+  await enter();
+  assert.ok((await snapshot()).easyMode);
+  assert.match(await dialog().innerText(), /簡易模式/);
+  await capture('easy-intro');
+  await seedLeft();
+  await dialogAction('keyboard').click();
+  await moveTo('left');
+  await holdAndRelease('q');
+  await until(heldFruit);
+  await moveTo('basket', true);
+  const auto = await until(value => value.score === 1 && value.view.basket.apples === 1);
+  assert.equal(auto.view.basket.bounce, 0);
+  await page.waitForTimeout(750);
+  assert.equal((await snapshot()).score, 1);
+  check('Easy mode persists and deposits on keyboard arrival with no extra hand gesture or reduced-motion bounce');
   await context.close();
 }
 
@@ -706,6 +744,30 @@ async function cameraRun() {
   await action('start').waitFor();
   assert.deepEqual((await cameraResources()).tracks.at(-1), ['ended']);
   check('Long absence offers camera restart and Home. Restart keeps time and target and releases the old track');
+
+  await enableEasyMode();
+  await enter();
+  await seedLeft();
+  await dialogAction('camera').click();
+  await until(value => value.active && value.input.hasReference && value.easyMode);
+  await cameraMove(.12, x => x < -.5);
+  await fixture({ left: true });
+  await until(value => value.state === 'PICKING');
+  await fixture({ left: false });
+  await until(heldFruit);
+  await fixture({ hideRight: true, hideLeft: true, shift: .045 });
+  await until(value => value.input.trackingMode === 'lost' && Math.abs(value.playerX) < .3);
+  await page.waitForTimeout(520);
+  const hidden = await snapshot();
+  assert.equal(hidden.score, 0);
+  assert.equal(hidden.depositing, false);
+  await fixture({ hideLeft: false });
+  const auto = await until(value => value.depositing);
+  assert.equal(auto.score, 0);
+  await until(value => value.score === 1 && value.view.basket.apples === 1);
+  await page.waitForTimeout(700);
+  assert.equal((await snapshot()).score, 1);
+  check('Easy webcam mode waits for usable tracking, deposits once at center and scores only after landing');
   await context.close();
 }
 

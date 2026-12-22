@@ -1,7 +1,14 @@
 import { BERRY_CONFIG as C } from '../berry/berryConfig';
 import { APPLE_CONFIG } from '../apple/appleConfig';
 
+export const CARROT_COUNTS = [3, 5, 8] as const;
+export const HOME_STEPS = [60, 120, 180] as const;
+
 export interface GameSettings {
+  carrotCount: (typeof CARROT_COUNTS)[number];
+  homeSteps: (typeof HOME_STEPS)[number];
+  berryUntimed: boolean;
+  appleEasyMode: boolean;
   standingAngle: number;
   bendingAngle: number;
   bendHoldMs: number;
@@ -28,11 +35,13 @@ export interface GameSettings {
 }
 
 export type NumericGameSetting = Exclude<keyof GameSettings,
-  'showBodyKeypoints' | 'backgroundProcessing' | 'backgroundMode' | 'berryDurationSeconds' | 'appleDurationSeconds'
+  'carrotCount' | 'homeSteps' | 'berryUntimed' | 'appleEasyMode'
+  | 'showBodyKeypoints' | 'backgroundProcessing' | 'backgroundMode' | 'berryDurationSeconds' | 'appleDurationSeconds'
   | 'lowPerformanceMode' | 'showPerformanceMetrics' | 'sfxEnabled' | 'sfxVolume' | 'voiceEnabled' | 'voiceVolume'
   | 'bgmEnabled' | 'bgmVolume'>;
 
 export const DEFAULT_GAME_SETTINGS: Readonly<GameSettings> = Object.freeze({
+  carrotCount: 5, homeSteps: 120, berryUntimed: false, appleEasyMode: false,
   standingAngle: 160, bendingAngle: 150, bendHoldMs: 650, standHoldMs: 500,
   smoothingAlpha: 0.35, debounceMs: 200, confidenceThreshold: 0.5,
   mocapGain: 1, mocapSmoothingAlpha: 0.35, rabbitScale: 1,
@@ -76,6 +85,10 @@ export function validateGameSettings(value: unknown): value is GameSettings {
     && typeof input.bgmEnabled === 'boolean'
     && typeof input.bgmVolume === 'number' && Number.isFinite(input.bgmVolume)
     && input.bgmVolume >= 0 && input.bgmVolume <= 1
+    && CARROT_COUNTS.some(count => count === input.carrotCount)
+    && HOME_STEPS.some(steps => steps === input.homeSteps)
+    && typeof input.berryUntimed === 'boolean'
+    && typeof input.appleEasyMode === 'boolean'
     && C.durationOptions.some(duration => duration === input.berryDurationSeconds)
     && APPLE_CONFIG.durationOptions.some(duration => duration === input.appleDurationSeconds);
 }
@@ -85,6 +98,8 @@ function supportedSettings(value: GameSettings): GameSettings {
   return { ...numeric, showBodyKeypoints: value.showBodyKeypoints,
     backgroundProcessing: value.backgroundProcessing, backgroundMode: value.backgroundMode,
     lowPerformanceMode: value.lowPerformanceMode, showPerformanceMetrics: value.showPerformanceMetrics,
+    carrotCount: value.carrotCount, homeSteps: value.homeSteps,
+    berryUntimed: value.berryUntimed, appleEasyMode: value.appleEasyMode,
     berryDurationSeconds: value.berryDurationSeconds, appleDurationSeconds: value.appleDurationSeconds,
     sfxEnabled: value.sfxEnabled, sfxVolume: value.sfxVolume,
     voiceEnabled: value.voiceEnabled, voiceVolume: value.voiceVolume,
@@ -95,7 +110,8 @@ export function getGameSettings(): GameSettings {
   try {
     const stored: unknown = JSON.parse(localStorage.getItem(SETTINGS_STORAGE_KEY) ?? 'null');
     if (stored && typeof stored === 'object') {
-      const settings = { showBodyKeypoints: false, backgroundProcessing: false, backgroundMode: 'blur',
+      const { carrotCount, homeSteps, berryUntimed, appleEasyMode } = DEFAULT_GAME_SETTINGS;
+      const settings = { carrotCount, homeSteps, berryUntimed, appleEasyMode, showBodyKeypoints: false, backgroundProcessing: false, backgroundMode: 'blur',
         lowPerformanceMode: false, showPerformanceMetrics: false,
         berryDurationSeconds: C.defaultDurationSeconds, appleDurationSeconds: APPLE_CONFIG.defaultDurationSeconds,
         sfxEnabled: true, sfxVolume: 0.6,

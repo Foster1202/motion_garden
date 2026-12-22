@@ -46,7 +46,7 @@ const enter = async () => {
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=berry]').click();
   await page.locator('[data-action=camera]').waitFor();
-  await page.evaluate(async () => {
+  await page.evaluate(async practice => {
     const { BerryKickRound } = await import('/src/game/berry/BerryKickRound.ts');
     const scene = (await import('/src/main.ts')).game.scene.getScene('BerryKick');
     const draws = [0, 1, 0];
@@ -54,7 +54,7 @@ const enter = async () => {
     window.__cameraContacts = [];
     // Seed the real rule model before input selection, retaining the camera and collision pipeline.
     scene.round = new BerryKickRound(scene.round.zones, scene.round.durationMs / 1000,
-      () => draws[window.__cameraTargetDraws++] ?? .75);
+      () => draws[window.__cameraTargetDraws++] ?? .75, practice);
     const update = scene.round.update.bind(scene.round);
     scene.round.update = (...args) => {
       const contact = update(...args);
@@ -65,7 +65,7 @@ const enter = async () => {
       }
       return contact;
     };
-  });
+  }, lowPerformanceMode);
 };
 async function installCameraFixture() {
   const debugUrl = new URL(url);
@@ -169,6 +169,15 @@ async function lowPerformanceRun() {
 
   await fixture({ shift: .13 });
   await wait(s => s.rootX < 540 && s.tracking.reliable);
+  await fixture({ left: .07 });
+  const practiceHit = await wait(s => s.practice === 'retract');
+  assert.equal(practiceHit.score, 0);
+  assert.equal(practiceHit.remainingMs, 120000);
+  await page.screenshot({ path: output + '/practice-hit.png' });
+  await fixture({ left: 0 });
+  await wait(s => !s.practice && s.armed.left);
+  assert.equal(await page.locator('[data-berry-timer]').isVisible(), true);
+  check('The first camera contact teaches retraction without spending time or awarding fruit');
   await fixture({ left: .07 });
   const hit = await wait(s => s.score === 3);
   assert.ok(hit.feet.left.x >= hit.zones.left.x && hit.feet.left.x <= hit.zones.left.x + hit.zones.left.width);

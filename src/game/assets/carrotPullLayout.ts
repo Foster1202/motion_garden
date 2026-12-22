@@ -27,6 +27,9 @@ const basketSlots = [
   { x: 86, y: -140, angle: 13, scale: .23 },
   { x: -42, y: -125, angle: -10, scale: .205 },
   { x: 43, y: -124, angle: 10, scale: .205 },
+  { x: -66, y: -162, angle: -17, scale: .24 },
+  { x: 66, y: -162, angle: 17, scale: .24 },
+  { x: 8, y: -174, angle: 5, scale: .27 },
 ] as const;
 
 export function getBasketCarrotPlacement(index: number) {

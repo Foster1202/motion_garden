@@ -68,7 +68,11 @@ export class AppleHarvestRound {
   private lastObservation?: number;
   private readonly gestures = { left: new HandGesture(), right: new HandGesture() };
 
-  constructor(durationSeconds: number = C.defaultDurationSeconds, private readonly random = Math.random) {
+  constructor(
+    durationSeconds: number = C.defaultDurationSeconds,
+    private readonly random = Math.random,
+    readonly easyMode = false,
+  ) {
     const duration = C.durationOptions.some(value => value === durationSeconds)
       ? durationSeconds : C.defaultDurationSeconds;
     this.durationMs = duration * 1000;
@@ -139,16 +143,22 @@ export class AppleHarvestRound {
         this.gestures[hand].reset();
         continue;
       }
-      if (timestamp !== last && this.gestures[hand].update(amount, timestamp)) return this.completeGesture(zone, hand);
+      if (timestamp === last) continue;
+      if (zone === 'basket' && this.easyMode) return this.completeGesture(zone, hand);
+      if (this.gestures[hand].update(amount, timestamp)) return this.completeGesture(zone, hand);
     }
     const raised = HANDS.some(hand => this.gestures[hand].stage === 'RAISED');
     this.currentState = zone === 'basket' ? (raised ? 'DEPOSITING' : 'RETURN_TO_BASKET')
       : (raised ? 'PICKING' : 'MOVE_TO_TREE');
   }
 
+  needsLowering(input: AppleHarvestRoundInput): boolean {
+    return HANDS.some(hand => this.gestures[hand].stage === 'NEUTRAL' && (input[hand] ?? 0) >= C.raiseThreshold);
+  }
+
   snapshot() {
     return {
-      state: this.state, target: this.target, score: this.score, carrying: this.carrying ?? null,
+      state: this.state, easyMode: this.easyMode, target: this.target, score: this.score, carrying: this.carrying ?? null,
       depositing: this.depositing, depositProgress: this.depositProgress, paused: this.paused, complete: this.complete,
       durationMs: this.durationMs, elapsedMs: this.elapsedMs, remainingMs: this.remainingMs, zone: this.activeZone ?? null,
       gestures: { left: this.gestures.left.stage, right: this.gestures.right.stage },

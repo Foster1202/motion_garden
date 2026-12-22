@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { carrotVariety } from '../src/game/art/carrotVarieties';
 import { CarrotRound, ROUND_TIMINGS } from '../src/game/systems/CarrotRound';
 
 const bend = { bending: true, standing: false };
@@ -164,3 +165,26 @@ test('invalid delta values never corrupt hold progress', () => {
   assert.equal(round.progress, 0);
   assert.equal(round.score, 0);
 });
+
+for (const target of [3, 5, 8] as const) {
+  test(`All ${target} plants differ and only the last is gold, with one point per basket arrival`, () => {
+    const round = new CarrotRound(target);
+    const plants = Array.from({ length: target }, (_, index) => carrotVariety(index, target));
+    assert.equal(plants.at(-1)?.color, 0xffcd32);
+    assert.equal(new Set(plants.map(plant => plant.face)).size, target);
+    assert.equal(new Set(plants.map(plant => plant.scale)).size, target);
+    assert.equal(new Set(plants.map(plant => plant.color)).size, target);
+    for (let index = 0; index < target; index++) {
+      reachSuccess(round);
+      assert.equal(round.score, index);
+      assert.equal(round.completeCelebration(), true);
+      assert.equal(round.completeCelebration(), false);
+      round.update(16, idle);
+      assert.equal(round.state, index + 1 === target ? 'COMPLETE' : 'READY');
+    }
+    assert.equal(round.score, target);
+    round.reset();
+    assert.equal(round.target, target);
+    assert.equal(round.score, 0);
+  });
+}

@@ -239,3 +239,47 @@ test('a flight arriving strictly before expiry counts even if one frame crosses 
   assert.equal(round.state, 'COMPLETE');
   assert.equal(round.score, 1);
 });
+
+test('default mode needs a second gesture even when the rabbit stands in the basket zone', () => {
+  const round = new AppleHarvestRound(90, () => 0);
+  assert.equal(round.easyMode, false);
+  gesture(round, 'left');
+  assert.deepEqual(hold(round, asInput(0), 50), []);
+  assert.equal(round.depositing, false);
+  assert.equal(round.score, 0);
+  assert.equal(gesture(round, 'basket')[0]?.kind, 'depositing');
+});
+
+test('easy mode only deposits a picked apple on tracked basket entry, and scores once on landing', () => {
+  const round = new AppleHarvestRound(90, () => 0, true);
+  const center = asInput(0, { right: null });
+  assert.deepEqual(hold(round, center), []);
+  assert.deepEqual(hold(round, asInput(x('left'))), []);
+  assert.equal(gesture(round, 'right')[0]?.kind, 'wrong-tree');
+  assert.deepEqual(hold(round, center), []);
+  assert.equal(gesture(round, 'left', 'right')[0]?.kind, 'picked');
+  assert.deepEqual(hold(round, asInput(.31)), []);
+  assert.deepEqual(hold(round, asInput(0, { lateralReliable: false })), []);
+  assert.deepEqual(hold(round, asInput(0, { left: null, right: null, timestampMs: 1500 })), []);
+  assert.equal(round.update(FRAME_MS, asInput(0, { timestampMs: 1500 })), undefined);
+  round.paused = true;
+  assert.deepEqual(hold(round, center), []);
+  assert.equal(round.depositing, false);
+  round.paused = false;
+  assert.deepEqual(round.update(FRAME_MS, center), { kind: 'depositing', tree: 'left', hand: 'right' });
+  assert.equal(round.update(C.depositMs - 1, center), undefined);
+  assert.equal(round.score, 0);
+  assert.equal(round.update(1, center)?.kind, 'deposited');
+  assert.deepEqual(hold(round, center, 50), []);
+  assert.equal(round.score, 1);
+});
+
+test('easy mode keeps the same strict landing deadline as manual deposit', () => {
+  const round = new AppleHarvestRound(90, () => 0, true);
+  gesture(round, 'left');
+  round.update(round.remainingMs - C.depositMs - FRAME_MS, lost);
+  assert.equal(round.update(FRAME_MS, asInput(0))?.kind, 'depositing');
+  assert.equal(round.update(C.depositMs, asInput(0)), undefined);
+  assert.equal(round.complete, true);
+  assert.equal(round.score, 0);
+});

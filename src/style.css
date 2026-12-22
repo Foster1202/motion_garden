@@ -926,6 +926,7 @@ kbd {
 .game-settings-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px 24px; margin-top: 24px; }
 .game-settings-fields label { display: flex; flex-direction: column; gap: 6px; font-weight: 600; }
 .game-settings-fields input,.game-settings-fields select { box-sizing: border-box; width: 100%; min-height: 44px; border: 1px solid #87977a; border-radius: 8px; padding: 8px; font: inherit; background: white; color: #263822; }
+.game-settings-fields select:disabled { background:#e9ece3; color:#636d5f; }
 .game-settings-preview,.game-settings-audio { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1fr; gap:10px 24px; border:1px solid #c4cfb7; border-radius:12px; margin:0; padding:12px; min-width:0; }
 .game-settings-preview legend,.game-settings-audio legend { padding:0 6px; font-weight:700; }
 .game-settings-audio input[type=range] { padding:0; border:0; accent-color:#476743; background:transparent; cursor:pointer; }
@@ -974,7 +975,9 @@ kbd {
 .berry-timer strong { font-size:3cqw; line-height:1.1; font-variant-numeric:tabular-nums; }
 .berry-timer[data-urgent=true] { color:#a73c46; border-color:#d7998e; background:linear-gradient(#fff9e8,#fbe4d8); }
 .berry-target { position:absolute; left:50%; translate:-50% 0; display:grid; justify-items:center; gap:.02cqw; width:9.6cqw; padding:.35cqw .7cqw .5cqw; color:#775026; background:linear-gradient(#fff8d9,#f8dda1); border:2px solid #d9ab5b; border-radius:1.45cqw; box-shadow:0 .3cqw .75cqw #72532b23,inset 0 0 0 3px #fff6d9a8; pointer-events:none; }
-.berry-target[hidden] { display:none; }
+.berry-hud [hidden] { display:none; }
+.berry-hud [data-action=finish] { background:#2d7257; color:white; border-color:#225940; }
+.berry-hud [data-action=finish]:hover { background:#245e48; }
 .berry-target > span { font-size:1.05cqw; font-weight:750; letter-spacing:.1em; }
 .berry-target-direction { display:flex; align-items:center; gap:.55cqw; font-size:3.15cqw; line-height:1.12; text-shadow:0 .12cqw #fff8df; }
 .berry-target-arrow { order:1; font-size:.87em; }
@@ -992,7 +995,7 @@ kbd {
 .berry-results .dialog-actions { margin-top:22px; }
 .berry-hint { position:absolute; top:15.4%; left:19%; right:19%; padding:.3em .8em; text-align:center; font-size:1.6cqw; line-height:1.35; font-weight:650; color:#2c513b; background:#fffbe9eb; border:1px solid #e4d3a3; border-radius:2cqw; box-shadow:0 .2cqw .6cqw #68582e0d; }
 .berry-footer { position:absolute; bottom:2%; left:3.5%; right:3.5%; padding:.65cqw 1.1cqw; display:flex; justify-content:space-between; align-items:center; gap:1cqw; background:#fffbeeeb; border:1px solid #e1d6b3; border-radius:1cqw; color:#3c5740; font-size:1.25cqw; box-shadow:0 .15cqw .4cqw #5d512e0a; }
-.berry-footer small { font-size:1.1cqw; }
+.berry-footer small { font-size:1.5cqw; font-weight:800; color:#246346; }
 .berry-camera { position:absolute; right:2%; bottom:9%; width:13%; border:4px solid #fffbed; border-radius:14px; transform:scaleX(-1); }
 .berry-tracking-status { right:16.5%; bottom:9%; font-size:clamp(10px,1cqw,16px); padding:.35em .65em; }
 .berry-tracking-debug { position:absolute; top:23%; right:2%; max-width:56%; padding:.65em .9em; background:#fffbeded; color:#294d3a; border-radius:.6em; font:clamp(9px, 1cqw, 15px)/1.4 monospace; white-space:pre-wrap; pointer-events:none; }

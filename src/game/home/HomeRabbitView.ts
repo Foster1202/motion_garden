@@ -21,6 +21,7 @@ export interface HomeRabbitFrame {
   steps: number;
   timeMs: number;
   arrivedMs: number | null;
+  resting: boolean;
 }
 
 class RestJoint {
@@ -41,7 +42,12 @@ class RestJoint {
 
 function bindJoints(rabbit: Rabbit3D) {
   const joint = (name: RabbitBoneName, axis = X_AXIS) => new RestJoint(rabbit, rabbit.rig.bones.get(name)!, axis);
+  const ankle = rabbit.rig.bones.get('foot.L')!;
+  const position = new Vector3();
+  const ankleHeight = () => ankle.getWorldPosition(position).y;
   return {
+    ankleHeight,
+    standingHeight: ankleHeight(),
     left: { thigh: joint('thigh.L'), shin: joint('shin.L'), foot: joint('foot.L'), ear: joint('ear.L', Z_AXIS) },
     right: { thigh: joint('thigh.R'), shin: joint('shin.R'), foot: joint('foot.R'), ear: joint('ear.R', Z_AXIS) },
   };
@@ -64,6 +70,7 @@ export class HomeRabbitView {
   private readonly footTimes = { left: -Infinity, right: -Infinity };
   private lastX?: number;
   private turn = 0;
+  private seated = 0;
   private destroyed = false;
 
   constructor(private readonly scene: Phaser.Scene, private readonly lowPerformance: boolean,
@@ -123,32 +130,39 @@ export class HomeRabbitView {
     const waveOut = frame.arrivedMs === null ? 0 : 1 - MathUtils.smoothstep(frame.arrivedMs, 4800, 5700);
     const wave = this.reducedMotion ? 0 : waveIn * waveOut;
     const waveSway = Math.sin((frame.arrivedMs ?? 0) / 105);
+    const target = frame.resting ? 1 : 0;
+    this.seated = this.reducedMotion ? target : MathUtils.damp(this.seated, target, target ? 4 : 14, dt);
+    const sit = MathUtils.smoothstep(this.seated, .02, .98);
+    const look = this.reducedMotion ? 0 : sit * Math.sin(frame.timeMs / 1050);
     const y = frame.y - bob;
     const dx = frame.x - (this.lastX ?? frame.x);
     this.lastX = frame.x;
     this.turn += (MathUtils.clamp(dx * .055, -.35, .35) - this.turn) * (1 - Math.exp(-8 * dt));
-    if (this.fallback.visible) this.updateSprite(frame, y, stride, moveFactor, activity);
+    if (this.fallback.visible) this.updateSprite(frame, y, stride, moveFactor, activity, sit);
 
     const overlay = this.overlay;
     const joints = this.joints;
     if (!overlay || !this.charImage || !this.texture || !joints) return;
     const rabbit = overlay.rabbit;
-    rabbit.pivot.rotation.y = MathUtils.lerp(-.61 + this.turn, -.08, waveIn);
+    rabbit.pivot.rotation.y = MathUtils.lerp(-.61 + this.turn - sit * .22, -.08, waveIn);
     rabbit.pivot.scale.set(-HEIGHT_SCALE, HEIGHT_SCALE, HEIGHT_SCALE);
     rabbit.pivot.position.y = -rabbit.bounds.min.y * HEIGHT_SCALE;
     rabbit.rig.setBodyLean(stride * 3.6 * moveFactor + wave * 3, activity * 2.4 * moveFactor);
-    rabbit.rig.setHeadRotation(wave * 8, stride * 2.3 * moveFactor, wave * -4);
-    rabbit.rig.setArmRotation('left', 6 + left * 11 * moveFactor, 0, 72);
-    rabbit.rig.setArmRotation('right', 6 + right * 11 * moveFactor + wave * (66 + waveSway * 13), 0, 28 + wave * 12);
+    rabbit.rig.setHeadRotation(wave * 8 + look * 24, stride * 2.3 * moveFactor - sit * 8, wave * -4 - look * 5);
+    rabbit.rig.setArmRotation('left', 6 + left * 11 * moveFactor + sit * 14, 0, 72 + sit * 18);
+    rabbit.rig.setArmRotation('right', 6 + right * 11 * moveFactor + sit * 14 + wave * (66 + waveSway * 13),
+      0, 28 + wave * 12 + sit * 62);
     const afterPose = () => {
       for (const [side, lift, counter] of [['left', left, right], ['right', right, left]] as const) {
         const { thigh, shin, foot, ear } = joints[side];
-        thigh.set((-32 * lift + 6 * counter) * moveFactor);
-        shin.set((41 * lift + 7 * counter) * moveFactor);
-        foot.set((-14 * lift - 8 * counter) * moveFactor);
+        thigh.set((-32 * lift + 6 * counter) * moveFactor - sit * 88);
+        shin.set((41 * lift + 7 * counter) * moveFactor + sit * 14);
+        foot.set((-14 * lift - 8 * counter) * moveFactor + sit * 74);
         const bounce = this.reducedMotion ? 0 : stride * 7 + Math.sin(frame.timeMs / 260) * (1 + 2 * activity);
         ear.set((side === 'left' ? 1 : -1) * bounce + wave * waveSway * 2);
       }
+      // Keep the paws planted as the folded legs lower the hips.
+      if (sit > 0) rabbit.pivot.position.y -= joints.ankleHeight() - joints.standingHeight * HEIGHT_SCALE;
       rabbit.pivot.updateWorldMatrix(true, true);
     };
     this.charImage.setPosition(frame.x - (894 - VIEWPORT.x), y - (681 - VIEWPORT.y));
@@ -163,17 +177,18 @@ export class HomeRabbitView {
     if (drawn && this.overlay === overlay) this.upload();
   }
 
-  private updateSprite(frame: HomeRabbitFrame, y: number, stride: number, scale: number, activity: number) {
-    const spec = this.atlas?.[frame.arrivedMs === null ? 'idle' : 'celebrate'];
+  private updateSprite(frame: HomeRabbitFrame, y: number, stride: number, scale: number, activity: number, sit: number) {
+    const spec = this.atlas?.[frame.arrivedMs !== null ? 'celebrate' : sit > 0 ? 'bend' : 'idle'];
     if (spec && 'setTexture' in this.fallback) {
       const t = frame.arrivedMs ?? frame.timeMs;
       const index = this.reducedMotion ? 0 : Math.floor(t / 1000 * spec.frameRate);
-      const spriteFrame = spec.frames[frame.arrivedMs === null ? index % spec.frames.length
-        : Math.min(index, spec.frames.length - 1)];
+      const spriteFrame = spec.frames[sit > 0 ? Math.round(sit * (spec.frames.length - 1) * .65)
+        : frame.arrivedMs === null ? index % spec.frames.length : Math.min(index, spec.frames.length - 1)];
       if (this.scene.textures.exists(spriteFrame.key) && this.scene.textures.get(spriteFrame.key).has(spriteFrame.frame)) {
         this.fallback.setTexture(spriteFrame.key, spriteFrame.frame).setOrigin(RABBIT_ORIGIN.x, RABBIT_ORIGIN.y);
       }
     }
+    this.placeholder?.setPose(sit, frame.timeMs, this.reducedMotion);
     this.placeholder?.setHappy(frame.arrivedMs !== null);
     this.fallback.setPosition(frame.x, y).setAngle(stride * 3.4 * scale);
     this.fallback.scaleY = this.fallback.scaleX * (1 + activity * .023 * scale);

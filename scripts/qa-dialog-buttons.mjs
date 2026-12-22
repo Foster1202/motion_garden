@@ -60,6 +60,7 @@ try {
   check('Berry intro Home returns to menu with duplicate HUD action present');
 
   await berryPlay();
+  await page.locator('[data-action=skip-practice]').click();
   for (let index = 0; index < 3; index++) {
     await page.locator('.berry-hud [data-action=pause]').click();
     assert.match(await dialog().innerText(), /休息一陣/);

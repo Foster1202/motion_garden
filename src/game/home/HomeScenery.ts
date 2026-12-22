@@ -295,6 +295,106 @@ export function cottage(ctx: CanvasRenderingContext2D, x: number, y: number, s: 
   ctx.restore();
   brick(ctx, '#897675', -52, -3, 100, 10, 5);
   brick(ctx, '#ab8980', -55, 6, 106, 11, 5);
-  if (open > .15) paintGlow(ctx, glow, 0, 16, 154, 28, .9 * open);
+  if (open > .15) {
+    const beam = ctx.createLinearGradient(0, 0, 0, 118);
+    beam.addColorStop(0, '#ffe6a8');
+    beam.addColorStop(1, '#ffb14e00');
+    ctx.globalAlpha *= open;
+    fillPoly(ctx, beam, [[-23, 0], [31, 0], [190, 120], [-133, 120]]);
+    paintGlow(ctx, glow, 0, 18, 220, 90);
+  }
+  ctx.restore();
+}
+
+export function butterfly(ctx: CanvasRenderingContext2D, x: number, y: number, s: number, time: number, color: string) {
+  const t = time / 970;
+  const flutter = .68 + .32 * Math.sin(14 * t);
+  ctx.save();
+  ctx.translate(x + 94 * Math.sin(t), y + 31 * Math.cos(2 * t) + 6 * Math.sin(7 * t));
+  ctx.rotate(.45 * Math.cos(t));
+  ctx.scale(s, s);
+  for (const side of [-1, 1]) {
+    ctx.save();
+    ctx.scale(side * flutter, 1);
+    oval(ctx, '#593e53', 14, 5, 12, 10, .45);
+    oval(ctx, color, 14, 5, 9, 7, .45);
+    oval(ctx, '#593e53', 15, -9, 18, 11, -.74);
+    oval(ctx, color, 15, -9, 15, 8, -.74);
+    oval(ctx, '#fff5d5', 18, -14, 4, 2.4, -.74);
+    ctx.restore();
+    trail(ctx, '#523548', 1.8, [[0, -8], [side * 6, -17]]);
+  }
+  oval(ctx, '#523548', 0, 0, 3, 12);
+  ctx.restore();
+}
+
+export function bird(ctx: CanvasRenderingContext2D, time: number) {
+  const t = time / 2100;
+  const wing = Math.sin(t * 23);
+  ctx.save();
+  ctx.translate(((time / 9400 + .19) % 1) * 1700 - 50, 281 + 52 * Math.sin(t * 2) + 6 * wing);
+  ctx.rotate(-.16 * Math.cos(t * 2));
+  fillPoly(ctx, '#244a66', [[-11, 4], [-42, -8], [-35, 2], [-39, 11], [-10, 11]]);
+  oval(ctx, '#397390', 0, 2, 23, 16);
+  oval(ctx, '#ffe1ac', 6, 9, 16, 10);
+  oval(ctx, '#5babc5', 16, -7, 14, 13);
+  fillPoly(ctx, '#efaa54', [[27, -9], [40, -5], [27, -3]]);
+  oval(ctx, '#242d48', 21, -9, 3.7);
+  oval(ctx, '#ffffff', 22, -10, 1.4);
+  ctx.translate(0, -4);
+  ctx.rotate(.61 + .69 * wing);
+  oval(ctx, '#244a66', -14, -1, 22, 10, .22);
+  oval(ctx, '#5babc5', -14, -4, 18, 6, .22);
+  ctx.restore();
+}
+
+export function family(ctx: CanvasRenderingContext2D, x: number, y: number, s: number,
+  first: number, second: number, time: number) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(s, s);
+  const greet = (progress: number, side: number, scarf: string) => {
+    if (progress <= 0) return;
+    const parent = side < 0;
+    const hop = 4 * progress * (1 - progress);
+    const wave = .5 + .5 * Math.sin(time / 150 + side);
+    const scale = .54 + (parent ? .58 : .33) * progress;
+    ctx.save();
+    ctx.globalAlpha *= Math.min(1, progress * 5);
+    ctx.translate((parent ? -33 : 91) * progress, (parent ? 47 : 64) * progress);
+    ctx.scale(scale, scale);
+    oval(ctx, '#49303673', 0, 0, 43 - hop * 17, 7);
+    ctx.translate(0, -hop * 31);
+    const fur = ctx.createLinearGradient(-30, -125, 28, -17);
+    fur.addColorStop(0, '#fffdf0');
+    fur.addColorStop(1, parent ? '#eac5b2' : '#e4b491');
+    oval(ctx, fur, 0, -31, 25, 31);
+    oval(ctx, '#fffbeb', -3, -24, 15, 18);
+    oval(ctx, fur, -side * 23, -30, 8, 16, .46 * side);
+    ctx.save();
+    ctx.translate(side * 21, -37);
+    ctx.rotate(side * (.67 + wave * .73));
+    oval(ctx, fur, 0, -13, 8, 20);
+    ctx.restore();
+    for (const k of [-1, 1]) {
+      oval(ctx, fur, k * 16, -5, 14, 8, .1 * k);
+      const tilt = (.22 + .12 * wave) * k;
+      oval(ctx, fur, k * 20, -112, 11, 31, tilt);
+      oval(ctx, '#e6a4a1', k * 20, -112, 5, 23, tilt);
+    }
+    oval(ctx, scarf, 0, -49, 24, 10);
+    oval(ctx, scarf, 14, -39, 7, 15, -.4);
+    oval(ctx, fur, 0, -76, 37, 29);
+    for (const k of [-1, 1]) {
+      oval(ctx, '#f0afa0', k * 23 - 2, -67, 7, 4);
+      oval(ctx, '#4a3036', k * 14 - 3, -76, 4, 6);
+      oval(ctx, '#ffffff', k * 14 - 4, -78, 1.7);
+    }
+    oval(ctx, '#945458', -3, -70, 3, 2);
+    trail(ctx, '#714043', 2, [[-10, -65], [-7, -63], [-3, -65], [1, -63], [4, -65]]);
+    ctx.restore();
+  };
+  greet(first, -1, '#499284');
+  greet(second, 1, '#ca5860');
   ctx.restore();
 }

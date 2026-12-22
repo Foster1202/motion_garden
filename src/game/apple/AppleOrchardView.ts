@@ -36,6 +36,7 @@ interface MovingApple {
   source: Group;
   phase: 'taking' | 'held' | 'dropping';
   start: Vector3;
+  startScale: number;
   elapsed: number;
 }
 
@@ -43,6 +44,8 @@ const TEXTURE_WIDTH = 1120;
 const TEXTURE_HEIGHT = 630;
 const VIEWPORT = { x: 0, y: 0, width: GAME_WIDTH, height: GAME_HEIGHT };
 const TAKE_SECONDS = .23;
+const HELD_SCALE = 1.55;
+const BOUNCE_SECONDS = .36;
 const WALK_SPEED = 8;
 const ILLUSTRATIONS = ['background', 'foreground', 'tree', 'basket', 'basket-front'] as const;
 type Illustration = (typeof ILLUSTRATIONS)[number];
@@ -67,6 +70,7 @@ export class AppleOrchardView {
   private x = 0;
   private target: Goal | null = null;
   private stored = 0;
+  private bounce?: { fruit: Group; y: number; start: number };
   private time = 0;
   private distance = 0;
   private stride = 0;
@@ -156,7 +160,12 @@ export class AppleOrchardView {
     this.x = x;
     rabbit.pivot.position.set(x * ORCHARD_X_TRAVEL,
       -rabbit.bounds.min.y * this.rabbitScale + .042 * Math.abs(step), 0);
-    rabbit.rig.applyPose({ ...pose, bendAmount: 0, lateralOffset: 0, torsoLean: pose.torsoLean + step * 3 });
+    const walkingPose = { ...pose, bendAmount: 0, lateralOffset: 0, torsoLean: pose.torsoLean + step * 3 };
+    if (this.fruit && this.fruit.phase !== 'dropping') {
+      const arm = this.fruit.hand === 'left' ? 'leftArmElevation' : 'rightArmElevation';
+      walkingPose[arm] = Math.max(walkingPose[arm], 30);
+    }
+    rabbit.rig.applyPose(walkingPose);
     rabbit.rig.setLegExtension('left', Math.max(0, step) * .17);
     rabbit.rig.setLegExtension('right', Math.max(0, -step) * .17);
     this.orchard.rabbitShadow.position.x = rabbit.pivot.position.x;
@@ -169,6 +178,11 @@ export class AppleOrchardView {
         this.rememberReach('right', pose.rightArmElevation, target);
       }
       this.animateFruit(dt);
+      if (this.bounce) {
+        const t = Math.min(1, (this.time - this.bounce.start) / BOUNCE_SECONDS);
+        this.bounce.fruit.position.y = this.bounce.y + .32 * 4 * t * (1 - t);
+        if (t === 1) this.bounce = undefined;
+      }
     };
     if (dt === 0) {
       afterPose();
@@ -221,7 +235,7 @@ export class AppleOrchardView {
     const position = source.getWorldPosition(new Vector3());
     this.pickContact = { tree, hand, apple: position.clone(), reach };
     source.visible = false;
-    this.fruit = { tree, hand, source, phase: 'taking', start: position, elapsed: 0 };
+    this.fruit = { tree, hand, source, phase: 'taking', start: position, startScale: source.scale.x, elapsed: 0 };
     this.animateFruit(0);
   }
 
@@ -229,6 +243,7 @@ export class AppleOrchardView {
     if (!this.fruit || !this.orchard || this.fruit.phase === 'dropping') return;
     this.fruit.phase = 'dropping';
     this.fruit.start.copy(this.orchard.movingApple.position);
+    this.fruit.startScale = this.orchard.movingApple.scale.x;
     this.fruit.elapsed = 0;
   }
 
@@ -241,6 +256,7 @@ export class AppleOrchardView {
     apple.visible = true;
     if (fruit.phase === 'taking') {
       const ratio = Math.min(1, fruit.elapsed / TAKE_SECONDS);
+      apple.scale.setScalar(MathUtils.lerp(fruit.startScale, HELD_SCALE, ratio));
       apple.position.copy(fruit.start).lerp(held, MathUtils.smoothstep(ratio, 0, 1));
       apple.position.y += .07 * Math.sin(Math.PI * ratio);
       if (ratio >= 1) fruit.phase = 'held';
@@ -251,12 +267,16 @@ export class AppleOrchardView {
     }
     if (fruit.phase === 'dropping') {
       const ratio = Math.min(1, (fruit.elapsed * 1000 + .00001) / APPLE_CONFIG.depositMs);
-      apple.position.copy(fruit.start).lerp(orchard.basket.dropPoint, ratio);
-      if (!this.reducedMotion) apple.position.y += .205 * Math.sin(ratio * Math.PI);
+      const slot = orchard.stores[this.stored % orchard.stores.length];
+      const landing = slot.getWorldPosition(new Vector3());
+      apple.scale.setScalar(MathUtils.lerp(fruit.startScale, slot.scale.x, ratio));
+      apple.position.copy(fruit.start).lerp(landing, ratio);
+      if (!this.reducedMotion) apple.position.y += .34 * 4 * ratio * (1 - ratio);
       apple.rotation.z = this.reducedMotion ? 0 : ratio * Math.PI * 1.55;
       if (ratio >= 1) {
         this.stored++;
         orchard.showStored(this.stored);
+        if (!this.reducedMotion) this.bounce = { fruit: slot, y: slot.position.y, start: this.time };
         this.clearFruit();
       }
     }
@@ -275,6 +295,8 @@ export class AppleOrchardView {
 
   finish() {
     this.clearFruit();
+    if (this.bounce) this.bounce.fruit.position.y = this.bounce.y;
+    this.bounce = undefined;
     this.target = null;
     this.orchard?.highlight(null, this.time, 0, this.reducedMotion);
     if (this.overlay && !this.overlay.renderer.getContext().isContextLost()) {
@@ -315,12 +337,13 @@ export class AppleOrchardView {
       glow: { left: orchard.trees.left.zoneMarker.material.opacity, right: orchard.trees.right.zoneMarker.material.opacity,
         basket: orchard.basket.zoneMarker.material.opacity },
       crownGlow: { left: orchard.trees.left.crownMarker.gold.opacity, right: orchard.trees.right.crownMarker.gold.opacity },
-      fruit: this.fruit ? { phase: this.fruit.phase, hand: this.fruit.hand,
+      fruit: this.fruit ? { phase: this.fruit.phase, hand: this.fruit.hand, scale: orchard.movingApple.scale.x,
         ...this.project(orchard.movingApple.position) } : null,
       pickContact: contact && apple && reach ? { tree: contact.tree, hand: contact.hand,
         apple, reach, distance: Math.hypot(apple.x - reach.x, apple.y - reach.y) } : null,
       trees: { left: treeSnapshot('left'), right: treeSnapshot('right') },
-      basket: { ...this.project(orchard.basket.dropPoint), apples: this.stored },
+      basket: { ...this.project(orchard.basket.dropPoint), apples: this.stored,
+        bounce: this.bounce ? this.bounce.fruit.position.y - this.bounce.y : 0 },
       rig: { armControl: overlay.rabbit.rig.armControl, forearmRotations: {
         left: overlay.rabbit.rig.bones.get('forearm.L')!.quaternion.toArray(),
         right: overlay.rabbit.rig.bones.get('forearm.R')!.quaternion.toArray(),
@@ -346,5 +369,6 @@ export class AppleOrchardView {
     this.orchard = undefined;
     this.texture = undefined;
     this.fruit = undefined;
+    this.bounce = undefined;
   }
 }

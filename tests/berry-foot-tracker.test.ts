@@ -86,7 +86,8 @@ test('a small rendered paw extension reaches the expanded trunk while the ankle 
   const tracker = new RabbitFootTracker(rabbit, cam, viewport);
   for (const side of ['left', 'right'] as const) {
     const sign = side === 'left' ? -1 : 1;
-    rabbit.pivot.position.x = sign * 287 / pixels;
+    const distance = Math.abs(BERRY_CONFIG.tree[side] - viewport.width / 2) - BERRY_CONFIG.gentleReach;
+    rabbit.pivot.position.x = sign * distance / pixels;
     const zone = treeTrunkZone(side);
     assert.equal(footInTrunk(tracker.samplePaws()[side], zone), false);
     rabbit.rig.setLegExtension(side, BERRY_CONFIG.extensionThreshold);

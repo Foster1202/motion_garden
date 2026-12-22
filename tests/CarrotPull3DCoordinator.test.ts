@@ -27,7 +27,7 @@ async function fixture(completeAutomatically = true, basketTarget = new Vector3(
   const carrot = new Carrot3D(await load('carrot3d/carrot_realtime.glb'));
   const tracker = new RabbitHandTracker(rabbit);
   const model = new CarrotRound();
-  let callbacks = 0, unavailable = 0;
+  let callbacks = 0, unavailable = 0, uproots = 0;
   const game = new CarrotPull3DCoordinator(rabbit, carrot, tracker, {
     basketTarget: () => ({ position: basketTarget, rotation: new Quaternion(), scale: CONFIG.carrotScale }),
     onHarvestComplete: () => {
@@ -35,6 +35,7 @@ async function fixture(completeAutomatically = true, basketTarget = new Vector3(
       if (completeAutomatically && model.completeCelebration()) game.onRoundState(model.state);
     },
     onAssistanceUnavailable: () => { unavailable++; },
+    onUproot: () => { uproots++; },
   });
   function frame(input: MotionSample, bend: number, source: RabbitPose = neutralRabbitPose(), dt = 1 / 60) {
     if (game.frozen) return;
@@ -55,7 +56,7 @@ async function fixture(completeAutomatically = true, basketTarget = new Vector3(
   const succeed = () => driveUntil(() => model.state === 'SUCCESS', standing, 0);
   const dispose = () => { game.dispose(); tracker.dispose(); carrot.dispose(); rabbit.dispose(); };
   return { rabbit, carrot, tracker, model, game, frame, driveUntil, attach, succeed, dispose,
-    get callbacks() { return callbacks; }, get unavailable() { return unavailable; } };
+    get uproots() { return uproots; }, get callbacks() { return callbacks; }, get unavailable() { return unavailable; } };
 }
 
 test('3D coordinator starts READY with one reusable planted carrot and clipped root', async () => {
@@ -588,4 +589,22 @@ test('Production one-piece arm grips the planted carrot and completes all five h
     assert.equal(f.callbacks, 5);
     assert.equal(f.model.state, 'COMPLETE');
   } finally { f.dispose(); }
+});
+
+test('The biggest carrot keeps its planted grip and produces one release across a partial return', async () => {
+  const f = await fixture(true, undefined, 'rabbit_carrot');
+  f.game.setPlantScale(1.36);
+  close(f.carrot.gripWorld(), f.game.plantedGrip);
+  assert.equal(f.carrot.root.scale.x, 1.36);
+  f.attach();
+  assert.equal(f.uproots, 0);
+  f.driveUntil(() => f.uproots === 1, nothing, .5);
+  f.driveUntil(() => f.game.snapshot().phase === 'ATTACHED', bending, 1);
+  for (let frame = 0; frame < 30; frame++) f.frame(bending, 1);
+  assert.equal(f.model.score, 0);
+  f.succeed();
+  f.driveUntil(() => f.model.score === 1, standing, 0);
+  assert.equal(f.uproots, 1);
+  assert.equal(f.callbacks, 1);
+  f.dispose();
 });

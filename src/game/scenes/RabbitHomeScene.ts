@@ -2,7 +2,8 @@ import Phaser from 'phaser';
 import { createHomeIntroDemo } from '../home/HomeIntroDemo';
 import { HomeJourneyView } from '../home/HomeJourneyView';
 import { RabbitHomeInput } from '../home/RabbitHomeInput';
-import { HOME_END, HOME_LANTERNS, HOME_STAGES, RabbitHomeRound, type HomeStep } from '../home/RabbitHomeRound';
+import { RabbitHomeRound, type HomeStep } from '../home/RabbitHomeRound';
+import { getGameSettings } from '../settings/gameSettings';
 import { AudioManager } from '../systems/AudioManager';
 import { RabbitHomeMusic } from '../home/RabbitHomeMusic';
 import { tryVoiceCue } from '../systems/voiceCue';
@@ -16,7 +17,7 @@ type HomePhase = 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'pau
 
 const CAMERA_TRACKING = { full: '鏡頭追蹤正常', partial: '鏡頭追蹤膝頭', lost: '正在尋找動作' };
 const KEYBOARD_HELP = 'Q ／ E 交替踏步　← ／ → 換路';
-const ARRIVAL_REVEAL_MS = 2600;
+const ARRIVAL_REVEAL_MS = 3400;
 
 export class RabbitHomeScene extends Phaser.Scene {
   private ui!: Overlay;
@@ -32,6 +33,9 @@ export class RabbitHomeScene extends Phaser.Scene {
   private journeyProgress!: HTMLProgressElement;
   private trackingBadge!: HTMLElement;
   private stageDots!: HTMLElement[];
+  private lanternIcons!: HTMLElement[];
+  private praise!: HTMLElement;
+  private praiseAt = -Infinity;
   private arrivalAt = 0;
   private lanternAt = -Infinity;
   private lostAt?: number;
@@ -49,17 +53,18 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.hudKey = '';
     this.arrivalAt = 0;
     this.lanternAt = -Infinity;
-    this.round = new RabbitHomeRound();
+    this.praiseAt = -Infinity;
+    this.round = new RabbitHomeRound(getGameSettings().homeSteps);
     this.ui = new Overlay();
     this.ui.root.classList.add('rabbit-home-ui');
     this.audio = new AudioManager('home');
     this.music = new RabbitHomeMusic(this.audio);
     this.source = new RabbitHomeInput(() => this.togglePause(), message => this.cameraFailed(message));
-    this.view = new HomeJourneyView(this);
+    this.view = new HomeJourneyView(this, this.round);
     this.renderHud();
     this.countdown = new CameraCountdown(this.ui.root);
     this.cameraStarted = false;
-    this.drawWorld();
+    this.view.update();
     this.showIntro();
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibility);
@@ -72,14 +77,14 @@ export class RabbitHomeScene extends Phaser.Scene {
         <h1>阿兔回家</h1>
         <div class="home-progress">
           <div class="home-progress-label">
-            <strong data-home-stage></strong><span><b data-home-distance>0</b> ／ ${HOME_END} 步</span>
+            <strong data-home-stage></strong><span><b data-home-distance>0</b> ／ ${this.round.end} 步</span>
           </div>
           <div class="home-progress-track">
-            <progress aria-label="回家路程" max="${HOME_END}" value="0"></progress>
-            ${HOME_STAGES.slice(1).map(stage => `<i style="--marker:${stage.start / HOME_END * 100}%"></i>`).join('')}
+            <progress aria-label="回家路程" max="${this.round.end}" value="0"></progress>
+            ${this.round.stages.slice(1).map(stage => `<i style="--marker:${stage.start / this.round.end * 100}%"></i>`).join('')}
           </div>
           <div class="home-progress-stages" aria-hidden="true">
-            ${HOME_STAGES.map(stage => `<span data-home-stage-dot>${stage.name}</span>`).join('')}
+            ${this.round.stages.map(stage => `<span data-home-stage-dot>${stage.name}</span>`).join('')}
           </div>
         </div>
         <div class="rabbit-home-actions">
@@ -87,8 +92,10 @@ export class RabbitHomeScene extends Phaser.Scene {
           <button class="button quiet" data-action="home">主頁</button>
         </div>
       </header>
-      <div class="home-lantern-count"><span aria-hidden="true" class="home-lantern-icon"></span>
-        <span>燈籠 <b data-home-lanterns>0</b> ／ ${HOME_LANTERNS.length}</span>
+      <p class="home-praise" role="status" hidden></p>
+      <div class="home-lantern-count">
+        ${this.round.lanternSteps.map(() => '<span aria-hidden="true" class="home-lantern-icon"></span>').join('')}
+        <span>燈籠 <b data-home-lanterns>0</b> ／ ${this.round.lanternSteps.length}</span>
       </div>
       <div class="home-instructions">
         <div class="home-footprints" aria-hidden="true">
@@ -101,6 +108,8 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.pauseButton = this.ui.root.querySelector('[data-action="pause"]')!;
     this.journeyProgress = this.ui.root.querySelector('progress')!;
     this.trackingBadge = this.ui.root.querySelector('[data-home-tracking]')!;
+    this.praise = this.ui.root.querySelector('.home-praise')!;
+    this.lanternIcons = [...this.ui.root.querySelectorAll<HTMLElement>('.home-lantern-icon')];
     this.stageDots = [...this.ui.root.querySelectorAll<HTMLElement>('[data-home-stage-dot]')];
     this.ui.on('pause', () => this.togglePause());
     this.ui.on('home', () => this.home());
@@ -116,7 +125,7 @@ export class RabbitHomeScene extends Phaser.Scene {
         <li><strong>原地踏步</strong><span>左右腳輪流輕輕抬起再放低，阿兔就會向前行。</span></li>
         <li><strong>輕輕左右移</strong><span>見到箭嘴就輕輕向嗰邊移，換好路再繼續踏步。</span></li>
       </ul>
-      <p class="game-intro-note">大約 2–3 分鐘。唔使向前行，攰就停低休息。</p>
+      <p class="game-intro-note">全程 ${this.round.end} 步。唔使向前行，攰就停低休息。</p>
       <p class="game-intro-detail">鍵盤：${KEYBOARD_HELP}</p>
       <div class="game-intro-actions">
         <button class="button primary" data-action="camera">開啟攝像頭</button>
@@ -262,7 +271,12 @@ export class RabbitHomeScene extends Phaser.Scene {
         }
       } else {
         this.music.update(this.round.sinceStepMs);
-        if (sample.lane !== null) this.round.selectLane(sample.lane);
+        if (sample.lane !== null) {
+          const wasBlocked = this.round.blocked;
+          this.round.selectLane(sample.lane);
+          // The detector latched a lift the round rejected at the bridge.
+          if (wasBlocked && !this.round.blocked && this.source.mode === 'camera') this.source.beginWalking();
+        }
         for (const { foot, timeMs } of sample.steps) {
           const step = this.round.takeStep(foot, timeMs);
           if (step) this.onStep(step);
@@ -272,11 +286,16 @@ export class RabbitHomeScene extends Phaser.Scene {
       this.updateTrackingVoice();
     }
 
-    this.drawWorld();
+    this.view.update();
     if (this.phase === 'arrival' && this.round.timeMs - this.arrivalAt >= ARRIVAL_REVEAL_MS) this.showResult();
   }
 
   private onStep(step: HomeStep) {
+    if (this.round.distance % 30 === 0) {
+      this.praiseAt = this.round.timeMs;
+      const message = step.arrived ? '全程完成！' : this.round.distance === this.round.end / 2 ? '行咗一半喇！' : '好叻呀！';
+      this.praise.textContent = `${this.round.distance} 步 · ${message}`;
+    }
     if (step.lantern) this.lanternAt = this.round.timeMs;
     if (step.arrived) {
       this.arrivalAt = this.round.timeMs;
@@ -290,32 +309,28 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.music.step(step, this.round.stageIndex);
   }
 
-  private drawWorld() {
-    const { distance, lane, lastFoot, lanterns, timeMs, sinceStepMs, arrived, blocked } = this.round;
-    this.view.update({
-      distance, steps: distance, lane, lastFoot, lanterns, timeMs, arrived, blocked,
-      gate: this.round.nextGate, moving: sinceStepMs < 600,
-    });
-  }
-
   private refreshHud() {
     const { distance, lanterns, stageIndex, lane, lastFoot, sinceStepMs, blocked } = this.round;
     const lit = this.round.timeMs - this.lanternAt < 1400;
     const foot = sinceStepMs < 410 ? lastFoot ?? '' : '';
     const mode = this.source.mode === 'camera' ? this.source.trackingMode : 'keyboard';
     const hint = this.hint();
-    const key = [this.phase, distance, lane, blocked, lit, foot, mode, hint].join('|');
+    const praising = this.round.timeMs - this.praiseAt < 2200 && this.phase !== 'result';
+    const key = [this.phase, distance, lane, blocked, lit, foot, mode, hint, praising].join('|');
     if (key === this.hudKey) return;
     this.hudKey = key;
     const root = this.ui.root;
+    this.praise.hidden = !praising;
+    root.dataset.homeAligned = String(this.round.approachingGate?.lane === lane);
     root.dataset.homeLane = String(lane);
     root.dataset.homeBlocked = String(blocked);
     root.dataset.homeFoot = foot;
     root.dataset.homeLit = String(lit);
     if (this.journeyProgress.value !== distance) this.journeyProgress.value = distance;
     this.ui.text('[data-home-distance]', String(distance));
-    this.ui.text('[data-home-stage]', HOME_STAGES[stageIndex].name);
+    this.ui.text('[data-home-stage]', this.round.stages[stageIndex].name);
     this.ui.text('[data-home-lanterns]', String(lanterns));
+    this.lanternIcons.forEach((icon, index) => icon.toggleAttribute('data-lit', index < lanterns));
     this.stageDots.forEach((dot, index) => { dot.toggleAttribute('data-current', index === stageIndex); });
     this.ui.text('[data-home-hint]', hint);
     const activeInput = this.phase === 'playing' || this.phase === 'camera-ready';
@@ -329,8 +344,8 @@ export class RabbitHomeScene extends Phaser.Scene {
   private controlHint() {
     if (this.source.mode === 'keyboard') return KEYBOARD_HELP;
     if (this.phase === 'camera-ready') return '';
-    const gate = this.round.nextGate;
-    if (gate && gate.at - this.round.distance <= 8 && gate.lane !== this.round.lane) {
+    const gate = this.round.approachingGate;
+    if (gate && gate.lane !== this.round.lane) {
       return '跟住箭嘴輕輕移一次';
     }
     return '輪流抬腳，再輕輕放低';
@@ -345,13 +360,14 @@ export class RabbitHomeScene extends Phaser.Scene {
       if (this.source.trackingMode === 'lost') return '阿兔等緊你。畀鏡頭睇到肩膊、腰同膝頭，再繼續。';
       if (!this.source.cameraReadyForSteps) return '雙腳放返落地，企定一陣再踏步。';
     }
-    const gate = this.round.nextGate;
-    if (gate && gate.at - this.round.distance <= 8) {
-      if (gate.lane === this.round.lane) return '對喇！繼續踏步過橋。';
+    const gate = this.round.approachingGate;
+    if (gate) {
+      if (gate.lane === this.round.lane) return '✓ 行啱喇！繼續踏步過橋。';
       return gate.lane < 0 ? '← 輕輕向左，去木橋嗰邊' : '輕輕向右，去木橋嗰邊 →';
     }
     if (this.round.timeMs - this.lanternAt < 1400) return '叮！點亮咗一盞燈籠！';
-    if (this.round.distance >= 103) return '好叻！就快到屋企啦';
+    if (this.round.resting) return '阿兔抖一抖，準備好就繼續踏步。';
+    if (this.round.distance >= this.round.end * .85) return '好叻！就快到屋企啦';
     if (this.round.stageIndex > 0) return '繼續向前，原地踏步';
     return '原地踏步，跟住螢火蟲';
   }

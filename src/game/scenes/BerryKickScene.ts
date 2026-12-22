@@ -7,6 +7,7 @@ import { Rabbit3D } from '../3d/Rabbit3D';
 import { Rabbit } from '../art/Rabbit';
 import { BERRY_ASSETS, BERRY_CONFIG as C, berryFile, berryKey, type FootPoint, type BerrySide } from '../berry/berryConfig';
 import { BerryKickRound } from '../berry/BerryKickRound';
+import { BerryGuide } from '../berry/BerryGuide';
 import { BerryKickInput } from '../berry/BerryKickInput';
 import { BerryRabbitView } from '../berry/BerryRabbitView';
 import { TreeTrunk } from '../berry/TreeTrunk';
@@ -24,6 +25,14 @@ interface BerryEffect {
 
 const berryArtUrl = (name: typeof BERRY_ASSETS[number]) =>
   `${import.meta.env.BASE_URL}assets/clay_garden/berry/${berryFile(name, 'webp')}`;
+
+const TUTORIAL_KEY = 'motion-garden-berry-practised';
+let practised = false;
+function needsPractice() {
+  if (practised) return false;
+  try { return localStorage.getItem(TUTORIAL_KEY) !== 'yes'; }
+  catch { return true; }
+}
 
 const TARGET_LABEL = { left: '左', right: '右' } as const;
 
@@ -48,7 +57,8 @@ export class BerryKickScene extends Phaser.Scene {
   private safetyVoicePending = true;
   private restVoiceRequest = 0;
   private skipNextDelta = true;
-  private feedback?: { kind: 'harvest' | 'wrong-tree'; until: number };
+  private feedback?: { kind: 'harvest' | 'wrong-tree' | 'started'; until: number };
+  private guide!: BerryGuide;
   private targetBadge!: HTMLElement;
   private lastCountdown = 11;
   private popupIndex = 0;
@@ -79,7 +89,10 @@ export class BerryKickScene extends Phaser.Scene {
     this.effects.clear();
     this.add.image(0, 0, berryKey('background')).setOrigin(0).setDisplaySize(1600, 900);
     this.trees = { left: new TreeTrunk(this, 'left'), right: new TreeTrunk(this, 'right') };
-    this.round = new BerryKickRound({ left: this.trees.left.zone, right: this.trees.right.zone }, getGameSettings().berryDurationSeconds);
+    this.guide = new BerryGuide(this);
+    const { berryDurationSeconds, berryUntimed } = getGameSettings();
+    this.round = new BerryKickRound({ left: this.trees.left.zone, right: this.trees.right.zone },
+      berryUntimed ? 'free' : berryDurationSeconds, Math.random, needsPractice());
     // Berry tweens are advanced explicitly with the same game delta as the round.
     this.tweens.pauseAll();
     this.shadow = this.add.ellipse(800, 731, 124, 20, 0x53623b, .12).setDepth(4);
@@ -114,8 +127,8 @@ export class BerryKickScene extends Phaser.Scene {
       catch (error) { rabbit.dispose(); throw error; }
       this.ui.dialog(new GameIntroLayout('berry', `
         <h2 id="dialog-title">準備好啦！</h2>
-        <p>${this.round.durationMs / 1000} 秒內，跟住箭嘴去發光嘅目標樹旁，伸腳掂中樹幹就有 3 顆莓果。得分後先收返隻腳，再跟下一個目標。</p>
-        <p class="game-intro-note">舒服地慢慢伸腳，可在旁邊放穩固椅子作支撐，唔使踢任何真實物件。用鏡頭時，畀鏡頭睇到肩膊、腰同膝頭。</p>
+        <p>${this.round.practice ? '先試一次，唔計時。' : ''}跟箭嘴行去發光嘅樹，伸腳掂下腳印，再收返隻腳。</p>
+        <p class="game-intro-note">${this.round.untimed ? '不限時，按「完成」結算' : this.round.durationMs / 1000 + ' 秒挑戰'} · 每次收集 3 顆。輕輕伸腳就得喇，唔使踢任何物件。可扶穩固椅子。</p>
         <div class="game-intro-actions">
           <button class="button primary" data-action="camera">開啟攝像頭</button>
           <button class="button secondary" data-action="keyboard">鍵盤試玩</button>
@@ -144,7 +157,10 @@ export class BerryKickScene extends Phaser.Scene {
     this.ui.closeModal();
     this.tracking.reset();
     this.phase = 'opening';
+    this.guide.hide();
+    this.refreshMode();
     this.targetBadge.hidden = true;
+    delete this.targetBadge.dataset.side;
     this.ui.text('[data-berry-hint]', '正在開啟鏡頭…');
     this.ui.text('[data-berry-controls]', '攝像頭體感 · 左右小幅移動，再輕輕伸腳');
     const source = this.inputSource;
@@ -156,6 +172,10 @@ export class BerryKickScene extends Phaser.Scene {
   private cameraFailed(message: string) {
     if (this.dead || this.failed || this.completeShown) return;
     this.phase = 'error';
+    this.guide.hide();
+    this.targetBadge.hidden = true;
+    delete this.targetBadge.dataset.side;
+    this.refreshMode();
     this.tracking.reset();
     this.round.paused = true;
     this.audio.pause();
@@ -176,21 +196,46 @@ export class BerryKickScene extends Phaser.Scene {
   private begin() {
     this.safetyVoicePending = false;
     this.ui.closeModal(); this.phase = 'playing'; this.round.paused = this.paused = false; this.skipNextDelta = true;
+    this.refreshMode();
     this.updateTarget();
-    this.ui.text('[data-berry-hint]', this.targetHint());
+    if (this.round.practice === 'retract') this.guide.hide();
+    this.ui.text('[data-berry-hint]', this.targetHint(false));
+  }
+  private refreshMode() {
+    const practice = this.active && !!this.round.practice;
+    const free = this.round.untimed;
+    this.ui.root.querySelector<HTMLElement>('[data-berry-timer]')!.hidden = practice || free;
+    this.ui.root.querySelector<HTMLElement>('[data-action=skip-practice]')!.hidden = !practice;
+    this.ui.root.querySelector<HTMLElement>('[data-action=finish]')!.hidden = !this.active || practice || !free;
+    this.ui.text('.berry-eyebrow', practice ? '教學 · 不計時' : free ? '不限時收集' : '動態花園');
+  }
+  private practiceDone() {
+    this.round.endPractice();
+    practised = true;
+    try { localStorage.setItem(TUTORIAL_KEY, 'yes'); }
+    catch { /* Session memory still prevents repeated tutorials. */ }
+    this.clearAnimations();
+    this.refreshMode();
+    this.updateTarget();
+    this.feedback = { kind: 'started', until: 1600 };
   }
   private renderHud() {
     this.ui.render(`<header class="berry-hud"><div class="berry-title"><span class="berry-eyebrow">動態花園</span><h1>莓果大豐收</h1></div>
       <div class="berry-target" data-berry-target hidden><span>目標樹</span><strong class="berry-target-direction"><span class="berry-target-arrow" aria-hidden="true">➜</span><span data-berry-target-label></span></strong></div>
-      <div class="berry-hud-controls"><div class="berry-timer" data-berry-timer><span>剩餘時間</span><strong data-berry-time role="timer">${this.formatTime(this.round.remainingMs)}</strong></div>
+      <div class="berry-hud-controls"><div class="berry-timer" data-berry-timer><span>剩餘時間</span><strong data-berry-time role="timer">${this.round.untimed ? '' : this.formatTime(this.round.remainingMs)}</strong></div>
+      <button class="button secondary" data-action="skip-practice" hidden>跳過教學</button>
+      <button class="button primary" data-action="finish" hidden>完成</button>
       <div class="berry-score" aria-live="polite"><img src="${berryArtUrl('berry')}" alt="">收集 <b data-berry-score>0</b></div>
       <button class="button secondary" data-action="pause">暫停</button><button class="button quiet" data-action="home">主頁</button></div></header>
       <div class="berry-effects" data-berry-effects aria-hidden="true"></div>
       <p class="berry-hint" data-berry-hint role="status"></p>
-      <footer class="berry-footer"><span data-berry-controls>A / D 左右移動 · Q / E 伸腳 · 放開收腳 · Esc 暫停</span><small>舒服地小幅伸腳，隨時可以休息</small></footer>
+      <footer class="berry-footer"><span data-berry-controls>A / D 左右移動 · Q / E 伸腳 · 放開收腳 · Esc 暫停</span><small>輕輕伸腳就得喇</small></footer>
       <small class="person-status berry-tracking-status" data-berry-tracking hidden></small>`);
     this.targetBadge = this.ui.root.querySelector<HTMLElement>('[data-berry-target]')!;
     this.trackingStatus = this.ui.root.querySelector<HTMLElement>('[data-berry-tracking]') ?? undefined;
+    this.ui.on('skip-practice', () => this.practiceDone());
+    this.ui.on('finish', () => this.pause('finish'));
+    this.refreshMode();
     this.ui.on('pause', () => this.togglePause()); this.ui.on('home', () => this.home());
   }
   private updateTarget(transitionMs = 0) {
@@ -198,16 +243,22 @@ export class BerryKickScene extends Phaser.Scene {
     if (this.targetBadge.dataset.side !== target) {
       this.targetBadge.dataset.side = target;
       this.ui.text('[data-berry-target-label]', TARGET_LABEL[target]);
+      this.guide.target(target, this.round.zones[target]);
       this.trees.left.setTarget(target === 'left', transitionMs);
       this.trees.right.setTarget(target === 'right', transitionMs);
     }
     this.targetBadge.hidden = false;
   }
-  private targetHint() {
-    return `慢慢移去${TARGET_LABEL[this.round.target]}邊嘅發光樹，伸腳掂下樹幹，再收返隻腳。`;
+  private targetHint(near: boolean) {
+    const left = this.round.target === 'left';
+    const side = TARGET_LABEL[this.round.target];
+    const camera = this.inputSource.mode === 'camera';
+    const step = this.round.practice ? (near ? '② ' : '① ') : '';
+    if (!near) return step + (camera ? '' : `按住 ${left ? 'A' : 'D'}，`) + `慢慢移去${side}邊發光嘅樹。`;
+    return step + (camera ? '' : `按住 ${left ? 'Q' : 'E'}，`) + `用${side}腳輕輕掂下腳印。`;
   }
   private pulseTarget(wrongTree: boolean) {
-    this.addEffect(this.targetBadge, 320, this.round.elapsedMs, [
+    this.addEffect(this.targetBadge, 320, this.round.animationMs, [
       { transform: 'scale(1)' },
       { transform: `scale(${wrongTree ? 1.13 : 1.08})`, offset: .38 },
       { transform: 'scale(1)' },
@@ -219,8 +270,8 @@ export class BerryKickScene extends Phaser.Scene {
   }
   private onBlur = () => { if (this.canPause && !this.paused && !this.round.complete) this.pause(); };
   private onVisibility = () => { if (document.hidden) this.onBlur(); };
-  private togglePause() { if (!this.canPause || this.failed || this.completeShown) return; if (this.paused) this.resume(); else this.pause(true); }
-  private pause(explicit = false) {
+  private togglePause() { if (!this.canPause || this.failed || this.completeShown) return; if (this.paused) this.resume(); else this.pause('user'); }
+  private pause(reason: 'user' | 'finish' | 'blur' = 'blur') {
     if (this.paused || !this.canPause || this.round.complete) return;
     this.paused = this.round.paused = true; this.inputSource.pause();
     this.tracking.hide();
@@ -228,16 +279,33 @@ export class BerryKickScene extends Phaser.Scene {
     this.audio.pause();
     const audio = this.audio;
     const restRequest = ++this.restVoiceRequest;
-    if (explicit && !tryVoiceCue(audio, 'rest', { allowWhilePaused: true })) {
+    if (reason === 'user' && !tryVoiceCue(audio, 'rest', { allowWhilePaused: true })) {
       void audio.unlock().then(() => {
         if (this.audio === audio && restRequest === this.restVoiceRequest && this.paused && !this.dead && !document.hidden)
           tryVoiceCue(audio, 'rest', { allowWhilePaused: true });
       });
     }
-    this.ui.dialog(`<h2 id="dialog-title">休息一陣先</h2><p>準備好先再慢慢嚟。</p>
-      <button class="button primary" data-action="resume">繼續玩</button><button class="button secondary" data-action="restart">重新開始</button>
-      <button class="button quiet" data-action="home">返回主頁</button>`, () => this.resume());
-    this.ui.on('resume', () => this.resume()); this.ui.on('restart', () => this.scene.restart()); this.ui.on('home', () => this.home());
+    if (reason === 'finish') {
+      this.ui.dialog(`<h2 id="dialog-title">完成今次收集？</h2>
+        <p>已經收集咗 ${this.round.score} 顆莓果。</p>
+        <button class="button primary" data-action="confirm-finish">完成收集</button>
+        <button class="button secondary" data-action="resume">繼續玩</button>`, () => this.resume());
+      this.ui.on('confirm-finish', () => {
+        this.audio.resume();
+        this.paused = this.round.paused = false;
+        this.round.finish();
+        this.finish();
+      });
+    } else {
+      this.ui.dialog(`<h2 id="dialog-title">休息一陣先</h2>
+        <p>準備好先再慢慢嚟。</p>
+        <button class="button primary" data-action="resume">繼續玩</button>
+        <button class="button secondary" data-action="restart">重新開始</button>
+        <button class="button quiet" data-action="home">返回主頁</button>`, () => this.resume());
+      this.ui.on('restart', () => this.scene.restart());
+      this.ui.on('home', () => this.home());
+    }
+    this.ui.on('resume', () => this.resume());
   }
   private resume() {
     if (!this.canPause || this.dead || document.hidden) return;
@@ -288,25 +356,33 @@ export class BerryKickScene extends Phaser.Scene {
     const hit = this.round.update(deltaMs, { left: sample.leftLegExtensionAmount, right: sample.rightLegExtensionAmount,
       feet: this.feet, reliable: sample.reliable, legReliable, rootX: this.view.rootX });
     this.ui.text('[data-berry-score]', String(this.round.score));
-    this.ui.text('[data-berry-time]', this.formatTime(this.round.remainingMs));
-    this.ui.root.querySelector('[data-berry-timer]')?.setAttribute('data-urgent', String(this.round.remainingMs <= 10000));
+    if (!this.round.untimed) {
+      this.ui.text('[data-berry-time]', this.formatTime(this.round.remainingMs));
+      this.ui.root.querySelector('[data-berry-timer]')?.setAttribute('data-urgent', String(this.round.remainingMs <= 10000));
+    }
     if (this.round.complete) { this.finish(); return; }
     for (const tween of this.tweens.getTweens()) {
       if (tween.update(deltaMs)) { this.tweens.remove(tween); tween.destroy(); }
     }
-    this.trees.left.updateTargetPulse(this.round.elapsedMs);
-    this.trees.right.updateTargetPulse(this.round.elapsedMs);
+    this.trees.left.updateTargetPulse(this.round.animationMs);
+    this.trees.right.updateTargetPulse(this.round.animationMs);
     this.updateEffects();
-    if (hit?.kind === 'harvest') {
+    if (hit?.kind === 'practised') {
+      this.practiceDone();
+    } else if (hit?.kind === 'practice-hit') {
+      this.audio.playSfx('berry');
+      this.trees[hit.side].harvest();
+      this.guide.hide();
+    } else if (hit?.kind === 'harvest') {
       this.audio.playSfx('berry');
       this.audio.playVoice('success', { interrupt: false, cooldownMs: 8000 });
       this.trees[hit.side].harvest();
-      this.feedback = { kind: hit.kind, until: this.round.elapsedMs + 1400 };
+      this.feedback = { kind: hit.kind, until: this.round.animationMs + 1400 };
       this.showScorePopup();
       this.updateTarget(220);
       this.pulseTarget(false);
     } else if (hit?.kind === 'wrong-tree') {
-      this.feedback = { kind: hit.kind, until: this.round.elapsedMs + 1100 };
+      this.feedback = { kind: hit.kind, until: this.round.animationMs + 1100 };
       this.pulseTarget(true);
     }
     const seconds = Math.ceil(this.round.remainingMs / 1000);
@@ -315,13 +391,17 @@ export class BerryKickScene extends Phaser.Scene {
       this.showCountdown(seconds);
     }
     this.ui.text('[data-berry-controls]', this.inputSource.mode === 'camera' ? '攝像頭體感 · 左右小幅移動，再輕輕伸腳' : 'A / D 左右移動 · Q / E 伸腳 · 放開收腳 · Esc 暫停');
-    const feedback = this.feedback && this.round.elapsedMs < this.feedback.until ? this.feedback.kind : undefined;
+    const feedback = this.feedback && this.round.animationMs < this.feedback.until ? this.feedback.kind : undefined;
+    const near = Math.abs(this.view.rootX - C.tree[this.round.target]) <= C.gentleReach;
+    if (this.round.practice !== 'retract') this.guide.update(this.round.animationMs, near, feedback === 'wrong-tree');
     this.ui.text('[data-berry-hint]', !sample.lateralReliable ? this.cameraTrackingHint()
       : missingLeg ? legHint
-        : !sample.reliable || (legs && !legs[this.round.target].reliable) ? '慢慢收返隻腳，等阿兔準備好。'
-        : feedback === 'wrong-tree' ? `請去${TARGET_LABEL[this.round.target]}邊嘅樹！`
-          : feedback === 'harvest' ? `好叻呀！下一個目標係${TARGET_LABEL[this.round.target]}邊。`
-            : this.targetHint());
+      : this.round.practice === 'retract' ? '③ 掂到喇！收返隻腳，就會正式開始。'
+      : feedback === 'wrong-tree' ? `望住箭嘴，去${TARGET_LABEL[this.round.target]}邊嘅樹。`
+      : feedback === 'started' ? '正式開始！跟住箭嘴收集莓果。'
+      : feedback === 'harvest' ? `好叻呀！收返隻腳，下一個目標係${TARGET_LABEL[this.round.target]}邊。`
+      : !sample.reliable || (near && this.round.needsRetraction) || (legs && !legs[this.round.target].reliable) ? '慢慢收返隻腳，等阿兔準備好。'
+      : this.targetHint(near));
     this.drawDebug();
   }
   private cameraTrackingHint() {
@@ -372,7 +452,7 @@ export class BerryKickScene extends Phaser.Scene {
     const element = document.createElement('span');
     element.className = 'berry-score-popup'; element.textContent = `🍓 +${C.berriesPerHit}`;
     element.style.left = `${[36, 64, 42, 58][this.popupIndex++ % 4]}%`;
-    this.addEffect(element, 1000, this.round.elapsedMs, [
+    this.addEffect(element, 1000, this.round.animationMs, [
       { transform: 'translate(-50%, 16px) scale(.55) rotate(-8deg)', opacity: 0, offset: 0 },
       { transform: 'translate(-50%, -6px) scale(1.16) rotate(4deg)', opacity: 1, offset: .2 },
       { transform: 'translate(-50%, 0) scale(1)', opacity: 1, offset: .4 },
@@ -394,12 +474,12 @@ export class BerryKickScene extends Phaser.Scene {
   private addEffect(element: HTMLElement, duration: number, startedAt: number, frames: Keyframe[], temporary = true) {
     if (temporary) this.ui.root.querySelector('[data-berry-effects]')!.append(element);
     const animation = element.animate(frames, { duration, fill: 'both', easing: 'ease-out' });
-    animation.pause(); animation.currentTime = Math.max(0, this.round.elapsedMs - startedAt);
+    animation.pause(); animation.currentTime = Math.max(0, this.round.animationMs - startedAt);
     this.effects.add({ element: temporary ? element : undefined, animation, startedAt, duration });
   }
   private updateEffects() {
     for (const effect of this.effects) {
-      const elapsed = this.round.elapsedMs - effect.startedAt;
+      const elapsed = this.round.animationMs - effect.startedAt;
       if (elapsed >= effect.duration) {
         effect.animation.cancel(); effect.element?.remove(); this.effects.delete(effect);
       } else effect.animation.currentTime = elapsed;
@@ -419,16 +499,18 @@ export class BerryKickScene extends Phaser.Scene {
     this.ui.dialog(`<div class="berry-result-art" aria-hidden="true"><img src="${berryArtUrl('berry')}" alt=""></div>
       <h2 id="dialog-title">挑戰完成！</h2>
       <div class="berry-result-total"><span>本局收集莓果</span><strong data-berry-result-score>${this.round.score}</strong><span>顆</span></div>
-      <p class="berry-result-duration">挑戰時長 <b data-berry-result-duration>${this.round.durationMs / 1000} 秒</b></p>
+      <p class="berry-result-duration">${this.round.untimed ? '不限時收集' : `挑戰時長 <b data-berry-result-duration>${this.round.durationMs / 1000} 秒</b>`}</p>
       <div class="dialog-actions"><button class="button primary" data-action="restart">再玩一次</button><button class="button quiet" data-action="home">返回主頁</button></div>`);
     this.ui.root.querySelector('dialog')?.classList.add('berry-results');
     this.ui.on('restart', () => this.scene.restart()); this.ui.on('home', () => this.home());
   }
   private clearAnimations() {
+    this.guide.hide();
     this.tweens.killAll();
     for (const effect of this.effects) { effect.animation.cancel(); effect.element?.remove(); }
     this.effects.clear();
     this.targetBadge.hidden = true;
+    delete this.targetBadge.dataset.side;
     this.trees.left.setTarget(false); this.trees.right.setTarget(false);
     this.trees.left.clearHarvests(); this.trees.right.clearHarvests();
   }

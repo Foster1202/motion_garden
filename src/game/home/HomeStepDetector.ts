@@ -156,9 +156,9 @@ export class HomeStepDetector {
 
     const continuous = time - this.consistentSince >= RECOVERY_MS;
     const dt = Math.min(130, elapsed);
-    const shift = this.readShift(body, time, dt, continuous);
     const mode = this.chooseMode(body, time);
     if (mode !== this.mode) this.beginMode(mode);
+    const shift = this.readShift(body, time, dt, continuous);
     if (!mode || !continuous) return { ...NO_OBSERVATION, shift };
     const step = this.readStep(body[mode]!, this.baselines[mode]!, mode, time, dt);
     return { trackingMode: mode, ready: this.armed, step, shift };
@@ -274,9 +274,13 @@ export class HomeStepDetector {
       this.shiftPose = pose;
       this.shiftSince = time;
     }
-    if (!continuous || time - this.shiftSince < SHIFT_MS) return null;
-    if (pose === 0) this.lastShift = 0;
-    if (!pose || this.lastShift === undefined || pose === this.lastShift) return null;
+    if (!continuous || time - this.shiftSince < SHIFT_MS || pose === undefined) return null;
+    // After tracking resumes, use the current side as the starting stance.
+    if (pose === 0 || this.lastShift === undefined) {
+      this.lastShift = pose;
+      return null;
+    }
+    if (!this.armed || pose === this.lastShift) return null;
     this.lastShift = pose;
     return pose;
   }

@@ -15,7 +15,7 @@ export class OrchardTracking {
   constructor(host: HTMLElement, private readonly audio: AudioManager, restart: () => void, home: () => void) {
     this.countdown = new CameraCountdown(host);
     this.help.className = 'camera-help';
-    this.help.innerHTML = `<p role="status">計時已暫停，請面向鏡頭企穩。</p>
+    this.help.innerHTML = `<p role="status">遊戲已暫停，請面向鏡頭企穩。</p>
       <div class="dialog-actions" hidden>
         <button class="button primary" data-action="reopen-camera">重新開啟鏡頭</button>
         <button class="button quiet" data-action="tracking-home">返回主頁</button>

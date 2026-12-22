@@ -1,0 +1,39 @@
+.carrot-pull-ui .score-panel {
+  position: relative;
+  padding: .58cqw 1.3cqw .58cqw 5.7cqw;
+}
+
+.carrot-pull-ui .score-panel canvas {
+  position: absolute;
+  left: 1.1cqw;
+  top: 50%;
+  height: 88%;
+  transform: translateY(-50%) rotate(12deg);
+  filter: drop-shadow(0 2px 1px #64491923);
+}
+
+.carrot-pull-ui .hold-indicator {
+  top: 85%;
+  left: 45%;
+}
+
+.carrot-pull-ui.using-camera:not(.calibrating) .pose-preview {
+  bottom: 43%;
+}
+
+.carrot-pull-ui.using-camera:not(.calibrating):has(.rabbit-tools) .motion-controls {
+  top: 59%;
+  left: 2%;
+  right: auto;
+  width: 26%;
+  max-height: 30%;
+}
+
+.carrot-pull-ui.using-camera:not(.calibrating) .rabbit-tools {
+  top: 20%;
+  max-height: 36%;
+}
+
+.carrot-pull-ui.carrot-3d-game .rabbit-render-mode {
+  top: 18%;
+}
