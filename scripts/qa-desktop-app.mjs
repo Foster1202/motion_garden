@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, realpath, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, readdir, realpath, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { _electron as electron } from 'playwright';
+import { createRequire } from 'node:module';
+const asar = createRequire(import.meta.url)('@electron/asar');
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const output = path.resolve(process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-mac-app');
@@ -29,6 +31,18 @@ async function returnHome() {
   await action('start').waitFor();
 }
 try {
+  const archive = path.resolve(path.dirname(executable), '../Resources/app.asar');
+  assert.ok(!asar.listPackage(archive).some(entry => entry.includes('/node_modules/')),
+    'The packaged renderer already contains its bundled libraries; runtime node_modules must be excluded');
+  check('Package excludes unused runtime node_modules');
+  const voices = (await readdir(path.join(root, 'public/assets/audio/voice'))).filter(name => name.endsWith('.wav'));
+  assert.equal(voices.length, 45);
+  for (const relative of [...voices.map(name => `audio/voice/${name}`),
+    'demos/carrot-pull-demo.mp4', 'demos/berry-kick-demo.mp4']) {
+    const source = await readFile(path.join(root, 'public/assets', relative));
+    assert.ok(source.equals(asar.extractFile(archive, `dist/assets/${relative}`)), `Packaged asset mismatch: ${relative}`);
+  }
+  check('All 45 narration WAVs and both demo videos byte-match the current source assets');
   application = await electron.launch({ executablePath: executable, env: environment, args: [
     `--user-data-dir=${profile}`, '--use-fake-device-for-media-stream',
   ], timeout: 30000 });

@@ -13,6 +13,7 @@ import { TRACKING_MODE_LABEL } from '../vision/trackingMode';
 export interface MotionCaptureEvents {
   onFrame?: (frame: PoseFrame, pose: PoseSnapshot, profile: CalibrationProfile) => void;
   onReset?: () => void;
+  onCameraFailed?: () => void;
   onReferenceReset?: () => void;
   onStatus?: (status: MotionInputStatus) => void;
   isContinuousPreview?: () => boolean;
@@ -285,6 +286,7 @@ export class MotionInputController implements MotionInput {
     this.panel.hidden = false;
     this.controls.hidden = true;
     this.cameraButton.disabled = false;
+    this.capture.onCameraFailed?.();
     this.setupMessage('未能開啟鏡頭', error instanceof Error ? error.message : '你可以檢查瀏覽器權限，或者暫時使用鍵盤操作。');
   }
 

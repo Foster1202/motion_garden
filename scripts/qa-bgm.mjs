@@ -434,7 +434,7 @@ async function journeyRun() {
   assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '120');
   assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
   const arrivalGain = startsFor(ending, 'starlit-arrival')[0].channelGain;
-  const ducked = await poll(audio, stats => startsFor(stats, 'carrot-complete').length === 1
+  const ducked = await poll(audio, stats => startsFor(stats, 'home-complete').length === 1
     && stats.changes.some(change => change.gain === arrivalGain && Math.abs(change.value - .075) < .00001),
   'result speech ducks music');
   assert.ok(ducked.active.some(event => event.id === 'starlit-arrival'));

@@ -1,13 +1,12 @@
-import berryDemo from '../../../assets/berry-kick-demo.mp4?url';
-import carrotDemo from '../../../assets/carrot-pull-demo.mp4?url';
 import { GameIntroVideo } from './GameIntroVideo';
 import { appleIcon, carrotIcon, homeIcon, sproutIcon } from './Overlay';
 
 type IntroMedia = { icon: string; video?: string };
 
+const demos = `${import.meta.env.BASE_URL}assets/demos/`;
 const introMedia = {
-  carrot: { icon: carrotIcon, video: carrotDemo },
-  berry: { icon: sproutIcon, video: berryDemo },
+  carrot: { icon: carrotIcon, video: `${demos}carrot-pull-demo.mp4` },
+  berry: { icon: sproutIcon, video: `${demos}berry-kick-demo.mp4` },
   apple: { icon: appleIcon },
   home: { icon: homeIcon },
 } satisfies Record<string, IntroMedia>;

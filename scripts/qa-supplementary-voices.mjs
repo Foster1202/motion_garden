@@ -373,13 +373,10 @@ try {
   await poll(audio, value => value.active.some(event => event.id === 'safety'));
   await page.waitForTimeout(150);
   assert.equal(await count('safety'), berrySafety);
-  const beforeObsoleteReady = await count('berry-ready');
+  const beforeReady = await count('berry-ready');
   await selectKeyboard('BerryKick');
-  await page.waitForTimeout(250);
-  assert.equal(await count('berry-ready'), beforeObsoleteReady);
-  // Audio-only playback verifies that explicit rest still cancels an active legacy recording.
-  await page.evaluate(async () => (await import('/src/main.ts')).game.scene.getScene('BerryKick').audio.playVoice('ready'));
   await poll(audio, value => value.active.some(event => event.id === 'berry-ready'));
+  assert.equal(await count('berry-ready'), beforeReady + 1);
   const berryRest = await count('rest');
   await pauseButton('BerryKick').click();
   await poll(() => count('rest'), value => value === berryRest + 1);
@@ -389,7 +386,7 @@ try {
   await dialog().locator('[data-action=resume]').click();
   await page.waitForTimeout(120);
   assert.equal((await audio()).active.some(event => event.id === 'rest'), false);
-  check('Berry intro shares safety once and keeps obsolete ready speech silent; explicit rest cancels an audio-only legacy fixture and Resume cancels rest');
+  check('Berry intro shares safety once and plays the new instruction once; explicit rest cancels the instruction and Resume cancels rest');
 
   // The Berry fixture supplies reliability states through its normal update method.
   await page.evaluate(async () => {

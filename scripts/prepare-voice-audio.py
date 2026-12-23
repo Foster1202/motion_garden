@@ -13,7 +13,7 @@ import wave
 REPOSITORY = Path(__file__).resolve().parents[1]
 SOURCES = REPOSITORY / 'assets' / 'audio-sources'
 OUTPUT = REPOSITORY / 'public' / 'assets' / 'audio' / 'voice'
-MANIFEST = SOURCES / 'voice-processing.json'
+MANIFEST = REPOSITORY / 'docs' / 'voice-processing.json'
 RATE = 44100
 WINDOW = 441
 FILTERS = 'highpass=f=90,lowpass=f=8500'
@@ -25,22 +25,52 @@ TRAILING_PADDING = round(0.12 * RATE)
 FADE_IN = round(0.005 * RATE)
 FADE_OUT = round(0.015 * RATE)
 CLIPS = (
-    ('carrot-ready', '慢慢踎低 幫阿兔捉住蘿蔔.m4a'),
-    ('carrot-grabbed', '捉實啦 慢慢企返起身.m4a'),
-    ('carrot-success', '成功抆到蘿蔔好叻呀.m4a'),
-    ('carrot-complete', '完成啦.m4a'),
-    ('berry-ready', '左右兩邊都可以！慢慢伸腳掂下樹幹，再收返隻腳.m4a'),
-    ('berry-success', '好叻呀！莓果跌落嚟喇.m4a'),
+    ('apple-complete', '挑戰完成，多謝你幫阿兔摘蘋果.m4a'),
+    ('apple-drop', '在抬起隻手，然後放低將蘋果放入籃.m4a'),
+    ('apple-lower', '慢慢放低隻手.m4a'),
+    ('apple-move', '跟住箭嘴慢慢移去發光嗰棵樹.m4a'),
+    ('apple-next', '我哋再摘多個蘋果啦.m4a'),
+    ('apple-raise', '輕輕抬起一隻手去到心口咁高再放低.m4a'),
+    ('apple-ready', '一齊幫阿兔摘蘋果啦，跟住箭嘴 行去發光嗰棵樹.m4a'),
+    ('apple-return', '摘到蘋果返去中間個籃度.m4a'),
+    ('apple-success', '好叻啊，蘋果入籃啦.m4a'),
     ('berry-complete', '挑戰完成.m4a'),
-    ('safety', '請保持地面清爽旁邊最好有穩固嘅凳.m4a'),
-    ('calibration-standing', '自然企直雙手放鬆保持一陣.m4a'),
+    ('berry-left', '今次去咗左邊個棵樹.m4a'),
+    ('berry-ready', '輕輕伸隻腳掂下樹幹再收返隻腳.m4a'),
+    ('berry-return', '慢慢收返隻腳企穩先.m4a'),
+    ('berry-right', '今次去咗右邊嗰棵樹.m4a'),
+    ('berry-success', '好叻啊，梅果跌咗落嚟.m4a'),
     ('calibration-bend', '舒服咁輕輕踎低唔使夾硬嚟.m4a'),
-    ('tracking-lost', '我睇唔清楚你企返鏡頭中間少少.m4a'),
-    ('rest', '休息一陣先準備好再繼續.m4a'),
-    ('retry', '慢慢嚟，準備好再試一次.m4a'),
+    ('calibration-standing', '自然企直雙手放鬆保持一陣.m4a'),
+    ('camera-failed', '鏡頭暫時開唔到，可以揀鍵盤試玩.m4a'),
+    ('carrot-complete', '完成啦.m4a'),
+    ('carrot-grabbed', '捉實啦，慢慢企返起身.m4a'),
+    ('carrot-hold', '保持住等阿兔捉實個蘿蔔.m4a'),
+    ('carrot-ready', '慢慢踎低幫阿兔捉住蘿蔔.m4a'),
+    ('carrot-stand', '慢慢企直，繼續爭少少就得啦.m4a'),
+    ('carrot-success', '成功掹到蘿蔔好叻呀.m4a'),
+    ('comfort', '唔洗急，慢慢嚟，攰就休息一陣.m4a'),
+    ('home-arrow', '見到箭嘴，就跟住箭嘴嘅方向，輕輕移一移.m4a'),
+    ('home-bridge', '啱啦，繼續原地踏步，過橋啦.m4a'),
+    ('home-complete', '返到屋企喇，多謝你陪阿兔行過森林.m4a'),
+    ('home-ground', '雙腳放返落地，企穩一陣先.m4a'),
+    ('home-half', '行咗一半路程喇，繼續加油呀.m4a'),
+    ('home-lantern', '嘩，又點著咗一盞燈籠喇.m4a'),
+    ('home-left', '輕輕向左移，行去木橋嗰邊.m4a'),
+    ('home-near', '好叻啊，就快返到屋企喇.m4a'),
+    ('home-ready', '天就黑啦！跟住螢火蟲，陪阿兔返屋企啦.m4a'),
+    ('home-right', '輕輕向右移，行去木橋嗰邊.m4a'),
+    ('home-step', '左右腳輪流輕輕抬起，再放低，原地踏步就得喇.m4a'),
+    ('knees', '俾鏡頭睇清楚你對膝頭呀.m4a'),
     ('next-carrot', '下一棵蘿蔔準備好啦.m4a'),
+    ('rest', '休息一陣先準備好再繼續.m4a'),
+    ('resume', '準備好未呀，我哋繼續啦.m4a'),
+    ('retry', '慢慢嚟，準備好再試一次.m4a'),
+    ('safety', '請保持地面清爽旁邊最好有穩固嘅凳.m4a'),
+    ('ten-seconds', '仲有十秒，慢慢喇.m4a'),
+    ('tracking-lost', '我睇唔清楚你企返鏡頭中間少少.m4a'),
+    ('wrist', '俾鏡頭睇到你隻手腕呀.m4a'),
 )
-RESERVE = '好叻呀.m4a'
 
 
 def run_ffmpeg(arguments, data=None):
@@ -157,8 +187,11 @@ def prepare(samples):
     normalization_gain = min(wanted_gain, MAX_GAIN_DB)
     scale = min(10 ** (normalization_gain / 20), PEAK_LIMIT / peak,
                 PEAK_LIMIT / (10 ** (true_peak / 20)))
-    output = [value * scale * min(1.0, index / FADE_IN, (len(trimmed) - 1 - index) / FADE_OUT)
-              for index, value in enumerate(trimmed)]
+    # Fade the recorded edges before padding to avoid clicks at the silence boundary.
+    output = [0.0] * added_leading
+    output.extend(samples[i] * scale * min(1.0, (i - start) / FADE_IN, (end - 1 - i) / FADE_OUT)
+                  for i in range(start, end))
+    output.extend([0.0] * added_trailing)
     return output, {
         'filters': FILTERS, 'spectral_denoise': False,
         'denoise_reason': 'No stationary noise was established by the level/edge analysis. Natural consonants and breaths are retained.',
@@ -187,12 +220,12 @@ def write_wave(path, samples):
 
 
 def main():
-    source_paths = [SOURCES / name for _, name in CLIPS] + [SOURCES / RESERVE]
+    source_paths = [SOURCES / name for _, name in CLIPS]
     source_hashes = {path: digest(path) for path in source_paths}
     version = subprocess.check_output(['ffmpeg', '-version'], text=True).splitlines()[0]
     manifest = {
-        'schema_version': 1, 'locale': 'yue-HK',
-        'provenance': 'User-supplied recordings authorized for Motion Garden integration on 2026-11-20.',
+        'schema_version': 2, 'locale': 'yue-HK',
+        'provenance': 'User-supplied recordings authorized for Motion Garden integration on 2026-11-20 and 2026-12-23.',
         'content_labels_basis': 'Source filenames supplied by the user. No independent audition or speech transcription was performed.',
         'toolchain': {'ffmpeg': version, 'python': '.'.join(map(str, sys.version_info[:3]))},
         'settings': {'sample_rate_hz': RATE, 'channels': 1, 'pcm_bits': 16,
@@ -200,7 +233,7 @@ def main():
                      'sample_and_true_peak_limit_linear': PEAK_LIMIT, 'max_duration_seconds': 6,
                      'filters': FILTERS, 'spectral_denoise': False},
         'measurement_notes': 'RMS and sample peak use decoded mono PCM. Quiet-window P10 and active-window RMS are signal-level estimates, not verified room-noise or speech labels. Values below -120 dBFS are reported as -120. LUFS and true peak use FFmpeg loudnorm analysis only.',
-        'clips': [], 'reserves': [],
+        'clips': [],
     }
     with tempfile.TemporaryDirectory(prefix='.voice-prepare-', dir=OUTPUT.parent) as temporary:
         staging = Path(temporary)
@@ -220,12 +253,6 @@ def main():
                 'output': {'path': str(target.relative_to(REPOSITORY)), 'sha256': digest(staged),
                            'bytes': staged.stat().st_size, 'metrics': metrics},
             })
-        reserve = SOURCES / RESERVE
-        manifest['reserves'].append({
-            'id': 'praise', 'label': reserve.stem, 'status': 'source-reserve',
-            'reason': 'Generic praise duplicates wording already present in both selected success recordings.',
-            'source': source_record(reserve, decode(reserve)), 'output': None,
-        })
         if any(digest(path) != expected for path, expected in source_hashes.items()):
             raise ValueError('A source recording changed during preparation')
         staged_manifest = staging / MANIFEST.name

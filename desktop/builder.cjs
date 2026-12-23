@@ -2,7 +2,7 @@ module.exports = {
   appId: 'com.motiongarden.game',
   productName: '動態花園',
   directories: { app: '.desktop-stage', output: 'release', buildResources: 'desktop' },
-  files: ['dist/**/*', 'desktop/*.cjs', 'package.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md'],
+  files: ['dist/**/*', 'desktop/*.cjs', 'package.json', 'LICENSE', 'THIRD_PARTY_NOTICES.md', '!**/node_modules/**'],
   extraResources: [
     { from: 'node_modules/electron/dist/LICENSE', to: 'licenses/Electron-LICENSE' },
     { from: 'node_modules/electron/dist/LICENSES.chromium.html', to: 'licenses/LICENSES.chromium.html' },

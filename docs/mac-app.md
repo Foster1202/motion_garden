@@ -1,6 +1,6 @@
 # Mac 本地應用
 
-2026-12-23，第一版本機試用。遊戲核心仍為原有 Vite／Phaser／Three.js／MediaPipe；Mac 外殼獨立位於 `desktop/`，未把 Electron API 加入遊戲程式，方便日後另用 Capacitor 適配 Android。
+2026-12-23，本機整合試用版，包含遠端配音／影片路徑更新、備用 Blender 模型及已提交的 V1 測試夾具。遊戲核心仍為原有 Vite／Phaser／Three.js／MediaPipe；Mac 外殼獨立位於 `desktop/`，未把 Electron API 加入遊戲程式，方便日後另用 Capacitor 適配 Android。
 
 ## 開啟
 
@@ -39,10 +39,10 @@ MediaPipe SDK 曾嘗試連線至其可選 log 端點；CSP 與桌面網路邊界
 
 ## 驗證範圍與限制
 
-`tests/DesktopResources.test.ts` 驗證本地來源、路徑穿越／符號連結、MIME、HEAD、Range、CSP 和僅 video 的相機政策。原生 QA 使用實際打包 `.app`，覆蓋四個遊戲的鍵盤入口／返回、設定保存、音視頻解碼、兩套 GLB、本地真實 MediaPipe 推理、退出鏡頭時釋放 track、拒絕麥克風、阻止外連和原生全螢幕。
+`tests/DesktopResources.test.ts` 驗證本地來源、路徑穿越／符號連結、MIME、HEAD、Range、CSP 和僅 video 的相機政策。整合版原生 QA 的 16 項檢查使用實際打包 `.app`，覆蓋四個遊戲的鍵盤入口／返回、設定保存、音視頻解碼、兩套 GLB、本地真實 MediaPipe 推理、退出鏡頭時釋放 track、拒絕麥克風、阻止外連和原生全螢幕。
 
 自動化使用 Chromium 虛擬攝像頭，專用旗標只在此時跳過實體 macOS TCC 申請。它不驗證真人動作、實體相機或系統授權提示。首次真人試用需由玩家在 macOS 上自行允許相機。
 
-完整單元測試仍有既存缺少 V1 比較模型的失敗。新增工具的 `npm audit` 亦有開發依賴告警（包含既存 Vite 和打包工具間接依賴）；未進行跨範圍的強制升級。打包的遊戲不包含建置機的 `node_modules`。公開分發前仍需處理工具鏈／授權審查、正式簽名與公證。
+整合後完整單元測試 526/526 通過；V1 比較模型改用已提交的 `tests/fixtures/rabbit_realtime_v1.glb`，不再依賴忽略的本機備份。新增工具的 `npm audit` 亦有開發依賴告警（包含既存 Vite 和打包工具間接依賴）；未進行跨範圍的強制升級。打包設定明確排除 `node_modules`，原生 QA 直接檢查 ASAR 內容，並比對全部 45 段配音及兩段示範影片與來源檔完全一致。這修正了早期包仍由打包器自動帶入多餘 npm 套件的問題。公開分發前仍需處理工具鏈／授權審查、正式簽名與公證。
 
 本次依使用者要求只交付本地版本，不推送 GitHub。驗證結果和證據見 `AGENTS.md` 本次交接。

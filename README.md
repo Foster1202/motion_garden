@@ -1,12 +1,62 @@
 # 動態花園：阿兔 AI 小教練
 
-Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案，沿用既有3D兔子／mocap整合，目前支援鏡頭自動動作設定、連續 3D 同步與手動設置。
+Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。目前提供 Apple Silicon Mac 本地試用版，雙擊應用圖標即可進入四個遊戲；保留網頁開發入口。遊戲支援鏡頭動作辨識、個人動作設定、連續 3D 兔子同步及鍵盤測試。
 
-Carrot Pull 支援單一鏡頭或鍵盤測試。鏡頭模式按當次個人範圍辨識站立、淺屈膝及 tracking 狀態。「AI 小教練」是專案名稱，這些角度只用作遊戲控制訊號。
+拔蘿蔔的鏡頭模式按當次個人範圍辨識站立、淺屈膝及 tracking 狀態。「AI 小教練」是專案名稱，這些角度只用作遊戲控制訊號。
 
 ## 協作與授權
 
-所有 agent／task 先閱讀並持續更新 [AGENTS.md](AGENTS.md)；完成改動後以簡潔 commit 訊息提交並 push 到 GitHub。軟體採 PolyForm Noncommercial 1.0.0；原創美術及文檔採 CC BY-NC 4.0，見 [授權條款](LICENSE)與[第三方聲明](THIRD_PARTY_NOTICES.md)。
+所有 agent／task 先閱讀並持續更新 [AGENTS.md](AGENTS.md)；完成改動後依工作協議提交；若任務明確要求僅本地交付，保留本地 commit，暫不 push 到 GitHub。軟體採 PolyForm Noncommercial 1.0.0；原創美術及文檔採 CC BY-NC 4.0，見 [授權條款](LICENSE)與[第三方聲明](THIRD_PARTY_NOTICES.md)。
+
+## Mac 本地應用
+
+目前為 **Apple Silicon（arm64）本機試用版**。已有應用時，在 Finder 雙擊以下檔案即可，毋須安裝 Node.js、啟動 Vite 或開啟瀏覽器：
+
+```text
+release/mac-arm64/動態花園.app
+```
+
+亦可在專案目錄執行：
+
+```sh
+open "release/mac-arm64/動態花園.app"
+```
+
+`.app` 可整個複製到自己的「應用程式」資料夾。`release/` 是本機產物，Git 不追蹤；新 clone 需先按下方步驟構建，才會有此檔案。
+
+### 使用與相機
+
+- 四個遊戲、3D 模型、音訊、示範影片及 MediaPipe 識別資源均隨應用打包，可離線使用。
+- 選單「顯示 → 進入／離開全螢幕」切換原生全螢幕；`Command-Q` 結束應用。關閉視窗後，可從 Dock 重新開啟。
+- 選遊戲後按「開啟鏡頭」才申請攝像頭，首次使用需在 macOS 提示中允許。應用不申請麥克風權限。
+- 若曾拒絕相機，使用「動態花園 → 相機權限設定…」前往系統設定，更改後重新啟動應用。
+- 應用設置獨立保存，與 Chrome／網頁版分開。離開鏡頭遊戲、關閉視窗或退出應用會釋放攝像頭；暫停沿用保留已授權 stream 的行為。
+
+### 從原始碼構建
+
+需要 macOS、Node.js **22.12 或以上**及 npm。首次安裝依賴／Electron runtime 需要網路；構建後的遊戲不依賴開發伺服器。
+
+```sh
+npm ci
+npm run sync:assets
+npm run desktop:mac
+```
+
+| 指令 | 用途 |
+| --- | --- |
+| `npm run desktop:start` | 構建遊戲並啟動本地 Electron 開發版 |
+| `npm run desktop:mac` | 構建 Apple Silicon `.app`，輸出到 `release/mac-arm64/` |
+| `npm run qa:desktop-app` | 驗證已打包的 `.app`；先完成 `desktop:mac` |
+
+### 目前驗證與限制
+
+2026-12-23 整合版已合併遠端配音更新與備用模型提交（`7252c2d`、`2fe936e`），保留 Mac 外殼。收錄 **45 段粵語配音**，兩段示範影片使用 `public/assets/demos/`；`Bunny.blend` 僅備存，沒有切換遊戲角色。
+
+整合後類型檢查、生產構建及 **526/526 單元測試通過**。歷史 V1 比較模型已隨測試夾具提交，先前缺檔問題已解決。**16 項原生應用檢查通過**，另核對包內全部配音與影片，確認不含多餘 `node_modules`，再檢查四遊戲鍵盤入口／操作／返回、離線音視頻、本地 MediaPipe 虛擬相機推理、設定保存、攝像頭釋放、麥克風拒絕、外連阻擋與全螢幕。
+
+此包採本機 ad-hoc 簽名，**尚未 Developer ID 簽名或 Apple 公證**。實體內置／USB 攝像頭、macOS 首次相機授權提示及真人動作尚待驗收；虛擬攝像頭結果不代表真人測試。Intel Mac、Windows 和 Android 本次未打包或驗證。現有 `.app` 的最低系統宣告為 macOS 13，實際測試環境為本機 macOS 27.3.1。
+
+目前整合版仍只保存在本地，暫不推送 GitHub。[完整使用、架構及重建說明](docs/mac-app.md)
 
 ## 選擇玩法
 
@@ -21,7 +71,7 @@ Carrot Pull 支援單一鏡頭或鍵盤測試。鏡頭模式按當次個人範�
 
 莓果首次開局先試玩一次。跟箭嘴行到發光的樹旁，輕輕伸腳碰腳印，再收腳。教學不計時、不加分，可隨時跳過。此瀏覽器會記住已完成或跳過教學。
 
-## 安裝與啟動
+## 網頁開發與驗證
 
 需要 Node.js 22.12 或以上及 npm。
 
@@ -64,10 +114,6 @@ npm run preview
 
 拔蘿蔔 Camera mode 以當次個人站立／舒服屈膝基準計算動作範圍。請按自己舒服幅度活動，未能完成設定可重試或使用鍵盤。莓果大豐收在自然站立時自動建立伸腳參考。腳踝出框後可使用可見大腿控制同側兔腿。
 
-## Mac 本地應用
-
-可用 `npm run desktop:mac` 產生 Apple Silicon Mac 試用版，雙擊 `release/mac-arm64/動態花園.app` 直接進入獨立遊戲視窗。所有遊戲和識別資源隨應用打包。`npm run desktop:start` 可先啟動本地桌面開發版；`npm run qa:desktop-app` 驗證實際 `.app`。此版尚未 Apple 公證，實體攝像頭與 USB 設備需真人驗收。[使用及重建說明](docs/mac-app.md)
-
 ## 摘蘋果
 
 首頁「開始遊戲」→「摘蘋果」。矮樹冠和可採摘蘋果位於阿兔抬手可及的葉片區，沒有額外向下伸展的裸枝。跟住方向提示移到有金邊呼吸效果的樹下。樹下的細黃圈標示可採摘的左右範圍。輕輕抬手到胸口附近，再放低。採摘後細黃圈會轉到籃子，樹冠變暗，阿兔手上的蘋果和籃子會更突出。跟隨畫面提示，入圈後再做一次手勢。簡易模式只需回到籃子旁並保持至少一隻手腕可見。兩種模式都在蘋果落入籃子時才計分。入籃後會揀下一棵樹，同一方向最多連續三次。到時結算以入籃數量為準。
@@ -98,14 +144,20 @@ QA_URL=http://127.0.0.1:5173/ npm run qa:rabbit-home
 
 ## 音效、配音與 BGM
 
-首頁「設置」可獨立儲存音效、語音與 BGM 的開關和音量。三項預設開啟，音效 60%、語音 80%、BGM 25%。「BGM 音樂試聽」提供主頁及四個遊戲的原創曲目。按鈕、抓握／拔出蘿蔔、莓果收穫及蘋果採摘／入籃有柔和音效。遊戲完成時共用 2.8 秒的 CC0 真人歡呼伴掌聲。暫停、追蹤中斷、重玩及退出會清理相應播放。收錄十四段粵語配音，涵蓋安全、動作設定、追蹤提醒、暫停、重試、下一棵蘿蔔、活動引導、成功鼓勵及完成提示。莓果開局以文字說明隨機目標玩法，收集鼓勵語會讓正在播放的配音先播完。語音期間降低音效及 BGM 音量。阿兔回家的鋼琴底軌會隨連續踏步、休息及路程階段加入同步分軌，並為燈籠、過橋與到家播放短樂句。[整合方式與驗證](docs/audio-system.md) [音效來源與授權](THIRD_PARTY_NOTICES.md#audio-asset-provenance)
+首頁「設置」可獨立儲存音效、語音與 BGM 的開關和音量。三項預設開啟，音效 60%、語音 80%、BGM 25%。「BGM 音樂試聽」提供主頁及四個遊戲的原創曲目。按鈕、抓握／拔出蘿蔔、莓果收穫及蘋果採摘／入籃有柔和音效。遊戲完成時共用 2.8 秒的 CC0 真人歡呼伴掌聲。暫停、追蹤中斷、重玩及退出會清理相應播放。收錄 45 段粵語配音，涵蓋安全、動作設定、追蹤提醒、暫停、重試、下一棵蘿蔔、活動引導、成功鼓勵及完成提示。莓果開局提示伸腳及收腳，蘋果與阿兔回家各有專屬引導及結算配音，收集鼓勵語會讓正在播放的配音先播完。語音期間降低音效及 BGM 音量。阿兔回家的鋼琴底軌會隨連續踏步、休息及路程階段加入同步分軌，並為燈籠、過橋與到家播放短樂句。[整合方式與驗證](docs/audio-system.md) [音效來源與授權](THIRD_PARTY_NOTICES.md#audio-asset-provenance)
+
+### 本機素材收件區
+
+專案根目錄的 `assets/` 只供本機交收原始檔，Git 忽略整個目錄。錄音放在 `assets/audio-sources/`，圖片和影片也可放在收件區。請自行備份原檔，其他協作者首次更新前也請先備份舊版已追蹤的檔案。遊戲讀取 `public/assets/audio/voice/` 的 WAV 及 `public/assets/demos/` 的兩段示範影片。安裝、測試與構建均可直接使用已提交的成品。[配音流程](docs/audio-system.md#加入配音)
+
+`model/assets/` 與 `model/dist/` 包含美術製作、模型匯出與 `npm run sync:assets` 的必要輸入，仍由 Git 管理。
 
 ## 桌面畫面、瀏覽器與權限
 
 目標畫面為桌面、橫向顯示器或電視的 16:9。1600×900 邏輯畫面隨窗口等比縮放。標準模式的莓果角色、蘋果果園及回家場景以對應的完整邏輯尺寸繪製，避免先縮小再放大造成清晰度落差；低效能模式保留原有降採樣。遊戲說明與示範影片在較小的桌面窗口也保持並排，示範影片保留原有 9:16 比例。
 
 
-鏡頭需要 **HTTPS 或 localhost** secure context，以及 `navigator.mediaDevices.getUserMedia`。目前 QA 使用 macOS Chrome；Safari、Firefox、實體 Raspberry Pi 及真人 webcam 流程仍需各自驗證。非 localhost 的純 HTTP LAN 網址不能假定可用鏡頭。
+網頁版鏡頭需要 **HTTPS 或 localhost** secure context，以及 `navigator.mediaDevices.getUserMedia`；Mac 應用使用自己的本地安全來源 `garden://game/`。目前 QA 使用 macOS Chrome；Safari、Firefox、實體 Raspberry Pi 及真人 webcam 流程仍需各自驗證。非 localhost 的純 HTTP LAN 網址不能假定可用鏡頭。
 
 只有 video 權限，`audio:false`，不申請麥克風。前置鏡頭理想輸入為標準模式 **640×360**、低效能模式 **320×240**，兩者的實際尺寸由瀏覽器和相機協商。權限拒絕、沒有相機、相機忙碌、不安全環境、瀏覽器不支援及模型失敗均顯示香港繁體中文提示並保留鍵盤選項。可在瀏覽器網站權限設定重新允許鏡頭後重試。
 
