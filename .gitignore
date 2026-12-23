@@ -1,6 +1,8 @@
 # Dependencies and app build output
 node_modules/
 /dist/
+/.desktop-stage/
+/release/
 .vite/
 coverage/
 .nyc_output/

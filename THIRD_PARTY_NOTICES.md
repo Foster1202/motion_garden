@@ -6,6 +6,10 @@ The root [LICENSE](LICENSE) covers original project software, artwork and docume
 
 Third-party packages, MediaPipe models/WASM, and any externally sourced material retain their own licenses. This repository license does not relicense them or claim ownership of them. See [package-lock.json](package-lock.json) and [the MediaPipe manifest](public/mediapipe/manifest.json) for dependency/source provenance. A complete redistribution notice audit remains a release task.
 
+## macOS desktop runtime
+
+The local Mac application bundles Electron 45.8.2 (MIT) and its Chromium/Node.js dependencies. Electron's `LICENSE` and `LICENSES.chromium.html` are retained in the application distribution. See [Electron licensing](https://github.com/electron/electron/blob/main/LICENSE). `electron-builder` is a build-time dependency and is not included as a runtime npm dependency in the application. Original project `LICENSE` and this notice are included in `app.asar`. The existing complete redistribution/license-audit limitation above still applies before public release.
+
 ## Audio asset provenance
 
 Updated 2026-12-01.
