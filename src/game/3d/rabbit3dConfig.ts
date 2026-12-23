@@ -143,12 +143,12 @@ export function rabbitRigProfile(model: Object3D): {
 export function rabbitPreviewModelUrl(baseUrl: string, search = ''): string {
   const version = new URLSearchParams(search).get('rabbitRig');
   const file = version === 'v2' ? 'rabbit_realtime.glb'
-    : version === 'v3' ? 'rabbit_realtime_v3.glb' : 'rabbit_carrot.glb';
+    : version === 'v3' ? 'rabbit_realtime_v3.glb' : 'rabbit_rounded.glb';
   return `${baseUrl.replace(/\/?$/, '/')}assets/rabbit3d/${file}`;
 }
 
 export const RABBIT_3D_CONFIG = {
-  modelUrl: '/assets/rabbit3d/rabbit_realtime.glb',
+  modelUrl: '/assets/rabbit3d/rabbit_rounded.glb',
   logicalWorld: { width: 1600, height: 900 },
   foot: { x: 894, y: 681 },
   socketOffset: 1.5,

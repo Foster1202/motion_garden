@@ -159,9 +159,9 @@ Preview 用 CSS 鏡像；骨架 canvas 亦作相同 visual mirror。模型讀取
 
 開發預覽、骨骼角度與此次修復詳見 [Task 4B 文檔](docs/task-4b-motion-retargeting.md)。
 
-拔蘿蔔 3D 遊戲與預覽預設載入 `rabbit_carrot.glb`。手臂直接取自莓果大豐收的 V2 網格、原肩部靜姿和材質，與 V3 身體及腿部合用。整段手臂由肩骨帶動，手骨保留原握點。相機預覽由 CSS 鏡像，姿勢使用人體解剖左右，直接對應兔子的同名肩骨。側抬與前抬使用肩到肘的方向，手腕遮擋不影響這條手臂的有效肩部訊號。
+四個遊戲的正式 3D 阿兔已改用[圓潤版本](docs/rounded-rabbit.md)：肩部提高並接回身體，頭、耳朵、手端和腳掌更飽滿。拔蘿蔔、摘蘋果與回家載入 `rabbit_rounded.glb`，莓果載入 `rabbit_berry_rounded.glb`。原模型保留。拔蘿蔔的基礎模型為 `rabbit_carrot.glb`。手臂直接取自莓果大豐收的 V2 網格、原肩部靜姿和材質，與 V3 身體及腿部合用。整段手臂由肩骨帶動，手骨保留原握點。相機預覽由 CSS 鏡像，姿勢使用人體解剖左右，直接對應兔子的同名肩骨。側抬與前抬使用肩到肘的方向，手腕遮擋不影響這條手臂的有效肩部訊號。
 
-以 `python3 model/scripts/build_carrot_rabbit_glb.py` 從現有兩個 GLB 重建拔蘿蔔模型，再執行 `npm run sync:assets`。可用 `?rabbit3dDebug=1&mocapDebug=1&rabbitRig=v3` 查看 [Task 4C-1 的分節骨骼](docs/task-4c1-rabbit-rig-improvement.md)，或以 `rabbitRig=v2` 查看莓果大豐收的兔子模型。`npm run qa:carrot-game` 驗證預設角色與五輪拔取，`npm run qa:rig-v3` 驗證歷史分節骨骼。
+以 `python3 model/scripts/build_carrot_rabbit_glb.py` 從現有兩個 GLB 重建基礎模型，再執行 `npm run build:rabbit-rounded` 及 `npm run sync:assets`。可用 `?rabbit3dDebug=1&mocapDebug=1&rabbitRig=v3` 查看 [Task 4C-1 的分節骨骼](docs/task-4c1-rabbit-rig-improvement.md)，或以 `rabbitRig=v2` 查看莓果大豐收的兔子模型。`npm run qa:carrot-game` 驗證預設角色與五輪拔取，`npm run qa:rig-v3` 驗證歷史分節骨骼。
 
 Task 4C-2 在 V3 開發預覽加入可切換 IK／腳底接地。使用 `?rabbit3dDebug=1&mocapDebug=1` 顯示「啟用 IK」「停用 IK」及腳／手目標、殘差、限制和時間；`rabbitIK=0` 直接以 FK 開始。原地淺屈膝、側傾和小幅橫移使用固定腳底目標；超出雙腿可達範圍會限制 Root，手臂則在 V3 已驗證的肩肘組合範圍內靠近目標。`npm run qa:ik` 產生實際 Three.js FK／IK 對比、連續幀及性能結果。架構、限制與驗收見 [Task 4C-2 文檔](docs/task-4c2-realtime-ik-motion-coordination.md)。
 

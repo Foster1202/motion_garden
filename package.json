@@ -22,6 +22,7 @@
     "qa:carrot-grab": "node scripts/qa-carrot-grab.mjs",
     "qa:carrot-game": "node scripts/qa-carrot-game.mjs",
     "qa:rig-v3": "node scripts/qa-rabbit-rig-v3.mjs",
+    "build:rabbit-rounded": "python3 model/scripts/build_rounded_rabbit_glb.py",
     "build:rabbit3d": "bash model/scripts/build_rabbit_glb.sh",
     "build:carrot3d": "bash model/scripts/build_carrot_glb.sh",
     "qa:mocap": "node scripts/qa-rabbit-mocap.mjs",

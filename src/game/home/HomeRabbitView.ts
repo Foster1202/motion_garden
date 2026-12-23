@@ -107,7 +107,7 @@ export class HomeRabbitView {
   private async load() {
     let rabbit: Rabbit3D | undefined;
     try {
-      rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_carrot.glb`, this.abort.signal);
+      rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_rounded.glb`, this.abort.signal);
       if (this.destroyed) { rabbit.dispose(); return; }
       this.joints = bindJoints(rabbit);
       this.overlay = new ThreeOverlay(rabbit, () => this.releaseThree(), VIEWPORT,

@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "file": "rabbit_rounded.glb",
+      "sha256": "78cc172d799b3dcdf2398cef5712bb7eb60a1e62afe03243173c736295ee83ac",
+      "bytes": 1762536,
+      "source_sha256": "c2104a2de8eccf8cb8662a888b779fd3775d3f40619ff4c1f7c52f5ee8795c5f"
+    },
+    {
+      "file": "rabbit_berry_rounded.glb",
+      "sha256": "5d7db39f4517e1bd8084c66899fec870b598b5789a013ed865c3e38149f723b0",
+      "bytes": 1611328,
+      "source_sha256": "08c6ad9f8f3aaf127a7ee3dadd5138a9f0f05e4e9d292d3dbf0d918d41108c4b"
+    }
+  ]
+}

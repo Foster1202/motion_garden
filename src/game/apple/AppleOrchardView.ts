@@ -100,7 +100,7 @@ export class AppleOrchardView {
   async load(): Promise<boolean> {
     let rabbit: Rabbit3D | undefined;
     try {
-      rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_carrot.glb`, this.abort.signal);
+      rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_rounded.glb`, this.abort.signal);
       if (this.destroyed) { rabbit.dispose(); return false; }
       const overlay = new ThreeOverlay(rabbit, this.onFailure, VIEWPORT, {
         lowPerformance: this.lowPerformance,

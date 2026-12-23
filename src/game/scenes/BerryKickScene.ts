@@ -121,7 +121,7 @@ export class BerryKickScene extends Phaser.Scene {
   }
   private async loadRabbit(signal: AbortSignal) {
     try {
-      const rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_realtime.glb`, signal);
+      const rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_berry_rounded.glb`, signal);
       if (this.dead || signal.aborted) { rabbit.dispose(); return; }
       try { this.view = new BerryRabbitView(this, rabbit, () => this.modelFailure()); }
       catch (error) { rabbit.dispose(); throw error; }

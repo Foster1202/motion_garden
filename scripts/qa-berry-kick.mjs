@@ -460,7 +460,7 @@ try {
   await page.locator('[data-action=start]').click();
   check('Reduced motion keeps the active crown steady with the other crown hidden');
 
-  await page.route('**/rabbit_realtime.glb', route => route.abort());
+  await page.route('**/rabbit_berry_rounded.glb', route => route.abort());
   await page.locator('[data-action=berry]').click();
   await wait(value => value.failed);
   assert.match(await dialog().innerText(), /計分已停用/);

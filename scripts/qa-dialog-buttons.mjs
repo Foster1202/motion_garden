@@ -87,7 +87,7 @@ try {
   await home();
   check('Berry HUD Home works after repeated modal lifecycles');
 
-  const modelRoute = '**/assets/rabbit3d/rabbit_realtime.glb';
+  const modelRoute = '**/assets/rabbit3d/rabbit_berry_rounded.glb';
   await page.route(modelRoute, route => route.abort());
   await enter('berry');
   await dialog().locator('h2').filter({ hasText: '未能載入' }).waitFor();

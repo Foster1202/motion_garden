@@ -527,7 +527,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   assert.equal(await page.evaluate(() => window.__carrotGameStats.inferences), inferences);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.streams), 1);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.models), 1);
-  assert.equal(report.requests.filter(url => /rabbit_carrot\.glb/.test(url)).length, 1);
+  assert.equal(report.requests.filter(url => /rabbit_rounded\.glb/.test(url)).length, 1);
   assert.equal(report.requests.filter(url => /carrot_realtime\.glb/.test(url)).length, 1);
   check('Built production player completes five calibrated camera rounds and stops at 5/5 with one stream and one model load', completed);
   await page.locator('[data-action=home]').click();
@@ -1198,7 +1198,7 @@ try {
     const stats = await page.evaluate(() => ({ ...window.__carrotGameStats, timestamps: undefined }));
     assert.equal(stats.models, 1);
     assert.equal(stats.streams, 1);
-    const rabbitLoads = report.requests.filter(url => /rabbit_carrot\.glb/.test(url));
+    const rabbitLoads = report.requests.filter(url => /rabbit_rounded\.glb/.test(url));
     const carrotLoads = report.requests.filter(url => /carrot_realtime\.glb/.test(url));
     assert.equal(rabbitLoads.length, 1);
     assert.equal(carrotLoads.length, 1);

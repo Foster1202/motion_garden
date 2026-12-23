@@ -73,7 +73,8 @@ export class RabbitHandTracker {
     this.HandGripOffset = offsets;
     this.palmRadius = Math.max(...radii);
     if (!Number.isFinite(this.palmRadius) || this.palmRadius <= 0) throw new Error('Rabbit has invalid palm dimensions');
-    this.measurementSource = rabbit.rig.armControl === 'shoulder' ? 'canonical-v2 hand-weighted skin bounds'
+    this.measurementSource = rabbit.rig.armControl === 'shoulder'
+      ? String(rabbit.rig.bones.get('hand.L')!.userData.palm_measurement_source ?? 'model palm metadata')
       : measured === 2 ? 'hand-weighted skin bounds' : 'forearm-length fallback';
   }
 
