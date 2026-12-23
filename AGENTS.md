@@ -67,6 +67,8 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- `model/assets/blender/rabbit/Bunny.blend` is a reserve model source. Runtime model selection is unchanged.
+
 - Standard Berry character, Apple orchard and Rabbit Home scenery render at their full logical display dimensions; their existing low-performance sampling is retained. Apple's shortened, wider illustrated crowns contain the fruit and meet raised paws without bare downward branch overlays. Rabbit Home walks facing away, turns forward for seated rest and faces forward at arrival; the Sprite fallback follows the same facing states.
 
 - All four camera games wait for their automatic reference and a continuous 3-2-1 countdown before accepting gameplay. Keyboard starts directly. Results release camera tracks, inference and preview before replay. Rabbit Home selects either bridge lane with one sustained body shift or one arrow press.
@@ -124,6 +126,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-23 — 2026-12-23-bunny-reserve — Archive alternate rabbit model
+- Owner / agent: Codex
+- Branch / base: main / 7252c2d, fetched and confirmed parity.
+- Request / scope: Track the owner’s alternate rabbit without enabling it.
+- Changes: Added `model/assets/blender/rabbit/Bunny.blend` unchanged and documented its reserve status.
+- Validation: PASS zstd integrity, Blender header and end marker, source reference search and staged diff check. Runtime checks NOT RUN for an unused source asset.
+- Risks / blockers: Blender visual and rig evaluation deferred until selection.
+- Next action: None pending a model choice.
+- Delivery: Normal push to origin/main.
 
 ### 2026-12-23 — 2026-12-23-voice-refresh — Four-game narration and local media intake
 - Owner / agent: Codex lead with recording, Carrot/Berry and Apple/Home workers.
