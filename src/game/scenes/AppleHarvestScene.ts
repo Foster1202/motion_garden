@@ -16,6 +16,9 @@ import '../apple/appleHarvest.css';
 type ScenePhase = 'loading' | 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'paused'
   | 'camera-error' | 'art-error' | 'result';
 
+const PROMPT_DELAY = { move: 5500, raise: 850, lower: 1600, returnBasket: 450, drop: 850, nextRound: 4000 };
+type ApplePrompt = keyof typeof PROMPT_DELAY;
+
 const DIRECTION = { left: '← 左', right: '右 →' } as const;
 const KEYBOARD_CONTROLS = 'A / D 或 ← / → 移動 · 按住 Q / E 抬手，放開落手';
 
@@ -57,6 +60,10 @@ export class AppleHarvestScene extends Phaser.Scene {
   private tracking!: OrchardTracking;
   private readyCue = false;
   private safetyCue = false;
+  private introCue = false;
+  private prompt?: ApplePrompt;
+  private promptAt = 0;
+  private comfortAt = Infinity;
   private targetBadge!: HTMLElement;
   private trackingBadge!: HTMLElement;
   private effectsHost!: HTMLElement;
@@ -72,7 +79,8 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.clockStarted = this.skipDelta = this.dead = false;
     this.playerX = this.wrongUntil = this.successUntil = 0;
     this.countdown = null;
-    this.readyCue = this.safetyCue = false;
+    this.readyCue = this.safetyCue = this.introCue = false;
+    this.prompt = undefined;
     const settings = getGameSettings();
     this.round = new AppleHarvestRound(settings.appleDurationSeconds, Math.random, settings.appleEasyMode);
     this.ui = new Overlay();
@@ -185,6 +193,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     if (this.dead || this.phase === 'result' || this.phase === 'art-error') return;
     this.freeze();
     this.setPhase('camera-error');
+    tryVoiceCue(this.audio, 'cameraFailed', { allowWhilePaused: true, interrupt: true });
     this.ui.dialog(`
       <h2 id="dialog-title">鏡頭未能使用</h2><p data-apple-camera-error></p>
       <div class="dialog-actions">
@@ -220,6 +229,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.round.paused = true;
     this.source.pause();
     this.audio.pause();
+    this.prompt = undefined;
     this.tracking.hide();
   }
 
@@ -246,7 +256,9 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.round.paused = false;
     this.source.resume();
     this.audio.stopVoice('rest');
+    this.audio.stopVoice('cameraFailed');
     this.audio.resume();
+    if (this.phase === 'paused' && this.clockStarted) tryVoiceCue(this.audio, 'resume');
     this.skipDelta = true;
     this.setPhase(this.clockStarted ? 'playing' : 'camera-ready');
   }
@@ -257,7 +269,10 @@ export class AppleHarvestScene extends Phaser.Scene {
   private onVisibility = () => { if (document.hidden) this.onBlur(); };
 
   update(_time: number, delta: number) {
-    if (this.phase === 'intro' && !this.safetyCue) this.safetyCue = tryVoiceCue(this.audio, 'safety');
+    if (this.phase === 'intro') {
+      if (!this.safetyCue) this.safetyCue = tryVoiceCue(this.audio, 'safety');
+      else if (!this.introCue) this.introCue = tryVoiceCue(this.audio, 'ready');
+    }
     if (this.phase !== 'playing' && this.phase !== 'camera-ready') return;
     if (document.hidden) { this.pause(); return; }
     if (this.skipDelta) { this.skipDelta = false; return; }
@@ -282,7 +297,8 @@ export class AppleHarvestScene extends Phaser.Scene {
         }
         return;
       }
-      deltaMs = this.tracking.advance(delta, reliable) * this.time.timeScale;
+      deltaMs = this.tracking.advance(delta, reliable, sample.lateralReliable ? 'wrist' : 'trackingLost') * this.time.timeScale;
+      if (this.tracking.frozen) this.setPrompt(undefined);
       if (!deltaMs) {
         this.ui.text('[data-apple-hint]', reliable ? '企穩一陣，準備繼續。' : this.hint(sample));
         return;
@@ -303,6 +319,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     if (this.round.complete) { this.finish(); return; }
     this.updateEffects();
     this.showCountdown();
+    this.guide(sample);
   }
 
   private handleEvent(event: AppleHarvestEvent) {
@@ -322,8 +339,55 @@ export class AppleHarvestScene extends Phaser.Scene {
       case 'deposited':
         this.successUntil = this.round.elapsedMs + 1100;
         this.audio.playSfx('success');
+        tryVoiceCue(this.audio, 'success', { cooldownMs: 6000 });
         this.addEffect('berry-score-popup apple-score-popup', '🍎 +1', 1000, this.round.elapsedMs, SCORE_FRAMES);
         break;
+    }
+  }
+
+  private guide(sample: AppleHarvestSample) {
+    if (!sample.lateralReliable || (sample.left === null && sample.right === null)) return;
+    if (this.round.depositing) {
+      this.setPrompt(undefined);
+    } else if (!isInAppleZone(this.playerX, this.round.carrying ? 'basket' : this.round.target)) {
+      if (this.round.carrying) this.setPrompt('returnBasket');
+      else if (this.round.score && this.round.elapsedMs < this.successUntil + 6500) this.setPrompt('nextRound');
+      else this.setPrompt('move');
+    } else if (this.round.carrying && this.round.easyMode) {
+      this.setPrompt(undefined);
+    } else if (this.round.state === 'PICKING' || this.round.state === 'DEPOSITING' || this.round.needsLowering(sample)) {
+      this.setPrompt('lower');
+    } else {
+      this.setPrompt(this.round.carrying ? 'drop' : 'raise');
+    }
+  }
+
+  private setPrompt(id?: ApplePrompt) {
+    const now = this.round.elapsedMs;
+    if (id !== this.prompt) {
+      // Raise and drop instructions already include lowering the hand.
+      if (id !== 'lower') {
+        this.audio.stopVoice('raise');
+        this.audio.stopVoice('drop');
+      }
+      if (this.prompt && this.prompt !== 'raise' && this.prompt !== 'drop') this.audio.stopVoice(this.prompt);
+      if (id !== 'move') {
+        this.introCue = true;
+        this.audio.stopVoice('ready');
+      }
+      this.prompt = id;
+      this.promptAt = now + (id ? PROMPT_DELAY[id] : 0);
+      this.comfortAt = now + 18000;
+    }
+    if (!id || this.round.remainingMs < 3500) return;
+    if (id === 'move' && !this.round.score && !this.introCue) {
+      this.introCue = tryVoiceCue(this.audio, 'ready');
+      if (this.introCue) this.promptAt = now + 8000;
+    } else if (now >= this.promptAt) {
+      this.promptAt = tryVoiceCue(this.audio, id, { cooldownMs: 10000 }) ? Infinity : now + 250;
+    } else if (now >= this.comfortAt && id === 'move') {
+      this.comfortAt = Infinity;
+      tryVoiceCue(this.audio, 'comfort', { cooldownMs: 45000 });
     }
   }
 
@@ -374,6 +438,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     const seconds = Math.ceil(this.round.remainingMs / 1000);
     if (seconds > 10 || seconds === this.countdown) return;
     this.countdown = seconds;
+    if (seconds === 10) tryVoiceCue(this.audio, 'tenSeconds', { interrupt: true });
     const element = this.addEffect('berry-countdown-digit', String(seconds), 1100,
       this.round.durationMs - seconds * 1000, COUNTDOWN_FRAMES);
     element.dataset.appleCountdown = String(seconds);

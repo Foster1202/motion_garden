@@ -15,6 +15,8 @@ import '../home/rabbitHome.css';
 type HomePhase = 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'paused' | 'restart'
   | 'camera-error' | 'arrival' | 'result';
 
+type JourneyPrompt = 'left' | 'right' | 'bridge' | 'step' | 'comfort' | 'ground';
+
 const CAMERA_TRACKING = { full: '鏡頭追蹤正常', partial: '鏡頭追蹤膝頭', lost: '正在尋找動作' };
 const KEYBOARD_HELP = 'Q ／ E 交替踏步　← ／ → 換路';
 const ARRIVAL_REVEAL_MS = 3400;
@@ -41,6 +43,11 @@ export class RabbitHomeScene extends Phaser.Scene {
   private lostAt?: number;
   private lostCue = false;
   private standingCue = false;
+  private kneesAt = Infinity;
+  private introCue = false;
+  private arrowCue = false;
+  private prompt?: JourneyPrompt;
+  private promptAt = 0;
   private skipDelta = false;
   private dead = false;
   private hudKey = '';
@@ -49,6 +56,8 @@ export class RabbitHomeScene extends Phaser.Scene {
 
   create() {
     this.dead = this.skipDelta = this.lostCue = this.standingCue = false;
+    this.introCue = this.arrowCue = false;
+    this.prompt = undefined;
     this.lostAt = undefined;
     this.hudKey = '';
     this.arrivalAt = 0;
@@ -143,7 +152,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.ui.closeModal();
     this.setPhase('camera-starting');
     this.source.resume();
-    tryVoiceCue(this.audio, 'safety');
+    tryVoiceCue(this.audio, 'safety', { interrupt: true });
     const started = await input.startCamera(this.ui.root);
     if (started && !this.dead && input === this.source && this.phase === 'camera-starting') {
       this.setPhase('camera-ready');
@@ -154,8 +163,10 @@ export class RabbitHomeScene extends Phaser.Scene {
     if (this.dead || this.phase === 'result' || this.phase === 'arrival') return;
     this.source.pause();
     this.audio.pause();
+    this.prompt = undefined;
     this.countdown.reset();
     this.setPhase('camera-error');
+    tryVoiceCue(this.audio, 'cameraFailed', { allowWhilePaused: true, interrupt: true });
     this.ui.dialog(`
       <h2 id="dialog-title">鏡頭未能使用</h2>
       <p data-home-camera-error></p>
@@ -193,6 +204,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.standingCue = false;
     this.source.pause();
     this.audio.pause();
+    this.prompt = undefined;
     this.lostAt = undefined;
     this.lostCue = false;
     if (explicit) tryVoiceCue(this.audio, 'rest', { allowWhilePaused: true });
@@ -236,7 +248,10 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.ui.closeModal();
     this.source.resume();
     this.audio.stopVoice('rest');
+    this.audio.stopVoice('cameraFailed');
+    this.audio.stopVoice('arrow');
     this.audio.resume();
+    if (this.phase === 'paused') tryVoiceCue(this.audio, 'resume');
     this.skipDelta = true;
     this.setPhase(this.source.mode === 'camera' && !this.cameraStarted ? 'camera-ready' : 'playing');
     this.ui.focus('pause');
@@ -261,6 +276,10 @@ export class RabbitHomeScene extends Phaser.Scene {
     if (this.skipDelta) { this.skipDelta = false; return; }
     this.round.advanceTime(Math.min(delta, 100));
 
+    if (this.phase === 'intro') {
+      if (!this.introCue) this.introCue = tryVoiceCue(this.audio, 'ready');
+      else if (!this.arrowCue) this.arrowCue = tryVoiceCue(this.audio, 'arrow');
+    }
     if (this.phase === 'playing' || this.phase === 'camera-ready') {
       const sample = this.source.update();
       if (this.phase === 'camera-ready') {
@@ -284,6 +303,7 @@ export class RabbitHomeScene extends Phaser.Scene {
       }
       this.refreshHud();
       this.updateTrackingVoice();
+      if (this.phase === 'playing') this.guide();
     }
 
     this.view.update();
@@ -305,6 +325,10 @@ export class RabbitHomeScene extends Phaser.Scene {
       this.setPhase('arrival');
     } else {
       this.audio.playSfx(step.lantern || step.crossing || step.newStage ? 'success' : 'grab');
+      const { distance, end } = this.round;
+      if (distance === end / 2) tryVoiceCue(this.audio, 'half');
+      else if (distance === Math.ceil(end * .85)) tryVoiceCue(this.audio, 'near');
+      else if (step.lantern) tryVoiceCue(this.audio, 'lantern', { cooldownMs: 9000 });
     }
     this.music.step(step, this.round.stageIndex);
   }
@@ -372,14 +396,39 @@ export class RabbitHomeScene extends Phaser.Scene {
     return '原地踏步，跟住螢火蟲';
   }
 
+  private guide() {
+    const { timeMs, distance, approachingGate, lane, sinceStepMs } = this.round;
+    let id: JourneyPrompt | undefined;
+    if (this.source.mode === 'camera' && !this.source.cameraReadyForSteps) {
+      if (this.source.trackingMode !== 'lost') id = 'ground';
+    } else if (approachingGate) {
+      id = approachingGate.lane === lane ? 'bridge' : approachingGate.lane < 0 ? 'left' : 'right';
+    } else if (distance === 0) id = 'step';
+    else if (sinceStepMs >= 8000) id = 'comfort';
+
+    if (this.prompt !== id) {
+      if (this.prompt && this.prompt !== 'step' && this.prompt !== 'comfort') this.audio.stopVoice(this.prompt);
+      this.prompt = id;
+      this.promptAt = timeMs + (id === 'ground' ? 1500 : 0);
+    }
+    if (!id || timeMs < this.promptAt) return;
+    const cooldownMs = id === 'comfort' ? 45000 : 8000;
+    this.promptAt = tryVoiceCue(this.audio, id, { cooldownMs }) ? Infinity : timeMs + 250;
+  }
+
   private updateTrackingVoice() {
     if (this.source.mode !== 'camera' || this.phase === 'arrival') return;
     if (this.phase === 'camera-ready') {
       if (this.source.cameraReadyForSteps) {
         if (this.standingCue) this.audio.stopVoice('calibrationStanding');
+        this.audio.stopVoice('knees');
         this.standingCue = false;
       } else if (!this.standingCue) {
         this.standingCue = tryVoiceCue(this.audio, 'calibrationStanding');
+        this.kneesAt = this.round.timeMs + 5000;
+      } else if (this.source.trackingMode === 'lost' && this.round.timeMs >= this.kneesAt) {
+        this.kneesAt = Infinity;
+        tryVoiceCue(this.audio, 'knees', { cooldownMs: 15000 });
       }
       return;
     }
@@ -391,7 +440,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     }
     this.lostAt ??= this.round.timeMs;
     if (!this.lostCue && this.round.timeMs - this.lostAt >= 1500) {
-      this.lostCue = tryVoiceCue(this.audio, 'trackingLost', { cooldownMs: 15000 });
+      this.lostCue = tryVoiceCue(this.audio, 'trackingLost', { cooldownMs: 15000, interrupt: true });
     }
   }
 

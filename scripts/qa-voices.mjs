@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const url = process.env.QA_URL ?? 'http://127.0.0.1:5182/';
@@ -182,12 +182,13 @@ try {
   assert.match(await page.locator('#game-ui').innerText(), /開始遊戲/);
   assert.equal(await page.locator('vite-error-overlay').count(), 0);
   assert.equal((await audio()).starts.filter(isVoice).length, 0);
+  const manifest = JSON.parse(await readFile(new URL('../docs/voice-processing.json', import.meta.url), 'utf8'));
   const files = await page.evaluate(async ids => Promise.all(ids.map(async id => {
     const response = await fetch(`/assets/audio/voice/${id}.wav`);
     return { id, status: response.status, bytes: (await response.arrayBuffer()).byteLength };
-  })), voiceIds);
+  })), manifest.clips.map(clip => clip.id));
   assert.ok(files.every(file => file.status === 200 && file.bytes > 44));
-  check('Page identity, meaningful home screen, no overlay or premature narration; seven recording files load', files);
+  check('Page identity, meaningful home screen, no overlay or premature narration; all shipped recordings load', files);
 
   await page.locator('[data-action=settings]').click();
   assert.equal(await page.getByRole('checkbox', { name: '語音開關', exact: true }).isChecked(), true);
@@ -327,6 +328,7 @@ try {
   assert.equal((await audio()).active.filter(isVoice).length, 0);
   assert.equal((await sceneAudio('CarrotPull')).paused, true);
   await dialog().locator('[data-action=resume]').click();
+  await poll(() => count('resume'), value => value === 1);
   await poll(() => count('carrot-ready'), value => value === beforeReplay + 2);
   await page.evaluate(async () => { window.__qaOldVoiceAudio = (await import('/src/main.ts')).game.scene.getScene('CarrotPull').audio; });
   await page.locator('[data-action=pause]').click();
@@ -349,17 +351,13 @@ try {
   });
   await dialog().locator('[data-action=keyboard]').click();
   await poll(() => sceneSnapshot('BerryKick'), value => value.active);
-  await page.waitForTimeout(250);
-  assert.equal(await count('berry-ready'), 0);
-  // Audio-only fixture retains instruction protection coverage for the registered legacy recording.
-  await page.evaluate(async () => (await import('/src/main.ts')).game.scene.getScene('BerryKick').audio.playVoice('ready'));
   await poll(audio, value => value.active.some(event => event.id === 'berry-ready'));
   await berryHit(3);
   assert.equal(await count('berry-success'), 0);
   await waitVoiceEnded('berry-ready');
   const berryIntro = (await audio()).starts.filter(event => event.id === 'berry-ready').at(-1);
   assert.equal(berryIntro.stopped, false);
-  check('Berry leaves obsolete ready narration silent; an audio-only legacy recording fixture remains uninterrupted by an accepted target hit');
+  check('Berry plays the neutral leg instruction once and preserves it through the first accepted hit');
 
   await berryHit(6);
   await poll(() => count('berry-success'), value => value === 1);
@@ -405,15 +403,11 @@ try {
   await page.waitForTimeout(120);
   assert.equal(await count('berry-ready'), beforeBerryReplay);
   await dialog().locator('[data-action=keyboard]').click();
-  await page.waitForTimeout(250);
-  assert.equal(await count('berry-ready'), beforeBerryReplay);
-  // Replay also stays silent until this explicit audio-only playback fixture.
-  await page.evaluate(async () => (await import('/src/main.ts')).game.scene.getScene('BerryKick').audio.playVoice('ready'));
   await poll(() => count('berry-ready'), value => value === beforeBerryReplay + 1);
   await page.locator('.berry-hud [data-action=home]').click();
   await homeReady();
   assert.equal((await audio()).active.filter(isVoice).length, 0);
-  check('Berry replay keeps obsolete instructions silent and Home stops an explicitly played audio-only recording fixture');
+  check('Berry replay waits for input selection and Home stops the new instruction');
 
   await page.evaluate(async () => {
     const { getGameSettings, saveGameSettings } = await import('/src/game/settings/gameSettings.ts');

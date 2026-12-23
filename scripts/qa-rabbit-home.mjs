@@ -246,6 +246,12 @@ async function keyboardRun() {
   assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
   assert.ok(await modalAction('home').isEnabled());
   await capture('result');
+  const voices = await page.evaluate(async () =>
+    (await import('/src/main.ts')).game.scene.getScene('RabbitHome').audio.snapshot().playedVoices);
+  assert.equal(voices.complete, 1);
+  assert.equal(voices.half, 1);
+  assert.equal(voices.near, 1);
+  check('Journey narration includes halfway, final approach and arrival once', voices);
   await modalAction('restart').click();
   await modal().getByRole('heading', { name: '阿兔回家', exact: true }).waitFor();
   await modalAction('keyboard').click();

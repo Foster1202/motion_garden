@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { AudioManager } from '../src/game/systems/AudioManager';
+import { readdirSync } from 'node:fs';
+import { AudioManager, type VoiceProfile } from '../src/game/systems/AudioManager';
 import { DEFAULT_GAME_SETTINGS, GAME_SETTINGS_CHANGED_EVENT, saveGameSettings } from '../src/game/settings/gameSettings';
 
 function deferred<T>() {
@@ -97,7 +98,7 @@ function audioResponse(url: string, ok = true): Response {
 
 function setupAudio(options: {
   supported?: boolean;
-  profile?: 'carrot' | 'berry';
+  profile?: VoiceProfile;
   respond?: (url: string, attempt: number) => Response | Promise<Response>;
 } = {}) {
   const descriptors = new Map<string, PropertyDescriptor | undefined>();
@@ -584,11 +585,16 @@ test('unsupported audio remains safe through the public lifecycle and optional r
 
 
 test('game profiles preload local recordings without speaking before gameplay requests', async () => {
-  for (const profile of ['carrot', 'berry'] as const) {
+  const recordings = new Set<string>();
+  const counts = { carrot: 17, berry: 14, apple: 19, home: 19 };
+  for (const profile of ['carrot', 'berry', 'apple', 'home'] as const) {
     const fixture = setupAudio({ profile });
     try {
       await fixture.audio.preload();
-      assert.equal(fixture.fetches.length, profile === 'carrot' ? 16 : 12);
+      assert.equal(fixture.fetches.length, counts[profile] + 5);
+      for (const { url } of fixture.fetches) {
+        if (url.startsWith('/assets/audio/voice/')) recordings.add(url.split('/').at(-1)!);
+      }
       assert.equal(fixture.context().sources.length, 0);
       await fixture.audio.unlock();
       fixture.audio.playVoice('ready');
@@ -599,6 +605,8 @@ test('game profiles preload local recordings without speaking before gameplay re
       assert.equal(fixture.audio.snapshot().voiceId, undefined);
     } finally { fixture.restore(); }
   }
+  assert.deepEqual([...recordings].sort(), readdirSync(new URL('../public/assets/audio/voice/', import.meta.url))
+    .filter(file => file.endsWith('.wav')).sort());
 });
 
 test('encouragement preserves pending instructions and only repeats after its actual playback cooldown', async () => {

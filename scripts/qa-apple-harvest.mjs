@@ -432,6 +432,10 @@ async function keyboardRun() {
   await holdAndRelease('q');
   assert.equal((await snapshot()).score, 4);
   await capture('06-results');
+  const voices = (await snapshot()).audio.playedVoices;
+  assert.equal(voices.tenSeconds, 1);
+  assert.equal(voices.complete, 1);
+  check('Apple speaks the ten-second reminder and the orchard result once', voices);
   report.wallElapsedMs = Date.now() - started;
   check('All ten countdown digits appeared in order; real 90-second deadline stops play and excludes the held apple', [...observed]);
 

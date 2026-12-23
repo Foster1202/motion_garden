@@ -1,7 +1,10 @@
 import { GAME_SETTINGS_CHANGED_EVENT, getGameSettings } from '../settings/gameSettings';
 
 export type VoiceId = 'ready' | 'bend' | 'grabbed' | 'stand' | 'success' | 'retry' | 'complete'
-  | 'safety' | 'calibrationStanding' | 'calibrationBend' | 'trackingLost' | 'rest' | 'nextRound';
+  | 'safety' | 'calibrationStanding' | 'calibrationBend' | 'trackingLost' | 'rest' | 'nextRound'
+  | 'cameraFailed' | 'resume' | 'comfort' | 'knees' | 'wrist' | 'tenSeconds' | 'hold'
+  | 'left' | 'right' | 'returnFoot' | 'move' | 'raise' | 'lower' | 'returnBasket' | 'drop'
+  | 'step' | 'arrow' | 'bridge' | 'lantern' | 'half' | 'near' | 'ground';
 export type SfxId = 'grab' | 'success' | 'complete' | 'click' | 'berry';
 export type AudioChannel = 'sfx' | 'voice' | 'bgm';
 export type VoiceProfile = 'carrot' | 'berry' | 'apple' | 'home';
@@ -27,14 +30,34 @@ interface SourceOptions {
   onEnd?: () => void;
 }
 
-const COMMON_VOICES = { safety: 'safety', trackingLost: 'tracking-lost', rest: 'rest', retry: 'retry' };
+const COMMON_VOICES = {
+  safety: 'safety', trackingLost: 'tracking-lost', rest: 'rest', resume: 'resume',
+  cameraFailed: 'camera-failed', comfort: 'comfort',
+};
 const PROFILE_VOICES: Record<VoiceProfile, Partial<Record<VoiceId, string>>> = {
-  carrot: { ...COMMON_VOICES, ready: 'carrot-ready', grabbed: 'carrot-grabbed', success: 'carrot-success',
-    complete: 'carrot-complete', calibrationStanding: 'calibration-standing', calibrationBend: 'calibration-bend',
-    nextRound: 'next-carrot' },
-  berry: { ...COMMON_VOICES, ready: 'berry-ready', success: 'berry-success', complete: 'berry-complete' },
-  apple: { ...COMMON_VOICES, calibrationStanding: 'calibration-standing', complete: 'berry-complete' },
-  home: { ...COMMON_VOICES, calibrationStanding: 'calibration-standing', complete: 'carrot-complete' },
+  carrot: {
+    ...COMMON_VOICES, knees: 'knees', retry: 'retry', calibrationStanding: 'calibration-standing',
+    calibrationBend: 'calibration-bend', ready: 'carrot-ready', hold: 'carrot-hold',
+    grabbed: 'carrot-grabbed', stand: 'carrot-stand', success: 'carrot-success',
+    nextRound: 'next-carrot', complete: 'carrot-complete',
+  },
+  berry: {
+    ...COMMON_VOICES, knees: 'knees', tenSeconds: 'ten-seconds', ready: 'berry-ready',
+    left: 'berry-left', right: 'berry-right', returnFoot: 'berry-return',
+    success: 'berry-success', complete: 'berry-complete',
+  },
+  apple: {
+    ...COMMON_VOICES, wrist: 'wrist', retry: 'retry', calibrationStanding: 'calibration-standing',
+    tenSeconds: 'ten-seconds', ready: 'apple-ready', move: 'apple-move', raise: 'apple-raise',
+    lower: 'apple-lower', returnBasket: 'apple-return', drop: 'apple-drop',
+    success: 'apple-success', nextRound: 'apple-next', complete: 'apple-complete',
+  },
+  home: {
+    ...COMMON_VOICES, knees: 'knees', calibrationStanding: 'calibration-standing',
+    ready: 'home-ready', step: 'home-step', arrow: 'home-arrow', left: 'home-left', right: 'home-right',
+    bridge: 'home-bridge', lantern: 'home-lantern', half: 'home-half', near: 'home-near',
+    ground: 'home-ground', complete: 'home-complete',
+  },
 };
 
 const SFX_IDS: readonly SfxId[] = ['click', 'grab', 'success', 'berry', 'complete'];

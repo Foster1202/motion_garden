@@ -9,7 +9,8 @@ import { BERRY_CONFIG as C, footInTrunk } from '../src/game/berry/berryConfig';
 
 const viewport = { x: 0, y: 0, width: 1600, height: 900 };
 async function fixture(backup = false) {
-  const bytes = readFileSync(new URL(`../model/dist/rabbit3d/${backup ? 'backup-v1/' : ''}rabbit_realtime.glb`, import.meta.url));
+  const path = backup ? './fixtures/rabbit_realtime_v1.glb' : '../model/dist/rabbit3d/rabbit_realtime.glb';
+  const bytes = readFileSync(new URL(path, import.meta.url));
   const data = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   return new Rabbit3D((await new GLTFLoader().parseAsync(data, '')).scene);
 }

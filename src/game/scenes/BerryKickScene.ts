@@ -56,6 +56,10 @@ export class BerryKickScene extends Phaser.Scene {
   private completeShown = false;
   private safetyVoicePending = true;
   private restVoiceRequest = 0;
+  private readyVoicePending = true;
+  private targetVoiceAt?: number;
+  private extendedMs = 0;
+  private idleMs = 0;
   private skipNextDelta = true;
   private feedback?: { kind: 'harvest' | 'wrong-tree' | 'started'; until: number };
   private guide!: BerryGuide;
@@ -81,6 +85,8 @@ export class BerryKickScene extends Phaser.Scene {
     this.dead = this.paused = this.failed = this.completeShown = false;
     this.safetyVoicePending = true;
     this.restVoiceRequest = 0;
+    this.readyVoicePending = true;
+    this.resetHints();
     this.skipNextDelta = true;
     this.feedback = undefined;
     this.popupIndex = 0;
@@ -172,6 +178,7 @@ export class BerryKickScene extends Phaser.Scene {
   private cameraFailed(message: string) {
     if (this.dead || this.failed || this.completeShown) return;
     this.phase = 'error';
+    this.resetHints();
     this.guide.hide();
     this.targetBadge.hidden = true;
     delete this.targetBadge.dataset.side;
@@ -179,6 +186,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.tracking.reset();
     this.round.paused = true;
     this.audio.pause();
+    tryVoiceCue(this.audio, 'cameraFailed', { allowWhilePaused: true });
     ++this.restVoiceRequest;
     this.ui.dialog(`<h2 id="dialog-title">相機暫停咗</h2><p data-camera-error></p>
       <button class="button primary" data-action="keyboard">使用鍵盤</button>
@@ -188,6 +196,7 @@ export class BerryKickScene extends Phaser.Scene {
       this.inputSource.useKeyboard();
       this.inputSource.resume();
       this.updateTrackingDiagnostics();
+      this.audio.stopVoice('cameraFailed');
       this.audio.resume();
       this.begin();
     });
@@ -211,6 +220,7 @@ export class BerryKickScene extends Phaser.Scene {
   }
   private practiceDone() {
     this.round.endPractice();
+    this.resetHints();
     practised = true;
     try { localStorage.setItem(TUTORIAL_KEY, 'yes'); }
     catch { /* Session memory still prevents repeated tutorials. */ }
@@ -275,6 +285,7 @@ export class BerryKickScene extends Phaser.Scene {
     if (this.paused || !this.canPause || this.round.complete) return;
     this.paused = this.round.paused = true; this.inputSource.pause();
     this.tracking.hide();
+    this.resetHints();
     this.updateTrackingDiagnostics(true);
     this.audio.pause();
     const audio = this.audio;
@@ -313,6 +324,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.audio.stopVoice('rest');
     this.ui.closeModal(); this.paused = this.round.paused = false; this.skipNextDelta = true; this.inputSource.resume();
     this.audio.resume();
+    if (this.active && !this.tracking.frozen) tryVoiceCue(this.audio, 'resume');
   }
   private home() { this.scene.start('Menu'); }
   update(_time: number, delta: number) {
@@ -341,7 +353,8 @@ export class BerryKickScene extends Phaser.Scene {
         }
         return;
       }
-      deltaMs = this.tracking.advance(delta, reliable) * this.time.timeScale;
+      deltaMs = this.tracking.advance(delta, reliable, sample.lateralReliable ? 'knees' : 'trackingLost') * this.time.timeScale;
+      if (this.tracking.frozen) this.resetHints();
       if (!deltaMs) {
         this.ui.text('[data-berry-hint]', reliable ? '企穩一陣，準備繼續。'
           : sample.lateralReliable ? legHint : this.cameraTrackingHint());
@@ -367,14 +380,23 @@ export class BerryKickScene extends Phaser.Scene {
     this.trees.left.updateTargetPulse(this.round.animationMs);
     this.trees.right.updateTargetPulse(this.round.animationMs);
     this.updateEffects();
+    if (hit) {
+      this.resetHints();
+      this.readyVoicePending = false;
+    }
     if (hit?.kind === 'practised') {
       this.practiceDone();
     } else if (hit?.kind === 'practice-hit') {
       this.audio.playSfx('berry');
+      tryVoiceCue(this.audio, 'returnFoot');
       this.trees[hit.side].harvest();
       this.guide.hide();
     } else if (hit?.kind === 'harvest') {
       this.audio.playSfx('berry');
+      if (hit.side !== this.round.target) {
+        this.audio.stopVoice(hit.side);
+        this.targetVoiceAt = this.round.animationMs + 3000;
+      }
       this.audio.playVoice('success', { interrupt: false, cooldownMs: 8000 });
       this.trees[hit.side].harvest();
       this.feedback = { kind: hit.kind, until: this.round.animationMs + 1400 };
@@ -384,15 +406,21 @@ export class BerryKickScene extends Phaser.Scene {
     } else if (hit?.kind === 'wrong-tree') {
       this.feedback = { kind: hit.kind, until: this.round.animationMs + 1100 };
       this.pulseTarget(true);
+      this.targetVoiceAt = this.round.animationMs;
     }
     const seconds = Math.ceil(this.round.remainingMs / 1000);
     if (seconds <= 10 && seconds < this.lastCountdown) {
       this.lastCountdown = seconds;
       this.showCountdown(seconds);
+      if (seconds === 10) tryVoiceCue(this.audio, 'tenSeconds', { interrupt: true });
     }
     this.ui.text('[data-berry-controls]', this.inputSource.mode === 'camera' ? '攝像頭體感 · 左右小幅移動，再輕輕伸腳' : 'A / D 左右移動 · Q / E 伸腳 · 放開收腳 · Esc 暫停');
     const feedback = this.feedback && this.round.animationMs < this.feedback.until ? this.feedback.kind : undefined;
     const near = Math.abs(this.view.rootX - C.tree[this.round.target]) <= C.gentleReach;
+    if (sample.reliable && !missingLeg) {
+      const extended = Math.max(sample.leftLegExtensionAmount, sample.rightLegExtensionAmount) >= C.extensionThreshold;
+      this.updateVoiceHints(deltaMs, near, extended);
+    }
     if (this.round.practice !== 'retract') this.guide.update(this.round.animationMs, near, feedback === 'wrong-tree');
     this.ui.text('[data-berry-hint]', !sample.lateralReliable ? this.cameraTrackingHint()
       : missingLeg ? legHint
@@ -403,6 +431,28 @@ export class BerryKickScene extends Phaser.Scene {
       : !sample.reliable || (near && this.round.needsRetraction) || (legs && !legs[this.round.target].reliable) ? '慢慢收返隻腳，等阿兔準備好。'
       : this.targetHint(near));
     this.drawDebug();
+  }
+  private resetHints() {
+    this.targetVoiceAt = undefined;
+    this.extendedMs = this.idleMs = 0;
+  }
+  private updateVoiceHints(deltaMs: number, near: boolean, extended: boolean) {
+    if (this.readyVoicePending) this.readyVoicePending = !tryVoiceCue(this.audio, 'ready');
+    if (this.round.remainingMs <= 10000) return;
+    if (near) this.targetVoiceAt = undefined;
+    if (this.targetVoiceAt !== undefined && this.round.animationMs >= this.targetVoiceAt) {
+      tryVoiceCue(this.audio, this.round.target, { cooldownMs: 8000 });
+      this.targetVoiceAt = undefined;
+    }
+    if (!extended) this.extendedMs = 0;
+    else if (this.extendedMs < 3000) {
+      this.extendedMs += deltaMs;
+      if (this.extendedMs >= 3000) tryVoiceCue(this.audio, 'returnFoot', { cooldownMs: 12000 });
+    }
+    if (this.idleMs < 25000) {
+      this.idleMs += deltaMs;
+      if (this.idleMs >= 25000) tryVoiceCue(this.audio, 'comfort', { cooldownMs: 30000 });
+    }
   }
   private cameraTrackingHint() {
     return this.inputSource.hasCameraReference

@@ -8,13 +8,13 @@
 
 在「設置」選「BGM 音樂試聽」可播放、暫停或切換五首曲目。暫停後播放同一首會續播。試聽音量只在該視窗生效，即使遊戲 BGM 已關閉仍可試聽。關閉視窗會停止試聽，並依已儲存的設定播放主頁音樂。初次開啟遊戲須先按鍵或點擊以啟用瀏覽器音訊。
 
-五個音效包含四個原創短音，以及 2.8 秒的真人歡呼伴掌聲完成提示。完成提示使用 jessepash 的 CC0 錄音，經裁剪、頻率處理、淡入淡出及峰值限制。來源、檔案規格與數位響度列於音效授權文檔。遊戲收錄使用者提供的十四段粵語配音。[音效授權文檔](../THIRD_PARTY_NOTICES.md#audio-asset-provenance)
+五個音效包含四個原創短音，以及 2.8 秒的真人歡呼伴掌聲完成提示。完成提示使用 jessepash 的 CC0 錄音，經裁剪、頻率處理、淡入淡出及峰值限制。來源、檔案規格與數位響度列於音效授權文檔。遊戲收錄使用者提供的 45 段粵語配音。[音效授權文檔](../THIRD_PARTY_NOTICES.md#audio-asset-provenance)
 
 ## 管理與事件
 
 每個場景持有一個 `AudioManager`。建立時預載及解碼五個音效 WAV、該遊戲的配音及場景音樂，首次可信任的 pointer／keyboard 互動會恢復 AudioContext。場景切換後可沿用瀏覽器已授予的使用者互動資格，後續互動亦可重試恢復。尚未完成解碼或解鎖的短音事件直接略過。`preload()` 可等待解碼完成，並重試先前載入失敗的音效。
 
-UI 按鈕在 `#game-ui` 內共用 capture click listener，滑鼠及鍵盤啟動均只觸發一次。拔蘿蔔在每棵首次 GRABBED 播放抓握音，Sprite 在實際 pull 回調播放收穫音，正式 3D 在 SUCCESS 轉換播放收穫音。每棵分數標記防止重入或回退重播。拔蘿蔔的初次引導等待玩家選好輸入模式、完成相機動作設定及穩定參考後播放。明確繼續／重設輸入會按當前步驟重新引導。莓果只在 `BerryKickRound` 確認目標樹命中並加三分時播放一次收集音。開局對話框以文字解釋隨機目標，原先提到兩邊都可收集的錄音保留作存檔。成功鼓勵保留正在播放的配音，與上一段成功語音至少相隔8秒。兩個遊戲在唯一完成入口清理先前聲源並播放各自的完成配音及共同掌聲。
+UI 按鈕在 `#game-ui` 內共用 capture click listener，滑鼠及鍵盤啟動均只觸發一次。拔蘿蔔在每棵首次 GRABBED 播放抓握音，Sprite 在實際 pull 回調播放收穫音，正式 3D 在 SUCCESS 轉換播放收穫音。每棵分數標記防止重入或回退重播。拔蘿蔔的初次引導等待玩家選好輸入模式、完成相機動作設定及穩定參考後播放。明確繼續／重設輸入會按當前步驟重新引導。莓果只在 `BerryKickRound` 確認目標樹命中並加三分時播放一次收集音。開局對話框以文字解釋隨機目標，配音提示輕輕伸腳再收回。成功鼓勵保留正在播放的配音，與上一段成功語音至少相隔8秒。四個遊戲都會在完成時播放共同掌聲，並在各自的結算畫面播放專屬配音。
 
 同一音效 45ms 內去重，UI 按鈕為 80ms。每次播放使用獨立 BufferSource，最多六個短音同時播放。達上限時停止最早的短音。輸出經各頻道 gain、master gain 及 compressor 到 destination。
 
@@ -24,49 +24,28 @@ UI 按鈕在 `#game-ui` 內共用 capture click listener，滑鼠及鍵盤啟動
 
 ## 收錄的粵語錄音
 
-原始 M4A 保留於 `assets/audio-sources/`。以下文案依使用者提供的檔名記錄，聲音處理只調整音頻訊號。`assets/audio-sources/voice-processing.json` 記錄每段原檔／輸出雜湊、裁剪位置、響度與處理參數。
+45 段配音包括 31 段新增提示、7 段重錄及 7 段沿用錄音。台詞按使用者提供的檔名辨認。每段原檔與成品的對應、雜湊、裁切位置、增益及響度見[處理紀錄](voice-processing.json)。
 
-| 遊戲事件 | 原始錄音檔名 | Runtime 檔名 |
-| --- | --- | --- |
-| 蘿蔔開始引導 | `慢慢踎低 幫阿兔捉住蘿蔔.m4a` | `carrot-ready.wav` |
-| 蘿蔔捉穩／起身 | `捉實啦 慢慢企返起身.m4a` | `carrot-grabbed.wav` |
-| 蘿蔔成功拔出 | `成功抆到蘿蔔好叻呀.m4a` | `carrot-success.wav` |
-| 蘿蔔五棵完成 | `完成啦.m4a` | `carrot-complete.wav` |
-| 莓果原開局玩法（存檔） | `左右兩邊都可以！慢慢伸腳掂下樹幹，再收返隻腳.m4a` | `berry-ready.wav` |
-| 莓果收集鼓勵 | `好叻呀！莓果跌落嚟喇.m4a` | `berry-success.wav` |
-| 莓果限時完成 | `挑戰完成.m4a` | `berry-complete.wav` |
-| 兩個遊戲的安全提示 | `請保持地面清爽旁邊最好有穩固嘅凳.m4a` | `safety.wav` |
-| 自然站立動作設定 | `自然企直雙手放鬆保持一陣.m4a` | `calibration-standing.wav` |
-| 舒服淺屈膝動作設定 | `舒服咁輕輕踎低唔使夾硬嚟.m4a` | `calibration-bend.wav` |
-| 持續未能追蹤人物 | `我睇唔清楚你企返鏡頭中間少少.m4a` | `tracking-lost.wav` |
-| 明確暫停／休息 | `休息一陣先準備好再繼續.m4a` | `rest.wav` |
-| 動作未保持足夠／設定失敗 | `慢慢嚟，準備好再試一次.m4a` | `retry.wav` |
-| 入籃後下一棵蘿蔔 | `下一棵蘿蔔準備好啦.m4a` | `next-carrot.wav` |
+| 場景 | 播放時機 |
+| --- | --- |
+| 共用 | 安全提示、鏡頭未能啟動時改用鍵盤的提示、持續失去追蹤、休息、繼續、長時間停留時的鼓勵 |
+| 拔蘿蔔 | 站立、屈膝設定、開始、重試、反覆過早放開後提示保持、捉穩後起身、仍未起身時提醒、成功、下一棵及完成 |
+| 莓果大豐收 | 伸腳與收腳、目標左右方向、教學命中或持續伸腳時提醒收腳、收集、限時最後十秒及完成 |
+| 摘蘋果 | 跟箭嘴移動、抬手／放手、摘到後返回籃子、入籃動作、成功、下一個、最後十秒及完成。自動入籃模式略過手動放入提示 |
+| 阿兔回家 | 介紹、箭嘴、原地踏步、雙腳落地、點燈、左右移動、過橋、半程、85% 路程及到家 |
 
-安全提示在各遊戲的輸入選擇／介紹畫面播放一次。蘿蔔的站立及屈膝動作設定按階段播放，連續取樣狀態切換共用同一階段，階段改變就取消舊提示。動作保持失敗／設定失敗會有重試提示，至少相隔8秒。非最後一棵入籃後會等候成功語音結束再說下一棵，玩家開始新一輪屈膝就取消尚未播放或仍在播放的下一棵提示。暫停、切換輸入、重新進入動作設定或失去追蹤時，會清除先前的遊戲重試／下一棵待播提示。
-
-相機模式真正丟失人物持續1.5秒才播放追蹤提醒，每次丟失只提醒一次，兩次至少相隔15秒。人物恢復時取消這句，單純等待校準或自然站立參考不會當成人物丟失。鍵盤模式沿用活動配音。
-
-`好叻呀.m4a` 保留作備選，兩個成功錄音已包含相同鼓勵詞。錄音由使用者於2026-11-20提供並指示用於專案。配音期間 SFX 乘以0.35、BGM乘以0.3，結束或取消後平滑恢復。明確暫停、失去追蹤、切換輸入、退出及重新開始都會取消當時的配音，新的遊戲事件才會播放下一句。
-
-```sh
-npm run prepare:voices
-```
-
-此命令需要 Python3 與 FFmpeg，根據原始錄音重製 `public/assets/audio/voice/` 並更新處理紀錄。實際裁剪、音量與噪音測量以紀錄檔為準。
-
-## 可補錄的語句
-
-兩個遊戲的收穫及輔助提示均有配音。鏡頭啟動失敗仍以文字提供恢復方法，可補錄「鏡頭暫時未能開啟，可以揀鍵盤試玩。」以補上這項提示。
+鏡頭模式按追蹤狀態提醒手腕或膝蓋。各場景只播放當前步驟需要的提示。快速完成動作可跳過相關提示，短鼓勵遇到其他指示時讓路。語音期間音效降至設定音量的 35%，BGM 降至 30%。切換場景或重新開始會清理舊語音。
 
 ## 加入配音
 
-將自己的錄音加入 `public/assets/audio/voice/`，在對應場景持有的 AudioManager 註冊。`registerVoice()` 回傳的 Promise 在載入嘗試完成後結束，錯誤可由 snapshot 查閱。拔蘿蔔 ready／grabbed 及兩個遊戲的 success／complete 事件由場景呼叫，其餘 ID 可用於後續說明事件。錄音應在事件發生前完成註冊，並在使用者選擇輸入模式／開始說明時播放 ready。
+1. 將原始 M4A 放到本機 `assets/audio-sources/`，每句一檔。先檢查實際音軌，確認只有 AAC 音訊才移除多餘的 `.mp4`。收件區由 Git 忽略，請另行保存原件。
+2. 在 `scripts/prepare-voice-audio.py` 的 `CLIPS` 指定錄音與輸出名稱。備齊所選原檔，用 Python 3 和 FFmpeg 執行 `npm run prepare:voices`。這會重製 `public/assets/audio/voice/` 內的 WAV 及 `docs/voice-processing.json`。一般開發、構建與測試直接使用成品。
+3. 在 `AudioManager.ts` 的 `VoiceId` 與場景對應表登記新提示，接上遊戲事件並更新測試。替換同一提示可沿用原有 ID。以下示範動態註冊。
 
 ```ts
 const audio = new AudioManager('carrot');
-await audio.registerVoice('ready', `${import.meta.env.BASE_URL}assets/audio/voice/ready.wav`);
-await audio.registerVoice('grabbed', `${import.meta.env.BASE_URL}assets/audio/voice/grabbed.wav`);
+await audio.registerVoice('ready', `${import.meta.env.BASE_URL}assets/audio/voice/carrot-ready.wav`);
+await audio.registerVoice('grabbed', `${import.meta.env.BASE_URL}assets/audio/voice/carrot-grabbed.wav`);
 audio.setVolume('voice', 0.8);
 // Run this handler from the user's start/instructions control.
 async function playInstructions() {
@@ -75,9 +54,9 @@ async function playInstructions() {
 }
 ```
 
-`VoiceId` 包含 `ready`、`bend`、`grabbed`、`stand`、`success`、`retry`、`complete`，以及 `safety`、`calibrationStanding`、`calibrationBend`、`trackingLost`、`rest`、`nextRound`。每次 `playVoice()` 取代上一句，包括仍在載入的一句。替換同一 ID 的錄音會取消舊待播句子。`stopVoice()` 可立即停止說明。暫停後舊說明會被取消，需要由新的說明事件明確播放。配音播放期間 BGM 降至其設定音量的30%、音效降至35%，配音結束／取消後平滑恢復。
+每次 `playVoice()` 取代上一句，包括仍在載入的一句。替換同一 ID 的錄音會取消舊待播句子。`stopVoice()` 可立即停止說明。暫停後舊說明會被取消，需要由新的說明事件明確播放。配音播放期間 BGM 降至其設定音量的30%、音效降至35%，配音結束／取消後平滑恢復。
 
-`playVoice(id, { interrupt: false, cooldownMs: 8000 })` 用於短鼓勵，保留正在播放或等候載入的說明，並按該ID上次實際開始的時間限制重播。被略過的鼓勵會由下一次新的事件再嘗試。`playVoice()` 回傳是否接受當次請求，載入／解碼仍以非同步完成。`allowWhilePaused: true` 只供休息、動作設定及追蹤提示跨過遊戲的邏輯暫停，仍受頁面可見性、靜音及語音開關限制。`stopVoice(id)` 可只取消該句，保留已切換的新提示。
+`playVoice(id, { interrupt: false, cooldownMs: 8000 })` 用於短鼓勵，保留正在播放或等候載入的說明，並按該ID上次實際開始的時間限制重播。被略過的鼓勵會由下一次新的事件再嘗試。`playVoice()` 回傳是否接受當次請求，載入／解碼仍以非同步完成。`allowWhilePaused: true` 供休息、鏡頭啟動失敗、動作設定及追蹤提示跨過遊戲的邏輯暫停，仍受頁面可見性、靜音及語音開關限制。`stopVoice(id)` 可只取消該句，保留已切換的新提示。
 
 ## 原創曲目與重製
 

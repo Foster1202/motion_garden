@@ -77,7 +77,9 @@ export class CarrotPullScene extends Phaser.Scene {
   private voiceInputMode: MotionInputStatus['mode'] = null;
   private trackingLostAt?: number;
   private trackingVoiceIssued = false;
-  private retryVoicePending = false;
+  private retryVoicePending?: 'retry' | 'hold';
+  private missedHold = false;
+  private idleVoiceMs = 0;
   private nextRoundVoicePending = false;
   private paused = false;
   private trackingSuspended = false;
@@ -99,7 +101,10 @@ export class CarrotPullScene extends Phaser.Scene {
     this.voiceInputMode = null;
     this.trackingLostAt = undefined;
     this.trackingVoiceIssued = false;
-    this.retryVoicePending = this.nextRoundVoicePending = false;
+    this.retryVoicePending = undefined;
+    this.idleVoiceMs = 0;
+    this.missedHold = false;
+    this.nextRoundVoicePending = false;
     this.gameplayRendering = false;
     this.model = new CarrotRound();
     this.audio = new AudioManager('carrot');
@@ -171,6 +176,9 @@ export class CarrotPullScene extends Phaser.Scene {
         this.trackingVoiceIssued = false;
         this.clearGameplayVoiceCues();
         this.rabbit3d?.resetMotionInput();
+      },
+      onCameraFailed: () => {
+        if (!this.paused) tryVoiceCue(this.audio, 'cameraFailed', { interrupt: true, allowWhilePaused: true });
       },
       onReferenceReset: () => {
         this.audio.stopVoice();
@@ -265,7 +273,10 @@ export class CarrotPullScene extends Phaser.Scene {
     this.ui.closeModal();
     this.paused = false;
     this.instructionVoicePending = true;
-    if (!this.trackingSuspended) this.audio.resume();
+    if (!this.trackingSuspended) {
+      this.audio.resume();
+      if (this.voiceInputMode) tryVoiceCue(this.audio, 'resume');
+    }
     resumeTweenClock(this.tweens);
     this.scene.resume();
     if (this.rabbit3d?.mode !== '3d' && !this.trackingSuspended) this.rabbit.resume();
@@ -290,7 +301,12 @@ export class CarrotPullScene extends Phaser.Scene {
     this.ui.root.dataset.roundState = state;
     this.rabbit3d?.setRoundState(state, this.model.progress, this.model.score);
     const retry = previous === 'BENDING' && state === 'READY';
-    if (retry) this.retryVoicePending = true;
+    this.idleVoiceMs = 0;
+    if (retry) {
+      // A normal bend lasts only 650 ms. Give the full hold tip between attempts.
+      this.retryVoicePending = this.missedHold ? 'hold' : 'retry';
+      this.missedHold = true;
+    }
     if (state === 'BENDING') this.clearGameplayVoiceCues();
     const prompts = this.rabbit3d?.isGameplay ? GAME_3D_PROMPTS : PROMPTS;
     this.ui.text('#prompt', retry ? '慢慢嚟，準備好再試一次。' : prompts[state][0]);
@@ -301,6 +317,7 @@ export class CarrotPullScene extends Phaser.Scene {
     const activeStep = ['READY', 'BENDING'].includes(state) ? 'bend' : ['GRABBED', 'RETURNING'].includes(state) ? 'stand' : 'collect';
     this.ui.root.querySelectorAll<HTMLElement>('[data-step]').forEach(el => el.classList.toggle('current', el.dataset.step === activeStep));
     if (state === 'GRABBED' && previous !== 'RETURNING' && this.grabSoundScore !== this.model.score) {
+      this.missedHold = false;
       this.grabSoundScore = this.model.score;
       this.instructionVoicePending = !tryVoiceCue(this.audio, 'grabbed', { interrupt: true });
       this.audio.playSfx('grab');
@@ -405,11 +422,20 @@ export class CarrotPullScene extends Phaser.Scene {
       }
     }
     if (this.model.state === 'READY') {
-      if (this.retryVoicePending) this.retryVoicePending = !tryVoiceCue(this.audio, 'retry', { cooldownMs: 8000 });
+      if (this.retryVoicePending && tryVoiceCue(this.audio, this.retryVoicePending, { cooldownMs: 8000 })) {
+        this.retryVoicePending = undefined;
+      }
       if (this.nextRoundVoicePending) this.nextRoundVoicePending = !tryVoiceCue(this.audio, 'nextRound');
     }
     if (!this.rabbit3d?.isGameplay && this.model.state === 'GRABBED') this.ui.text('#helper', inputStatus?.mode === 'camera' ? '慢慢企返起身，唔使急。' : PROMPTS.GRABBED[1]);
     const dt = Math.min(delta, 100);
+    const reminderAt = this.model.state === 'GRABBED' ? 6000 : 25000;
+    if (this.idleVoiceMs < reminderAt && (this.model.state === 'GRABBED' || this.model.state === 'READY')) {
+      this.idleVoiceMs += dt;
+      if (this.idleVoiceMs >= reminderAt) {
+        tryVoiceCue(this.audio, this.model.state === 'GRABBED' ? 'stand' : 'comfort', { cooldownMs: 30000 });
+      }
+    }
     const previous = this.model.state;
     this.model.update(dt, inputSample);
     if (previous !== this.model.state) this.stateChanged(previous);
@@ -419,7 +445,11 @@ export class CarrotPullScene extends Phaser.Scene {
   }
 
   private clearGameplayVoiceCues() {
-    this.retryVoicePending = this.nextRoundVoicePending = false;
+    this.retryVoicePending = undefined;
+    this.nextRoundVoicePending = false;
+    this.idleVoiceMs = 0;
+    this.audio.stopVoice('hold');
+    this.audio.stopVoice('comfort');
     this.audio.stopVoice('retry');
     this.audio.stopVoice('nextRound');
   }
@@ -447,18 +477,23 @@ export class CarrotPullScene extends Phaser.Scene {
     const lost = status.mode === 'camera' && status.cameraStatus === 'running'
       && (status.personDetected === false || status.trackingState === 'WAITING_FOR_PERSON'
         || status.trackingState === 'TRACKING_LOST');
-    if (lost) {
+    const unstable = status.mode === 'camera' && status.cameraStatus === 'running'
+      && status.personDetected && status.trackingState === 'TRACKING_UNSTABLE';
+    if (lost || unstable) {
       if (this.trackingLostAt === undefined) {
         this.clearGameplayVoiceCues();
         this.trackingLostAt = performance.now();
         this.audio.stopVoice();
       }
       if (!this.trackingVoiceIssued && performance.now() - this.trackingLostAt >= 1500) {
-        this.trackingVoiceIssued = tryVoiceCue(this.audio, 'trackingLost', { allowWhilePaused: true, cooldownMs: 15000 });
+        this.trackingVoiceIssued = tryVoiceCue(this.audio, unstable ? 'knees' : 'trackingLost', { allowWhilePaused: true, cooldownMs: 15000 });
       }
       return;
     }
-    if (this.trackingLostAt !== undefined) this.audio.stopVoice('trackingLost');
+    if (this.trackingLostAt !== undefined) {
+      this.audio.stopVoice('trackingLost');
+      this.audio.stopVoice('knees');
+    }
     this.trackingLostAt = undefined;
     this.trackingVoiceIssued = false;
     if (phase && this.calibrationVoicePending) {
