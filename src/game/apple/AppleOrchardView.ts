@@ -40,8 +40,6 @@ interface MovingApple {
   elapsed: number;
 }
 
-const TEXTURE_WIDTH = 1120;
-const TEXTURE_HEIGHT = 630;
 const VIEWPORT = { x: 0, y: 0, width: GAME_WIDTH, height: GAME_HEIGHT };
 const TAKE_SECONDS = .23;
 const HELD_SCALE = 1.55;
@@ -106,7 +104,7 @@ export class AppleOrchardView {
       if (this.destroyed) { rabbit.dispose(); return false; }
       const overlay = new ThreeOverlay(rabbit, this.onFailure, VIEWPORT, {
         lowPerformance: this.lowPerformance,
-        outputSize: { width: TEXTURE_WIDTH, height: TEXTURE_HEIGHT },
+        outputSize: this.lowPerformance ? { width: 1120, height: 630 } : { width: GAME_WIDTH, height: GAME_HEIGHT },
       });
       this.overlay = overlay;
       overlay.renderer.domElement.dataset.appleOrchard = 'true';

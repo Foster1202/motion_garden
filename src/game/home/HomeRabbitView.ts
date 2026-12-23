@@ -56,6 +56,8 @@ function bindJoints(rabbit: Rabbit3D) {
 export class HomeRabbitView {
   private readonly abort = new AbortController();
   private readonly fallback: Phaser.GameObjects.Sprite | Phaser.GameObjects.Container;
+  private readonly backFallback: Phaser.GameObjects.Container;
+  private readonly backFeet: Phaser.GameObjects.Ellipse[];
   private readonly atlas?: RabbitAnimationConfig;
   private readonly placeholder?: Rabbit;
   private readonly key = 'rabbit-home-character';
@@ -86,6 +88,19 @@ export class HomeRabbitView {
       this.fallback = this.placeholder.root;
     }
     this.fallback.setDepth(4).setScale(.76 * RABBIT_3D_CONFIG.visibleHeight / 342);
+    const cream = 0xf5edd9;
+    const edge = 0xd9d8c9;
+    const shape = (x: number, y: number, width: number, height: number) =>
+      scene.add.ellipse(x, y, width, height, cream).setStrokeStyle(2, edge);
+    this.backFeet = [shape(-30, -12, 49, 28), shape(30, -12, 49, 28)];
+    this.backFallback = scene.add.container(800, 750, [
+      ...this.backFeet,
+      shape(-53, -78, 29, 104).setAngle(9), shape(53, -78, 29, 104).setAngle(-9),
+      shape(0, -84, 102, 139),
+      shape(-29, -264, 29, 133).setAngle(-7), shape(29, -264, 29, 133).setAngle(7),
+      shape(0, -190, 151, 123),
+      scene.add.circle(0, -42, 24, 0xfffbef).setStrokeStyle(2, edge),
+    ]).setDepth(4).setScale(.76 * RABBIT_3D_CONFIG.visibleHeight / 342).setVisible(false);
     void this.load();
   }
 
@@ -138,13 +153,14 @@ export class HomeRabbitView {
     const dx = frame.x - (this.lastX ?? frame.x);
     this.lastX = frame.x;
     this.turn += (MathUtils.clamp(dx * .055, -.35, .35) - this.turn) * (1 - Math.exp(-8 * dt));
-    if (this.fallback.visible) this.updateSprite(frame, y, stride, moveFactor, activity, sit);
+    if (!this.charImage?.visible) this.updateSprite(frame, y, stride, moveFactor, activity, sit);
 
     const overlay = this.overlay;
     const joints = this.joints;
     if (!overlay || !this.charImage || !this.texture || !joints) return;
     const rabbit = overlay.rabbit;
-    rabbit.pivot.rotation.y = MathUtils.lerp(-.61 + this.turn - sit * .22, -.08, waveIn);
+    const journeyYaw = MathUtils.lerp(Math.PI + this.turn, -.22, sit);
+    rabbit.pivot.rotation.y = MathUtils.lerp(journeyYaw, -.08, waveIn);
     rabbit.pivot.scale.set(-HEIGHT_SCALE, HEIGHT_SCALE, HEIGHT_SCALE);
     rabbit.pivot.position.y = -rabbit.bounds.min.y * HEIGHT_SCALE;
     rabbit.rig.setBodyLean(stride * 3.6 * moveFactor + wave * 3, activity * 2.4 * moveFactor);
@@ -178,6 +194,11 @@ export class HomeRabbitView {
   }
 
   private updateSprite(frame: HomeRabbitFrame, y: number, stride: number, scale: number, activity: number, sit: number) {
+    const facingAway = frame.arrivedMs === null && sit < .5;
+    this.fallback.setVisible(!facingAway);
+    this.backFallback.setVisible(facingAway).setPosition(frame.x, y).setAngle(stride * 3.4 * scale);
+    this.backFeet[0].y = -12 - Math.max(0, stride) * 13 * scale;
+    this.backFeet[1].y = -12 - Math.max(0, -stride) * 13 * scale;
     const spec = this.atlas?.[frame.arrivedMs !== null ? 'celebrate' : sit > 0 ? 'bend' : 'idle'];
     if (spec && 'setTexture' in this.fallback) {
       const t = frame.arrivedMs ?? frame.timeMs;
@@ -202,6 +223,7 @@ export class HomeRabbitView {
     this.texture.refresh();
     this.charImage.setVisible(true);
     this.fallback.setVisible(false);
+    this.backFallback.setVisible(false);
     recordThreeFrame();
   }
 
@@ -223,5 +245,6 @@ export class HomeRabbitView {
     this.abort.abort();
     this.releaseThree();
     this.fallback.destroy();
+    this.backFallback.destroy();
   }
 }

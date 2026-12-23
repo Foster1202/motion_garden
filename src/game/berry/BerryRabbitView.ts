@@ -6,6 +6,7 @@ import { BERRY_CONFIG as C } from './berryConfig';
 import { getThreeRenderSize, LowPerformanceDrawGate } from '../3d/threeRenderQuality';
 import { getGameSettings } from '../settings/gameSettings';
 import { recordThreeFrame } from '../performance/performanceMetrics';
+import { GAME_WIDTH, GAME_HEIGHT } from '../layout';
 
 export class BerryRabbitView {
   readonly camera = new OrthographicCamera();
@@ -29,7 +30,9 @@ export class BerryRabbitView {
   constructor(private readonly scene: Phaser.Scene, readonly rabbit: Rabbit3D, failure: () => void) {
     const lowPerformance = getGameSettings().lowPerformanceMode;
     if (lowPerformance) this.drawGate = new LowPerformanceDrawGate();
-    const { width, height } = getThreeRenderSize({ width: 1200, height: 675 }, lowPerformance);
+    const { width, height } = getThreeRenderSize(lowPerformance
+      ? { width: 1200, height: 675 }
+      : { width: GAME_WIDTH, height: GAME_HEIGHT }, lowPerformance);
     this.renderer = new WebGLRenderer({ alpha: true, antialias: !lowPerformance, powerPreference: 'low-power' });
     try {
     this.renderer.setPixelRatio(1); this.renderer.setSize(width, height); this.renderer.setClearColor(0, 0);

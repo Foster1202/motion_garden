@@ -20,6 +20,7 @@ interface CrownMarker {
 export interface AppleTreeArt {
   root: Group;
   reachableApples: Group[];
+  crownApples: Group[];
   highAppleCount: number;
   zoneMarker: ReturnType<typeof buildZoneMarker>;
   crownMarker: CrownMarker;
@@ -33,7 +34,7 @@ interface OrchardIllustrations {
   basketFront?: HTMLImageElement;
 }
 
-const TREE_PICTURE = { x: 38, y: 178, width: 520, height: 575 };
+const TREE_PICTURE = { x: 0, y: 350, width: 640, height: 403 };
 const BASKET_PICTURE = { x: 704, y: 647, width: 192, height: 160 };
 const OUTLINE_PADDING = 14;
 
@@ -113,9 +114,22 @@ function addIllustratedTrees(trees: Record<AppleSide, AppleTreeArt>, camera: Ort
   const pad = OUTLINE_PADDING;
   const glowFrame = { x: x - pad, y: y - pad, width: width + 2 * pad, height: height + 2 * pad };
   for (const side of ['left', 'right'] as const) {
-    const { root, crownMarker } = trees[side];
+    const { root, crownMarker, crownApples, reachableApples } = trees[side];
     const mirror = side === 'right';
     addPicture(root, camera, TREE_PICTURE, 20.5, artwork, mirror);
+    const placeFruit = (apple: Group, u: number, v: number) => {
+      const screenX = x + u * width;
+      apple.position.set(((mirror ? GAME_WIDTH - screenX : screenX) - GAME_WIDTH / 2) / ORCHARD_PIXELS_PER_UNIT,
+        (GAME_HEIGHT / 2 - y - v * height) / ORCHARD_PIXELS_PER_UNIT, -18.5).applyMatrix4(camera.matrixWorld);
+      root.worldToLocal(apple.position);
+    };
+    const crownFruit = [[.24, .27], [.39, .18], [.59, .22], [.72, .34], [.32, .39],
+      [.53, .35], [.19, .47], [.67, .48], [.82, .53], [.44, .49]];
+    crownApples.forEach((apple, index) => placeFruit(apple, ...crownFruit[index] as [number, number]));
+    // A low, leafy crown meets the raised paws without bare downward-growing branches.
+    const pickingFruit = [[.10, .59], [.17, .60], [.27, .64], [.37, .56], [.47, .59], [.56, .56],
+      [.65, .60], [.74, .62], [.83, .67], [.94, .62], [.22, .53], [.78, .55]];
+    reachableApples.forEach((apple, index) => placeFruit(apple, ...pickingFruit[index] as [number, number]));
     crownMarker.edge.side = crownMarker.gold.side = FrontSide;
     crownMarker.edge.map = edgeMap;
     crownMarker.gold.map = goldMap;
@@ -399,6 +413,7 @@ function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: C
     [-.31, 2.91, -.46], [.11, 3.51, -.40], [.43, 2.48, -.43], [.44, 3.95, -1.16],
     [.87, 3.22, -.57], [1.4, 2.76, -.7],
   ];
+  const crownApples: Group[] = [];
   for (const [index, [px, py, pz]] of high.entries()) {
     const apple = apples.create();
     const x = px * (side === 'left' ? 1 : -1);
@@ -412,6 +427,7 @@ function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: C
     apple.rotation.z = Math.sin(index * 2.4) * .34;
     apple.scale.setScalar(.94 + index % 4 * .06);
     art.add(apple);
+    crownApples.push(apple);
   }
 
   const twigMaterial = paint(0xb98251);
@@ -420,13 +436,15 @@ function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: C
   const reachableApples = lowRow.map((offset, index) => {
     const y = Math.abs(offset) > 2.05 ? 1.02 : 1.08 + .115 * Math.sin(index * 2.24);
     const z = -.33 + (index % 3) * .066;
-    const twig = new Vector3(offset, y + .20, z - .07);
-    const bend = new Vector3(offset * .73, 1.52 + index % 2 * .17, -.55);
-    const start = new Vector3(sign * .24, 1.62 + Math.abs(offset) * .12, barkZ -.08);
-    taperedWood(art, wood, start, bend, .036, .025);
-    taperedWood(art, twigMaterial, bend, twig, .026, .012);
-    const leaf = ellipsoid(art, ball, lowLeaves, [twig.x + .07, twig.y + .04, twig.z + .03, .15, .047, .083]);
-    leaf.rotation.z = Math.sin(index * 2.1) * .74;
+    if (!illustrated) {
+      const twig = new Vector3(offset, y + .20, z - .07);
+      const bend = new Vector3(offset * .73, 1.52 + index % 2 * .17, -.55);
+      const start = new Vector3(sign * .24, 1.62 + Math.abs(offset) * .12, barkZ -.08);
+      taperedWood(art, wood, start, bend, .036, .025);
+      taperedWood(art, twigMaterial, bend, twig, .026, .012);
+      const leaf = ellipsoid(art, ball, lowLeaves, [twig.x + .07, twig.y + .04, twig.z + .03, .15, .047, .083]);
+      leaf.rotation.z = Math.sin(index * 2.1) * .74;
+    }
     const apple = apples.create();
     apple.position.set(offset, y, z);
     apple.rotation.z = Math.sin(index * 2.21) * .245;
@@ -434,7 +452,7 @@ function buildTree(parent: Group, side: AppleSide, ball: SphereGeometry, disk: C
     art.add(apple);
     return apple;
   });
-  return { root: art, reachableApples, highAppleCount: high.length, zoneMarker, crownMarker };
+  return { root: art, reachableApples, crownApples, highAppleCount: high.length, zoneMarker, crownMarker };
 }
 
 function buildBasket(parent: Group, disk: CircleGeometry, ring: RingGeometry, art?: OrchardIllustrations) {

@@ -67,6 +67,8 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- Standard Berry character, Apple orchard and Rabbit Home scenery render at their full logical display dimensions; their existing low-performance sampling is retained. Apple's shortened, wider illustrated crowns contain the fruit and meet raised paws without bare downward branch overlays. Rabbit Home walks facing away, turns forward for seated rest and faces forward at arrival; the Sprite fallback follows the same facing states.
+
 - All four camera games wait for their automatic reference and a continuous 3-2-1 countdown before accepting gameplay. Keyboard starts directly. Results release camera tracks, inference and preview before replay. Rabbit Home selects either bridge lane with one sustained body shift or one arrow press.
 - Berry and Apple allow 1.5 seconds of missing essential tracking before freezing game time and effects. Camera sampling continues. Three seconds of uninterrupted recovery resume the same round. At 10 seconds players may reopen the camera or go Home. Berry loading is silent about tracking loss and camera errors require an explicit keyboard or Home choice. Apple ends standing narration on reference acquisition.
 
@@ -122,6 +124,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-23 — 2026-12-23-codex-visual-consistency — Consistent rendering and natural orchard/journey visuals
+- Owner / agent: Codex lead with bounded Apple and Rabbit Home workers; lead integrated and reviewed.
+- Branch / base: `main` / `5f77aa7`; clean pre-edit fast-forward pull confirmed current.
+- Request / scope: Unify page sharpness, put Apple fruit in reachable foliage without downward bare branches, and face Rabbit Home away while walking and forward while seated. Preserve gesture/scoring rules, source assets, audio and dependencies.
+- Changes: `BerryRabbitView.ts`, `AppleOrchardView.ts` and `HomeJourneyView.ts` remove standard-mode intermediate downsampling; existing low-mode sizes remain. `AppleOrchardEnvironment.ts` lowers and widens the illustrated crown with roots fixed, positions fruit in its foliage and removes the extra downward branches in illustrated mode. Both hands retain the existing inner-edge pickup flow without avatar repositioning. `HomeRabbitView.ts` blends back-facing travel into front-facing seated rest/arrival and adds a back-facing procedural Sprite fallback. Updated `README.md` and this file.
+- Validation: PASS `npm run typecheck`, `npm run build`, `git diff --check`. FAIL `npm test`: 507/508 PASS; unchanged `RabbitProportionsProjection.test.ts` cannot open the absent historical `model/dist/rabbit3d/backup-v1/rabbit_realtime.glb`. Chrome 159 PASS `QA_URL=http://127.0.0.1:5178/ QA_OUTPUT=/private/tmp/mgv-layout npm run qa:desktop-layout` (4 selections + 12 intros), `QA_OUTPUT=/private/tmp/mgv-berry-stable npm run qa:berry` (15) and `QA_OUTPUT=/private/tmp/mgv-low npm run qa:low-performance`. Worker Chrome PASS `qa:rabbit-home` (10, full 120-step route, compact low mode, rest, arrival and replay), native yaw/WebGL-loss checks, and Apple `QA_SUITE=keyboard` (17), `QA_SUITE=camera` (13) and `QA_SUITE=camera QA_LOW_PERFORMANCE=1` (14) at `QA_URL=http://127.0.0.1:5198/`. Inspected real screenshots, including foliage and back/front views. Apple opposite-hand inner-edge source-to-palm distance 64.58 logical px. Evidence: `/private/tmp/mg-home-orientation{,-detail}/`, `/private/tmp/mg-apple-wide-{keyboard,camera,low-camera}/`. Early Berry timing/HMR attempts failed; stable-server final rerun passed. Camera fixtures are synthetic, and low-mode metrics use real MediaPipe on an empty virtual feed.
+- Risks / blockers: Full test pass is blocked by the missing historical V1 fixture. Human webcam, other browsers and target hardware NOT RUN. Standard-mode full-size drawing uses more pixels; opt-in low-mode budgets remain unchanged. Procedural orchard fallback retains its historical artwork when illustrations are unavailable.
+- Next action: None for this visual delivery. Restore the authentic V1 fixture separately if the historical proportion comparison is required.
+- Delivery: Intended normal commit and push to `origin/main`; lead verifies the delivered ref and worktree in the final response.
 
 ### 2026-12-23 — 2026-12-22-lead-gameplay-feedback — Four-game guidance and pacing
 - Owner / agent — Codex Lead with Carrot, Apple and Rabbit Home workers and independent review.

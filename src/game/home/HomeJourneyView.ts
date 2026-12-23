@@ -62,7 +62,7 @@ export class HomeJourneyView {
 
   constructor(private readonly scene: Phaser.Scene, private readonly route: RabbitHomeRound) {
     this.cottageAt = route.end + 4.6;
-    const width = this.lowPerformance ? 640 : 1120;
+    const width = this.lowPerformance ? 640 : GAME_WIDTH;
     const height = width * GAME_HEIGHT / GAME_WIDTH;
     this.texture = scene.textures.createCanvas(this.key, width, height)!;
     this.image = scene.add.image(0, 0, this.key).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
