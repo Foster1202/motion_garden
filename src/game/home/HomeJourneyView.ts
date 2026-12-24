@@ -14,6 +14,7 @@ const HORIZON = 402;
 const FEET = 720;
 const CAMERA_DEPTH = 13;
 const LANE_WIDTH = 154;
+const TUFT_SPACING = 1.68;
 const TAU = 2 * Math.PI;
 const COTTAGE_LANE = 1.53;
 const ART = ['forest', 'brook', 'stars'] as const;
@@ -159,7 +160,7 @@ export class HomeJourneyView {
       const plate = this.plates[index];
       if (!plate.naturalWidth || opacity <= 0) return false;
       ctx.globalAlpha = opacity;
-      ctx.drawImage(plate, -46 + parallax * .55, -24 + this.distance % 12 / 4, GAME_WIDTH + 92, 842);
+      ctx.drawImage(plate, -46 + parallax * .55, -24, GAME_WIDTH + 92, 842);
       ctx.globalAlpha = 1;
       return true;
     };
@@ -361,11 +362,16 @@ export class HomeJourneyView {
     };
     woodland(true);
     woodland(false);
-    const count = this.lowPerformance ? 13 : 22;
-    for (let i = count; i >= 0; i--) {
-      const at = Math.floor(this.distance - 4) + i * 1.68;
+    // Keep each row fixed on the trail until its tallest blades pass below the screen.
+    const farDepth = this.lowPerformance ? 18 : 33;
+    const firstRow = Math.ceil((this.distance - 7.2) / TUFT_SPACING);
+    const lastRow = Math.floor((this.distance + farDepth) / TUFT_SPACING);
+    for (let row = lastRow; row >= firstRow; row--) {
+      const at = row * TUFT_SPACING;
       if (this.route.gates.some(gate => Math.abs(gate.at - at) < 2.1)) continue;
-      const s = this.scale(at - this.distance);
+      const depth = at - this.distance;
+      const s = this.scale(depth);
+      ctx.globalAlpha = 1 - smooth(depth, farDepth - 5, farDepth);
       for (const side of [-1, 1]) {
         const k = at * 7 + side * 167;
         const lane = side * (1.91 + grain(k) * 1.55);
@@ -380,6 +386,7 @@ export class HomeJourneyView {
         }
       }
     }
+    ctx.globalAlpha = 1;
   }
 
   private landmarks(ctx: CanvasRenderingContext2D) {

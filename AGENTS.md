@@ -1,6 +1,6 @@
 # Motion Garden — agent handoff and working agreement
 
-Updated 2026-12-23. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
+Updated 2026-12-24. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
 
 ## Mandatory workflow
 
@@ -67,6 +67,8 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- Rabbit Goes Home projects roadside plants from fixed trail positions in both quality modes. Distant plants fade in and nearby plants scroll off screen.
+
 - `model/assets/blender/rabbit/Bunny.blend` is a reserve model source. Runtime model selection is unchanged.
 
 - Standard Berry character, Apple orchard and Rabbit Home scenery render at their full logical display dimensions; their existing low-performance sampling is retained. Apple's shortened, wider illustrated crowns contain the fruit and meet raised paws without bare downward branch overlays. Rabbit Home walks facing away, turns forward for seated rest and faces forward at arrival; the Sprite fallback follows the same facing states.
@@ -126,6 +128,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-24 — 2026-12-24-lead-home-verge — Keep roadside plants rooted during walking
+- Owner / agent: Codex Lead with independent read-only rendering review.
+- Branch / base: main / 2fe936e, clean and current after `git pull --ff-only`.
+- Request / scope: Fix grass and flower jumps in Rabbit Goes Home. Preserve gameplay and artwork.
+- Changes: `src/game/home/HomeJourneyView.ts` anchors plant rows and variation to the trail, fades in distant rows, delays near clipping and removes the backdrop's 12-step vertical reset.
+- Validation: PASS `npm run typecheck`, `npm test` (516/516), `npm run build`, `npm run qa:rabbit-home` (11 checks including 120 steps). Chrome screenshots and frame tracing over five Q/E steps showed five layout jumps before, zero after in both modes. Local evidence in `/private/tmp/mg-verge-*`.
+- Risks / blockers: None. Human webcam NOT RUN for this scenery-only change.
+- Next action: None.
+- Delivery: Normal push to origin/main.
 
 ### 2026-12-23 — 2026-12-23-bunny-reserve — Archive alternate rabbit model
 - Owner / agent: Codex
