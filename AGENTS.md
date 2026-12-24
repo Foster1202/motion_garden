@@ -67,6 +67,8 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- Rabbit Goes Home uses [curved riverbanks](docs/rabbit-home.md) for both crossings. The streams fade into view from 48 steps away and extend past both screen edges. An early lane change updates the target immediately and keeps the rabbit between the rails until it reaches the far bank.
+
 - The two rounded runtime rabbits share [clay shading and expression](docs/rounded-rabbit.md) on the existing geometry. The four games use soft ground shadows. Orchard steps follow lateral travel and fade out before Berry kicks. Home has independent foot timing, correct screen sides, a larger crop when needed, and lighting that changes with the route. Carrot's assisted bow counter-rotates the head within its existing limits and keeps the shadow at the projected soles.
 
 - Rabbit Goes Home projects roadside plants from fixed trail positions in both quality modes. Distant plants fade in and nearby plants scroll off screen.
@@ -130,6 +132,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-24 — 2026-12-24-lead-river — Continuous streams and wooden bridges
+- Owner / agent: Codex Lead with a read-only projection review.
+- Branch / base: main / 8582215, clean and current after `git pull --ff-only`.
+- Request / scope: Remove abrupt stream entry, cut ends and narrow water in Rabbit Goes Home. Preserve step rules, control timing, other games, model and audio.
+- Changes: `src/game/home/HomeRiver.ts` and `HomeJourneyView.ts` share winding banks across the water, decks, signs and vegetation. Replaced fixed endpoints and near culling with viewport coverage, distant fade and an off-screen exit. Added reflections, lilies, bank shadows and longer bridges. Covered clearance and early steering in `tests/home-river.test.ts`. Updated `docs/rabbit-home.md`.
+- Validation: PASS `npm run typecheck`, `npm test` (523/523), `npm run build`, `git diff --check`. Chrome 159 PASS `QA_URL=http://127.0.0.1:5282/ QA_CAMERA=1 QA_LONG=1 npm run qa:rabbit-home` (14 checks, all three lengths). Production port 5283 PASS keyboard 60 steps with an early turn on the first deck, both gates and four lanterns. Inspected screenshots and a 26-second gameplay capture. Isolated crossing layers at 33 depths from 40 steps ahead to 7 behind covered every column for both gates, three route lengths and both quality modes. Local evidence in `/private/tmp/mg-brook/`, preview in ignored `tmp/river-review/`.
+- Risks / blockers: No blockers. Camera test used synthetic landmarks. Human webcam NOT RUN.
+- Next action: None.
+- Delivery: Normal push to origin/main.
 
 ### 2026-12-24 — 2026-12-24-lead-rabbit-life — Clay rabbit and natural movement
 - Owner / agent: Codex Lead with independent read-only motion and gameplay reviews.

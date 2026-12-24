@@ -3,6 +3,7 @@ import type Phaser from 'phaser';
 import { LowPerformanceDrawGate } from '../3d/threeRenderQuality';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { getGameSettings } from '../settings/gameSettings';
+import { byRiver, crossingLane, drawRiver, riverBanks } from './HomeRiver';
 import { HomeRabbitView } from './HomeRabbitView';
 import {
   bird, blendColor, butterfly, cottage, family, fillPoly, grain, HOME_PALETTES, lantern, makeTree, oval, paintGlow, softLight, trail, tuft,
@@ -100,7 +101,9 @@ export class HomeJourneyView {
       if (frame.distance - this.distance < .008) this.distance = frame.distance;
     }
     const arrivalShift = arrivedMs === null ? 0 : smooth(arrivedMs, 60, 1150);
-    const laneX = MIDPOINT + frame.lane * LANE_WIDTH;
+    const crossing = frame.gates.find(gate => frame.distance >= gate.at && this.distance < gate.at + 8);
+    const lane = crossing ? crossingLane(crossing, this.distance, frame.lane) : frame.lane;
+    const laneX = MIDPOINT + lane * LANE_WIDTH;
     const goalX = mix(laneX, this.project(this.cottageAt, COTTAGE_LANE)[0] - 170, arrivalShift);
     this.x = mix(this.x, goalX, 1 - Math.exp(-dt / 105));
     const y = FEET - 28 * arrivalShift;
@@ -248,90 +251,66 @@ export class HomeJourneyView {
   }
 
   private drawBridges(ctx: CanvasRenderingContext2D) {
+    // Keep off-screen geometry below the canvas and in front of the projection pole.
+    const closest = this.distance - 7;
+    const project = (at: number, lane: number) => this.project(Math.max(closest, at), lane);
+    const scale = (at: number) => this.scale(Math.max(closest, at) - this.distance);
     for (let i = this.route.gates.length - 1; i >= 0; i--) {
       const gate = this.route.gates[i];
-      if (gate.at - this.distance > 28 || gate.at - this.distance < -6) continue;
-      const waveTime = this.reducedMotion ? 0 : this.time;
-      const near = gate.at - 1.08;
-      const far = gate.at + 1.22;
-      const riverFar: Point[] = [];
-      const riverNear: Point[] = [];
-      const bankCurve = (lane: number) => Math.sin(lane * .8 + i * 1.8) * .72
-        + Math.sin(lane * 1.47 + i) * .21;
-      for (let bank = 0; bank <= 24; bank++) {
-        const lane = -8 + bank * 2 / 3;
-        const winding = bankCurve(lane);
-        riverFar.push(this.project(far + winding, lane));
-        riverNear.push(this.project(near + winding, lane));
-      }
-      const water = ctx.createLinearGradient(0, this.project(far)[1], 0, this.project(near)[1]);
-      water.addColorStop(0, '#9cbbba');
-      water.addColorStop(.21, '#568f93');
-      water.addColorStop(.62, '#38777f');
-      water.addColorStop(1, '#b5bcab');
-      fillPoly(ctx, water, riverFar.concat(riverNear.slice().reverse()));
-      trail(ctx, '#c2d6be9c', 3.5, riverFar);
-      trail(ctx, '#b4d5c1a0', 4, riverNear);
-      const size = this.scale(gate.at - this.distance);
-      const stones = this.lowPerformance ? 13 : 28;
-      for (let j = 0; j < stones; j++) {
-        const lane = -6.5 + j * 13 / stones + grain(j * 3 + i) * .26;
-        if (Math.abs(lane - gate.lane) < .62 || grain(j * 21 + i) > .82) continue;
-        const [x, y] = this.project((j % 2 ? near : far) + bankCurve(lane), lane);
-        const r = size * (4 + grain(j * 9) * 10);
-        oval(ctx, '#365e62aa', x, y + r * .16, r * 1.15, r * .55, -.16);
-        oval(ctx, '#91a69b', x, y - r * .12, r, r * .56, -.15);
-        oval(ctx, '#ced3af80', x - r * .22, y - r * .24, r * .62, r * .21, -.14);
-      }
-      const count = this.lowPerformance ? 13 : 34;
-      for (let j = 0; j < count; j++) {
-        const lane = grain(j * 13 + i * 17) * 13 - 6.5;
-        const a = (grain(j * 27 + i * 35) + waveTime / 3600) % 1;
-        const [x, y] = this.project(mix(near, far, a) + bankCurve(lane), lane);
-        const s = this.scale(gate.at - this.distance);
-        const length = 16 + grain(j * 51) * 51;
-        const alpha = (j % 3 ? .35 : .67) * Math.sin(Math.PI * a);
-        trail(ctx, `rgba(208,242,218,${alpha})`, 1.8 * s, [[x - length * s, y + 3], [x, y], [x + length * s, y + 2]]);
-      }
-      this.bridge(ctx, gate, near + bankCurve(gate.lane), far + bankCurve(gate.lane));
+      const depth = gate.at - this.distance;
+      if (depth >= 48 || depth <= -13) continue;
+      // Cover the farthest bend of both banks, including the trail's lateral drift.
+      const span = Math.ceil((MIDPOINT / scale(gate.at + 7) + 246) / LANE_WIDTH) + 1;
+      ctx.globalAlpha = 1 - smooth(depth, 16, 48);
+      drawRiver(ctx, gate, span, project, scale, this.reducedMotion ? 0 : this.time, this.lowPerformance);
+      this.bridge(ctx, gate, project, scale);
+      ctx.globalAlpha = 1;
     }
   }
 
-  private bridge(ctx: CanvasRenderingContext2D, gate: HomeGate, near: number, far: number) {
+  private bridge(ctx: CanvasRenderingContext2D, gate: HomeGate,
+    project: (at: number, lane: number) => Point, scale: (at: number) => number) {
     const active = this.route.approachingGate === gate;
     const aligned = active && this.route.lane === gate.lane;
     const center = gate.lane;
-    near -= .46;
-    far += .48;
-    const at = gate.at;
-    const width = .49;
-    const p = (distance: number, edge: number) => this.project(distance, center + edge);
-    const [x, y] = p(at, 0);
-    const s = this.scale(at - this.distance);
+    const banks = riverBanks(gate, center);
+    const near = banks.near - .46;
+    const far = banks.far + .48;
+    const width = .59;
+    const p = (at: number, edge: number) => project(at, center + edge);
+    const [x, y] = p(gate.at, 0);
+    const s = scale(gate.at);
     if (active) paintGlow(ctx, aligned ? this.ripple : this.glow, x, y, 150 * s, 73 * s, this.route.blocked ? 1 : .76);
     const corners = [p(far, -width), p(far, width), p(near, width), p(near, -width)];
-    fillPoly(ctx, '#533b41', corners.map(([px, py]) => [px, py + 8 * s] as Point));
-    fillPoly(ctx, '#b6805f', corners);
-    const plankCount = 10;
+    fillPoly(ctx, '#192f4170', corners.map(([px, py]) => [px + 9 * s, py + 14 * s]));
+    fillPoly(ctx, '#533b41', corners.map(([px, py]) => [px, py + 7 * s]));
+    fillPoly(ctx, '#795044', corners);
+    const plankCount = 14;
     for (let i = 0; i < plankCount; i++) {
       const a = mix(far, near, i / plankCount);
-      const b = mix(far, near, (i + .9) / plankCount);
+      const b = mix(far, near, (i + .91) / plankCount);
+      const plank = scale(b);
       fillPoly(ctx, i % 3 ? '#bd8c68' : '#d4a17a', [p(a, -width), p(a, width), p(b, width), p(b, -width)]);
-      trail(ctx, '#76564eaa', 1.4 * s, [p(b, -width), p(b, width)]);
+      trail(ctx, '#ffdb9d99', 1.35 * plank, [p(a, -width), p(a, width)]);
       const [gX, gY] = p((a + b) / 2, Math.sin(i * 1.56) * .25);
-      oval(ctx, '#936548b0', gX, gY, (7 + i % 3 * 3) * s, 1.2 * s, -.12);
+      oval(ctx, '#936548b0', gX, gY, (7 + i % 3 * 3) * plank, 1.2 * plank, -.12);
     }
     for (const edge of [-width, width]) {
-      const posts: Point[] = [];
-      for (let i = 0; i < 3; i++) {
-        const [px, py] = p(mix(far, near, i / 2), edge);
-        const top: Point = [px, py - 34 * s];
-        trail(ctx, '#65434a', 9 * s, [[px, py + 5 * s], top]);
-        trail(ctx, active ? '#f0bf86' : '#ab7557', 3.1 * s, [[px - 1 * s, py + 2 * s], [top[0] - 1 * s, top[1]]]);
-        posts.push(top);
+      let last: Point | undefined;
+      for (let i = 0; i <= 4; i++) {
+        const at = mix(far, near, i / 4);
+        const [px, py] = p(at, edge);
+        const post = scale(at);
+        const top: Point = [px, py - 34 * post];
+        if (last) {
+          trail(ctx, '#62443f', 7 * post, [last, top]);
+          trail(ctx, aligned ? '#83fa9b' : active ? '#ffcf83' : '#c59366', (aligned ? 5 : 3) * post, [last, top]);
+        }
+        trail(ctx, '#65434a', 11 * post, [[px, py + 4 * post], top]);
+        trail(ctx, active ? '#f0bf86' : '#b97c50', 4 * post, [[px - post, py + 2 * post], [px - post, top[1]]]);
+        oval(ctx, '#f4c587', px, top[1] - 2 * post, 5.5 * post, 2.6 * post);
+        last = top;
       }
-      trail(ctx, '#79544a', 6 * s, posts);
-      trail(ctx, aligned ? '#83fa9b' : active ? '#ffcf83' : '#ac7d65', (aligned ? 5 : 3) * s, posts);
     }
     if (active) {
       const pulse = this.reducedMotion ? 1 : .84 + Math.sin(this.time / 260) * .16;
@@ -353,13 +332,14 @@ export class HomeJourneyView {
         const depth = tree.at - this.distance;
         if (tree.far !== far || depth < -5.1 || depth > 49) continue;
         if (this.lowPerformance && far && tree.index % 2) continue;
-        if (this.route.gates.some(gate => Math.abs(gate.at - tree.at) < 1.8)) continue;
         const pushedBack = far ? tree.at + 1.6 : tree.at;
+        if (this.route.gates.some(gate => byRiver(gate, pushedBack, tree.lane, 1))) continue;
         const [x, y] = this.project(pushedBack, tree.lane);
         const s = this.scale(pushedBack - this.distance) * tree.size;
         if (x < -205 * s || x > GAME_WIDTH + 205 * s) continue;
         const softFade = smooth(depth, -5.1, -3.65) * (1 - smooth(depth, 35, 49));
-        ctx.globalAlpha = softFade * (far ? .42 : .91);
+        const inFrontOfWater = this.route.gates.some(gate => gate.at > pushedBack && gate.at - pushedBack < 24);
+        ctx.globalAlpha = softFade * (inFrontOfWater ? 1 : far ? .42 : .91);
         if (!far) oval(ctx, '#25243353', x, y, 90 * s, 15 * s);
         ctx.drawImage(this.trees[tree.index], x - 200 * s, y - 503 * s, 400 * s, 510 * s);
       }
@@ -373,13 +353,13 @@ export class HomeJourneyView {
     const lastRow = Math.floor((this.distance + farDepth) / TUFT_SPACING);
     for (let row = lastRow; row >= firstRow; row--) {
       const at = row * TUFT_SPACING;
-      if (this.route.gates.some(gate => Math.abs(gate.at - at) < 2.1)) continue;
       const depth = at - this.distance;
       const s = this.scale(depth);
       ctx.globalAlpha = 1 - smooth(depth, farDepth - 5, farDepth);
       for (const side of [-1, 1]) {
         const k = at * 7 + side * 167;
         const lane = side * (1.91 + grain(k) * 1.55);
+        if (this.route.gates.some(gate => byRiver(gate, at, lane, .4))) continue;
         const [x, y] = this.project(at, lane);
         tuft(ctx, x, y, s * (.62 + grain(k + 101) * 1.38), k, palette);
         if (!this.lowPerformance && grain(k + 69) < .37) {
@@ -407,14 +387,16 @@ export class HomeJourneyView {
     }
     const gate = this.route.approachingGate;
     if (gate) {
-      const [x, y] = this.project(gate.at, gate.lane * 1.81);
+      const lane = gate.lane * 1.81;
+      const [x, y] = this.project(riverBanks(gate, lane).near - .35, lane);
       const aligned = gate.lane === this.route.lane;
       const size = .78 + .22 * this.scale(gate.at - this.distance);
       ctx.save();
       ctx.translate(x, y - 105 * size);
       ctx.scale(size, size);
-      trail(ctx, '#553c35', 13, [[0, 0], [0, 61]]);
-      trail(ctx, '#cc9563', 5, [[-1, 0], [-1, 59]]);
+      oval(ctx, '#25303670', 0, 105, 23, 6);
+      trail(ctx, '#553c35', 13, [[0, 0], [0, 103]]);
+      trail(ctx, '#cc9563', 5, [[-1, 0], [-1, 101]]);
       paintGlow(ctx, aligned ? this.ripple : this.glow, 0, 0, 92, 92);
       oval(ctx, '#523c3b', 0, 2, 39);
       oval(ctx, '#fff8df', 0, 0, 36);
