@@ -1,3 +1,4 @@
+import { rabbitShadow } from '../art/RabbitShadow';
 import { OrchardTracking } from '../ui/OrchardTracking';
 import { TRACKING_MODE_LABEL } from '../vision/trackingMode';
 import Phaser from 'phaser';
@@ -44,7 +45,7 @@ export class BerryKickScene extends Phaser.Scene {
   private round!: BerryKickRound;
   private trees!: Record<BerrySide, TreeTrunk>;
   private debug!: Phaser.GameObjects.Graphics;
-  private shadow!: Phaser.GameObjects.Ellipse;
+  private shadow!: Phaser.GameObjects.Image;
   private request?: AbortController;
   private phase: 'intro' | 'opening' | 'standing' | 'playing' | 'error' | 'ended' = 'intro';
   private tracking!: OrchardTracking;
@@ -101,7 +102,7 @@ export class BerryKickScene extends Phaser.Scene {
       berryUntimed ? 'free' : berryDurationSeconds, Math.random, needsPractice());
     // Berry tweens are advanced explicitly with the same game delta as the round.
     this.tweens.pauseAll();
-    this.shadow = this.add.ellipse(800, 731, 124, 20, 0x53623b, .12).setDepth(4);
+    this.shadow = rabbitShadow(this, 800, C.feetY + 2, getGameSettings().rabbitScale).setDepth(4);
     this.add.image(800, 780, berryKey('basket')).setDisplaySize(180, 144).setDepth(9);
     this.add.image(0, 0, berryKey('foreground')).setOrigin(0).setDisplaySize(1600, 900).setDepth(10);
     this.debug = this.add.graphics().setDepth(20);
@@ -364,7 +365,8 @@ export class BerryKickScene extends Phaser.Scene {
     const dt = Math.min(deltaMs, 100) / 1000;
     const legReliable = legs && { left: legs.left.reliable, right: legs.right.reliable };
     this.feet = this.view.update(dt, sample.lateralReliable ? sample.lateralOffset : undefined,
-      legs || sample.reliable ? sample.leftLegExtensionAmount : 0, legs || sample.reliable ? sample.rightLegExtensionAmount : 0);
+      legs || sample.reliable ? sample.leftLegExtensionAmount : 0, legs || sample.reliable ? sample.rightLegExtensionAmount : 0,
+      this.round.target);
     this.shadow.x = this.view.rootX;
     const hit = this.round.update(deltaMs, { left: sample.leftLegExtensionAmount, right: sample.rightLegExtensionAmount,
       feet: this.feet, reliable: sample.reliable, legReliable, rootX: this.view.rootX });

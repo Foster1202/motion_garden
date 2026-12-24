@@ -67,6 +67,8 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- The two rounded runtime rabbits share [clay shading and expression](docs/rounded-rabbit.md) on the existing geometry. The four games use soft ground shadows. Orchard steps follow lateral travel and fade out before Berry kicks. Home has independent foot timing, correct screen sides, a larger crop when needed, and lighting that changes with the route. Carrot's assisted bow counter-rotates the head within its existing limits and keeps the shadow at the projected soles.
+
 - Rabbit Goes Home projects roadside plants from fixed trail positions in both quality modes. Distant plants fade in and nearby plants scroll off screen.
 
 - `model/assets/blender/rabbit/Bunny.blend` is a reserve model source. Runtime model selection is unchanged.
@@ -128,6 +130,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-24 — 2026-12-24-lead-rabbit-life — Clay rabbit and natural movement
+- Owner / agent: Codex Lead with independent read-only motion and gameplay reviews.
+- Branch / base: main / 640bd60, clean and current after `git pull --ff-only`.
+- Request / scope: Polish the existing rabbit in all four games and report other issues for the next round. Preserve rig, source files, controls, tracking thresholds, scoring, audio and renderer selection.
+- Changes: `src/game/3d/{RabbitClay,RabbitExpression,OrchardStride}.ts`, shared rendering, Carrot coordinator, orchard and Home views, Berry scene and character shadow. Added mesh and cadence checks in `tests/RabbitRoundedRig.test.ts`. Updated README and model notes. Five findings in [the gameplay review](docs/gameplay-review-2026-12-24.md) remain for a later round.
+- Validation: PASS `npm run sync:assets`, `npm run typecheck`, `npm test` (521/521), `npm run build`, `git diff --check`. Chrome 159 at port 5268 PASS `npm run qa:carrot-game` (31), `npm run qa:berry` (15), `npm run qa:berry-camera` (22), `npm run qa:apple` (30), `npm run qa:rabbit-home` (11) and `node scripts/qa-rounded-rabbit.mjs` (4 poses). Production port 5269 PASS `QA_PRODUCTION=1 npm run qa:carrot-game` (9) and `npm run qa:low-performance`. Inspected four-game captures and model comparisons. Projected Q/E lifts matched screen sides, 1.5× Home left 22 clear rows above ears, Carrot shadow followed both axes and reset after simulated WebGL loss. Local evidence in `/private/tmp/mg-life/`, local preview in ignored `tmp/rabbit-review/`.
+- Risks / blockers: No delivery blocker. Camera gameplay used synthetic landmarks. Low-mode measurements used MediaPipe on an empty virtual camera. Human webcam, other browsers and target hardware NOT RUN.
+- Next action: Review the five findings with the owner before a separate gameplay change.
+- Delivery: Normal commit and push to origin/main.
 
 ### 2026-12-24 — 2026-12-24-lead-home-verge — Keep roadside plants rooted during walking
 - Owner / agent: Codex Lead with independent read-only rendering review.

@@ -1,3 +1,4 @@
+import { rabbitShadowCanvas } from '../art/RabbitShadow';
 import {
   BackSide, CanvasTexture, CatmullRomCurve3, CircleGeometry, Color, CylinderGeometry, FrontSide, Group, InstancedMesh, LatheGeometry,
   MathUtils, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry, RingGeometry,
@@ -547,8 +548,10 @@ export class AppleOrchardEnvironment {
       });
     }
     this.basket = buildBasket(this.root, disk, ring, art);
+    const contact = new CanvasTexture(rabbitShadowCanvas());
+    contact.colorSpace = SRGBColorSpace;
     this.rabbitShadow = groundEllipse(this.root, disk,
-      new MeshBasicMaterial({ color: 0xa28454, transparent: true, opacity: .26, depthWrite: false }),
+      new MeshBasicMaterial({ map: contact, transparent: true, depthWrite: false, toneMapped: false }),
       0, -.018, .02, .70, .65);
     // The fruit in hand and basket stays bright when the trees dim.
     const apples = new AppleArt(ball);

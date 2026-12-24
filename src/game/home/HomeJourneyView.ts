@@ -1,3 +1,4 @@
+import { rabbitShadowCanvas } from '../art/RabbitShadow';
 import type Phaser from 'phaser';
 import { LowPerformanceDrawGate } from '../3d/threeRenderQuality';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
@@ -41,6 +42,8 @@ export class HomeJourneyView {
   private readonly rabbit: HomeRabbitView;
   private readonly cottageAt: number;
   private readonly key = 'rabbit-home-scenery';
+  private readonly shadow = rabbitShadowCanvas();
+  private readonly shadowWidth = 68 * getGameSettings().rabbitScale;
   private readonly glow = softLight('#ffc376');
   private readonly mote = softLight('#ffdf8b');
   private readonly mist = softLight('#f3aa94');
@@ -107,7 +110,9 @@ export class HomeJourneyView {
     this.lastSteps = frame.distance;
     while (this.dust.length && frame.timeMs - this.dust[0].timeMs > 640) this.dust.shift();
     if (this.drawGate.isDue(frame.timeMs)) this.draw();
-    this.rabbit.update({ x: this.x, y, side: frame.lastFoot, steps: frame.distance, timeMs: frame.timeMs, arrivedMs, resting: frame.resting });
+    const night = this.route.stages[2].start;
+    this.rabbit.update({ x: this.x, y, dusk: smooth(this.distance, night - 2, night + 3),
+      side: frame.lastFoot, steps: frame.distance, timeMs: frame.timeMs, arrivedMs, resting: frame.resting });
   }
 
   private scale(depth: number) { return CAMERA_DEPTH / (CAMERA_DEPTH + depth); }
@@ -144,7 +149,7 @@ export class HomeJourneyView {
     this.landmarks(ctx);
     this.ambient(ctx);
     const arrivalShift = this.arrivalTime === null ? 0 : smooth(this.time - this.arrivalTime, 60, 1150);
-    oval(ctx, '#29283653', this.x + 2, FEET + 2 - 28 * arrivalShift, 59, 11);
+    paintGlow(ctx, this.shadow, this.x, FEET + 2 - 28 * arrivalShift, this.shadowWidth, this.shadowWidth * .21);
     this.texture.refresh();
   }
 

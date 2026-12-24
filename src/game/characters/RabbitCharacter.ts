@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { rabbitShadow } from '../art/RabbitShadow';
 import { Rabbit as RabbitPlaceholder } from '../art/Rabbit';
 import { CARROT_PULL_DEPTHS } from '../assets/carrotPullLayout';
 import { RabbitAttachmentTracker } from './RabbitAttachmentTracker';
@@ -15,6 +16,7 @@ interface Playback {
 }
 
 export class RabbitCharacter {
+  readonly shadow?: Phaser.GameObjects.Image;
   readonly sprite?: Phaser.GameObjects.Sprite;
   readonly root: Phaser.GameObjects.Sprite | Phaser.GameObjects.Container;
   readonly fallback: boolean;
@@ -41,7 +43,7 @@ export class RabbitCharacter {
           key: spec.key, frames: spec.frames, frameRate: spec.frameRate, repeat: spec.repeat,
         });
       }
-      scene.add.ellipse(x, y + 2, 120 * scale, 22 * scale, 0x54754a, .18).setDepth(depths.shadow);
+      this.shadow = rabbitShadow(scene, x, y + 2, scale).setDepth(depths.shadow);
       this.sprite = scene.add.sprite(x, y, config.idle.texture, config.idle.frames[0].frame)
         .setOrigin(RABBIT_ORIGIN.x, RABBIT_ORIGIN.y).setScale(scale).setDepth(depths.rabbit);
       this.root = this.sprite;
@@ -55,6 +57,10 @@ export class RabbitCharacter {
     }
     if (DEV_RABBIT_DEBUG) this.debug = scene.add.graphics().setDepth(depths.debug);
     this.playIdle();
+  }
+
+  resetShadow() {
+    this.shadow?.setPosition(this.root.x, this.root.y + 2).setDisplaySize(168 * this.root.scaleX, 34 * this.root.scaleX);
   }
 
   get frameIndex() {

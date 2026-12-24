@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Box3, DoubleSide, Mesh, Raycaster, SkinnedMesh, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { OrchardStride } from '../src/game/3d/OrchardStride';
 import { Rabbit3D } from '../src/game/3d/Rabbit3D';
 import { RabbitHandTracker } from '../src/game/3d/interaction/RabbitHandTracker';
 import type { RabbitBoneName } from '../src/game/3d/rabbit3dConfig';
@@ -63,6 +64,55 @@ function intersectsVolume(first: Mesh, second: Mesh) {
 }
 
 for (const variant of variants) {
+  test(`${variant.rounded} blinks and breathes without moving the rig or drifting`, async () => {
+    const rabbit = await load(variant.rounded);
+    try {
+      const expression = rabbit.expression!;
+      const eye = mesh(rabbit, 'Rabbit_Eye_L');
+      const ear = mesh(rabbit, 'Rabbit_Ear_R');
+      const body = mesh(rabbit, 'Rabbit_Body');
+      const initial = { eye: eye.scale.y, ear: ear.quaternion.clone(), body: body.scale.clone() };
+      const bones = [...rabbit.rig.bones.values()];
+      rabbit.pivot.scale.x = -1;
+      rabbit.rig.update(1);
+      const matrices = bones.map(bone => bone.matrixWorld.clone());
+      for (let i = 0; i < 161; i++) expression.update(1 / 60);
+      assert.ok(eye.scale.y < initial.eye * .1);
+      assert.ok(ear.quaternion.angleTo(initial.ear) > .005);
+      assert.ok(body.scale.distanceTo(initial.body) > .001);
+      const paused = eye.scale.y;
+      expression.update(0);
+      assert.equal(eye.scale.y, paused);
+      for (let i = 0; i < 600; i++) expression.update(1 / 60);
+      assert.equal(eye.scale.y, initial.eye);
+      assert.ok(Math.abs(ear.quaternion.length() - 1) < 1e-6);
+      assert.ok(body.scale.distanceTo(initial.body) < .025);
+      rabbit.pivot.updateMatrixWorld(true);
+      bones.forEach((bone, i) => assert.ok(bone.matrixWorld.equals(matrices[i]), bone.name));
+    } finally { rabbit.dispose(); }
+  });
+
+  test(`${variant.rounded} lifts one foot and clears the gait on the next rig commit`, async () => {
+    const rabbit = await load(variant.rounded);
+    try {
+      const stride = new OrchardStride();
+      const feet = () => {
+        rabbit.pivot.updateMatrixWorld(true);
+        return sides.map(side => bounds(mesh(rabbit, `Rabbit_Leg_${side}`)).min.y);
+      };
+      rabbit.rig.update(1);
+      const rest = feet();
+      for (const [i, step] of [1, -1].entries()) {
+        stride.liftFoot(rabbit.rig, step);
+        const raised = feet();
+        assert.ok(raised[i] > rest[i] + .04);
+        assert.equal(raised[1 - i], rest[1 - i]);
+        rabbit.rig.update(1 / 60);
+        assert.deepEqual(feet(), rest);
+      }
+    } finally { rabbit.dispose(); }
+  });
+
   test(`${variant.rounded} raises attached shoulders while retaining the original rig and distal Rest points`, async () => {
     const [source, rounded] = await Promise.all([load(variant.source), load(variant.rounded)]);
     try {
@@ -160,3 +210,19 @@ for (const variant of variants) {
     } finally { rabbit.dispose(); }
   });
 }
+
+test('orchard gait caps fast movement and settles at rest across frame rates', () => {
+  for (const fps of [20, 30, 60, 120]) {
+    const stride = new OrchardStride();
+    let previous = 0, cycles = 0;
+    for (let i = 0; i < 4 * fps; i++) {
+      const step = stride.update(590 / fps, 1 / fps);
+      if (step < 0 && previous >= 0) cycles++;
+      previous = step;
+      assert.ok(Math.abs(step) <= 1);
+    }
+    assert.equal(cycles, 6);
+    for (let i = 0; i < fps; i++) previous = stride.update(0, 1 / fps);
+    assert.ok(Math.abs(previous) < .001 && Math.abs(stride.travel) < .001);
+  }
+});

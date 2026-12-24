@@ -280,6 +280,8 @@ export class CarrotPull3DCoordinator {
       torsoForward: source.torsoForward - 16 * this.recoil,
       torsoLean: source.torsoLean + 7 * this.recoil,
     }, blend, this.reachPitch);
+    // Keep the face in view during the assisted bow, within the rig's head clearance.
+    this.rabbit.rig.setHeadRotation(source.headYaw, source.headPitch - 10 * blend, -.4 * source.torsoLean);
   }
 
   private stageContactTarget(): void {

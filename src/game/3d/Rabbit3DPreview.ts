@@ -158,7 +158,10 @@ export class Rabbit3DPreview {
       const viewport = purpose === 'game' ? CARROT_GAME_VIEWPORT : DEV_CARROT_GRAB_DEBUG ? CARROT_GRAB_VIEWPORT : RABBIT_VIEWPORT;
       try { this.overlay = new ThreeOverlay(rabbit, () => {
         if (generation === this.generation && !this.destroyed) this.fallback('WebGL context lost');
-      }, viewport, { lowPerformance: this.lowPerformance }); }
+      }, viewport, {
+        lowPerformance: this.lowPerformance,
+        reducedMotion: purpose !== 'game' || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      }); }
       catch (error) { rabbit.dispose(); throw error; }
       const { width, height } = this.overlay.renderSize;
       this.texture = this.scene.textures.createCanvas(this.textureKey, width, height)!;
@@ -306,6 +309,12 @@ export class Rabbit3DPreview {
     });
     if (this.pendingFallback) { this.fallback(this.pendingFallback); return; }
     if (!rendered) return;
+    if (this.isGameplay && this.sprite.shadow) {
+      const { pivot, bounds, pixelsPerUnit } = overlay.rabbit;
+      const foot = rabbitWorldToPhaser(pivot.position.x, pivot.position.y + bounds.min.y * pivot.scale.y, pixelsPerUnit);
+      const unit = pixelsPerUnit * pivot.scale.y;
+      this.sprite.shadow.setPosition(foot.x, foot.y + 2).setDisplaySize(1.95 * unit, .4 * unit);
+    }
     const context = texture.context;
     context.clearRect(0, 0, texture.width, texture.height);
     context.drawImage(overlay.renderer.domElement, 0, 0);
@@ -453,6 +462,7 @@ export class Rabbit3DPreview {
   }
 
   private restoreSpritePlayback() {
+    this.sprite.resetShadow();
     const waitingForCamera = this.inputStatus?.mode === 'camera' && (!this.inputStatus.ready || this.inputStatus.suspended);
     if (waitingForCamera || this.scene.scene.isPaused()) this.sprite.pause();
     else this.sprite.resume();

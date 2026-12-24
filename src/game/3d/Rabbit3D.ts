@@ -1,6 +1,8 @@
 import { RABBIT_3D_CONFIG } from './rabbit3dConfig';
 import { Box3, Group, Mesh, Texture, Vector3, type Material, type Object3D } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { RabbitExpression } from './RabbitExpression';
+import { styleRabbit } from './RabbitClay';
 import { RabbitRigController } from './RabbitRigController';
 
 export function disposeModel(root: Object3D) {
@@ -22,6 +24,8 @@ export function disposeModel(root: Object3D) {
 }
 
 export class Rabbit3D {
+  readonly dusk?: { value: number };
+  readonly expression?: RabbitExpression;
   readonly rig: RabbitRigController;
   readonly pivot = new Group();
   readonly bounds: Box3;
@@ -34,6 +38,10 @@ export class Rabbit3D {
     const height = this.bounds.getSize(new Vector3()).y;
     if (!Number.isFinite(height) || height <= 0) throw new Error('Rabbit has invalid bounds');
     this.pixelsPerUnit = RABBIT_3D_CONFIG.visibleHeight / height;
+    if (model.getObjectByName('Rabbit_Rig')?.userData.visual_style === 'rounded-cover') {
+      this.dusk = styleRabbit(model);
+      this.expression = new RabbitExpression(model);
+    }
     this.pivot.position.y = -this.bounds.min.y;
     this.pivot.add(model);
     this.rig = new RabbitRigController(model);

@@ -8,6 +8,7 @@ export const CARROT_GAME_VIEWPORT = { x: 250, y: 100, width: 1300, height: 720 }
 export interface ThreeViewport { x: number; y: number; width: number; height: number }
 interface ThreeOverlayOptions {
   lowPerformance?: boolean;
+  reducedMotion?: boolean;
   outputSize?: { width: number; height: number };
 }
 export function rabbitWorldToPhaser(x: number, y: number, pixelsPerUnit: number) {
@@ -27,13 +28,15 @@ export class ThreeOverlay {
   private elapsed = 0;
   private samples = 0;
   private renderElapsed = 0;
+  private readonly reducedMotion: boolean;
   private destroyed = false;
   private readonly contextLost: (event: Event) => void;
   private readonly drawGate?: LowPerformanceDrawGate;
 
   constructor(readonly rabbit: Rabbit3D, onFailure: () => void,
     readonly viewport: ThreeViewport = RABBIT_VIEWPORT,
-    { lowPerformance = false, outputSize = viewport }: ThreeOverlayOptions = {}) {
+    { lowPerformance = false, outputSize = viewport, reducedMotion = false }: ThreeOverlayOptions = {}) {
+    this.reducedMotion = reducedMotion;
     if (lowPerformance) this.drawGate = new LowPerformanceDrawGate();
     this.renderSize = getThreeRenderSize(outputSize, lowPerformance);
     this.renderer = new WebGLRenderer({ alpha: true, antialias: !lowPerformance, preserveDrawingBuffer: false, powerPreference: 'low-power' });
@@ -65,6 +68,7 @@ export class ThreeOverlay {
     this.rabbit.rig.update(deltaSeconds);
     afterPose?.(deltaSeconds);
     if (this.destroyed) return false;
+    if (!this.reducedMotion) this.rabbit.expression?.update(deltaSeconds);
     this.elapsed += deltaSeconds;
     if (this.drawGate) {
       if (!this.drawGate.isDue()) return false;

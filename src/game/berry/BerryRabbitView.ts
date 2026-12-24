@@ -1,8 +1,9 @@
 import Phaser from 'phaser';
-import { AmbientLight, DirectionalLight, HemisphereLight, NeutralToneMapping, OrthographicCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
+import { MathUtils, AmbientLight, DirectionalLight, HemisphereLight, NeutralToneMapping, OrthographicCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
 import { Rabbit3D } from '../3d/Rabbit3D';
+import { OrchardStride } from '../3d/OrchardStride';
 import { RabbitFootTracker } from '../3d/RabbitFootTracker';
-import { BERRY_CONFIG as C } from './berryConfig';
+import { BERRY_CONFIG as C, type BerrySide } from './berryConfig';
 import { getThreeRenderSize, LowPerformanceDrawGate } from '../3d/threeRenderQuality';
 import { getGameSettings } from '../settings/gameSettings';
 import { recordThreeFrame } from '../performance/performanceMetrics';
@@ -18,6 +19,8 @@ export class BerryRabbitView {
   targetRootX: number | null = null;
   fps = 0;
   renderedFrames = 0;
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly stride = new OrchardStride();
   private frames = 0;
   private elapsed = 0;
   private readonly key = `berry-rabbit-${crypto.randomUUID()}`;
@@ -63,7 +66,8 @@ export class BerryRabbitView {
       throw error;
     }
   }
-  update(dt: number, lateral: number | undefined, left: number, right: number) {
+  update(dt: number, lateral: number | undefined, left: number, right: number, targetSide?: BerrySide) {
+    const lastX = this.rootX;
     this.targetRootX = null;
     if (lateral !== undefined) {
       const target = lateral * this.maxTravel;
@@ -74,7 +78,22 @@ export class BerryRabbitView {
       this.rootX = 800 + next;
     }
     this.rabbit.rig.setLegExtension('left', left); this.rabbit.rig.setLegExtension('right', right);
+    const step = this.reducedMotion ? 0 : this.stride.update(this.rootX - lastX, dt)
+      * (1 - MathUtils.smoothstep(Math.max(left, right), 0, C.retractThreshold));
+    if (!this.reducedMotion) {
+      const kick = left - right;
+      const { rig } = this.rabbit;
+      // The body and legs are siblings. Counterbalance without displacing the kicking paw.
+      rig.setBodyLean(kick * 9 + this.stride.travel * 4 + step * 2, Math.abs(step) * 2);
+      const gaze = targetSide === 'left' ? 1 : targetSide === 'right' ? -1 : 0;
+      rig.setHeadRotation(7 * gaze * (1 - Math.abs(kick)) + kick * 9 - this.stride.travel * 6,
+        Math.abs(kick) * 6, -kick * 4);
+      rig.setArmRotation('left', 5 + right * 31 + left * 12 + Math.max(0, -step) * 15, 0, 64 - right * 49);
+      rig.setArmRotation('right', 5 + left * 31 + right * 12 + Math.max(0, step) * 15, 0, 64 - left * 49);
+    }
     this.rabbit.rig.update(dt);
+    this.stride.liftFoot(this.rabbit.rig, step);
+    if (!this.reducedMotion) this.rabbit.expression?.update(dt);
     if (!this.drawGate || this.drawGate.isDue()) {
       this.renderer.render(this.world, this.camera);
       this.texture.context.clearRect(0, 0, this.texture.width, this.texture.height);
