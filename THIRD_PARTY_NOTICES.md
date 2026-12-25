@@ -6,6 +6,15 @@ The root [LICENSE](LICENSE) covers original project software, artwork and docume
 
 Third-party packages, MediaPipe models/WASM, and any externally sourced material retain their own licenses. This repository license does not relicense them or claim ownership of them. See [package-lock.json](package-lock.json) and [the MediaPipe manifest](public/mediapipe/manifest.json) for dependency/source provenance. A complete redistribution notice audit remains a release task.
 
+## Menu typefaces
+
+The two third-party WOFF2 files in `public/assets/fonts/` are local subsets under the SIL Open Font License 1.1. They cover the Home and Selection text in `src/game/scenes/MenuScene.ts`, including saved modes and digits. When changing the copy, check for new characters before subsetting again.
+
+- [Chiron GoRound TC v1.012](https://github.com/chiron-fonts/chiron-go-round-tc/blob/v1.012/VAR_TTF/ChironGoRoundTCVF.ttf) supplies Traditional Chinese, punctuation and arrows. The [license and credits](public/assets/fonts/chiron-OFL.txt) accompany `chiron-menu.woff2`. The subset retains variable weight and proportional punctuation.
+- [Fredoka 2.001](https://github.com/google/fonts/tree/main/ofl/fredoka) supplies Latin letters and digits. The [license and credits](public/assets/fonts/fredoka-OFL.txt) accompany `fredoka-menu.woff2`. FontTools instantiated the subset at weight 620 and width 100.
+
+The four glyphs in `garden-lettering.woff2` were drawn specifically for 動態花園 using the project's cover concept as reference.
+
 ## Audio asset provenance
 
 Updated 2026-12-01.

@@ -1,6 +1,6 @@
 # Motion Garden — agent handoff and working agreement
 
-Updated 2026-12-24. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
+Updated 2026-12-25. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
 
 ## Mandatory workflow
 
@@ -67,6 +67,8 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- Home and Selection alone use local [menu typefaces](THIRD_PARTY_NOTICES.md#menu-typefaces). The custom 動態花園 lettering, Chiron GoRound TC and Fredoka subsets are preloaded from `public/assets/fonts/`. Check new menu copy against the subsets, including mode-specific labels.
+
 - Rabbit Goes Home uses [curved riverbanks](docs/rabbit-home.md) for both crossings. The streams fade into view from 48 steps away and extend past both screen edges. An early lane change updates the target immediately and keeps the rabbit between the rails until it reaches the far bank.
 
 - The two rounded runtime rabbits share [clay shading and expression](docs/rounded-rabbit.md) on the existing geometry. The four games use soft ground shadows. Orchard steps follow lateral travel and fade out before Berry kicks. Home has independent foot timing, correct screen sides, a larger crop when needed, and lighting that changes with the route. Carrot's assisted bow counter-rotates the head within its existing limits and keeps the shadow at the projected soles.
@@ -132,6 +134,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-25 — 2026-12-25-lead-menu-type — Rounded menu lettering
+- Owner / agent: Codex Lead with a read-only scope and text inventory review.
+- Branch / base: main / 65f657d, clean and current after `git pull --ff-only`.
+- Request / scope: Match the supplied cover lettering on Home and Selection. Preserve game typography, scene art, animation and controls.
+- Changes: `index.html` preloads three WOFF2 files (46,368 bytes total). `src/game/scenes/MenuScene.ts` and `src/game/ui/{menuFonts,homeCover,gameSelection}.css` apply the hand-drawn title and rounded text to the two menus. Centered the Start label without its arrow and separated the selection heading from the toolbar at compact widths. Credits and licenses are in `THIRD_PARTY_NOTICES.md` and `public/assets/fonts/`.
+- Validation: PASS `npm run typecheck`, `npm test` (523/523), `npm run build`, `git diff --check`. Chrome 159 production on port 5346 PASS `npm run qa:home-cover` (6), `npm run qa:desktop-layout` (4 menu and 12 intro layouts). Playwright verified only bundled fonts rendered on both screens with external requests blocked and CSS local font lookup disabled. Inspected 1600×900 before/after, compact views, untimed Berry and easy Apple labels at 521–1600 px. Screenshots and reports in `/private/tmp/mg-fonts/`.
+- Risks / blockers: Separate Windows and Linux machines NOT RUN. No blockers.
+- Next action: None.
+- Delivery: Normal push to origin/main.
 
 ### 2026-12-24 — 2026-12-24-lead-river — Continuous streams and wooden bridges
 - Owner / agent: Codex Lead with a read-only projection review.

@@ -1,5 +1,5 @@
 .selection-screen {
-  --selection-ink:#283f28;
+  --selection-ink:#204e2b;
   --selection-muted:#4b5d3d;
   --selection-ivory:#fff7e1;
   --selection-gold:#d6aa61;
@@ -38,11 +38,12 @@
 }
 
 .selection-screen .selection-brand {
+  font-family:"Garden Lettering",sans-serif;
   margin-right:auto;
   padding:.37em .63em .39em .5em;
-  font-size:clamp(15px,2.2cqw,42px);
-  font-weight:800;
-  letter-spacing:.06em;
+  font-size:clamp(15px,2.04cqw,40px);
+  font-weight:400;
+  letter-spacing:.04em;
   line-height:1.1;
 }
 
@@ -66,24 +67,27 @@
 
 .selection-screen .selection {
   position:absolute;
-  inset:11.7% 5% auto;
+  inset:max(13%,34px + 4cqw) 5% auto;
   text-align:center;
 }
 
 .selection-screen .selection h1 {
+  font-feature-settings:"palt";
   color:var(--selection-ink);
   font-size:clamp(21px,5.04cqw,98px);
-  font-weight:850;
+  font-weight:900;
   letter-spacing:.045em;
   line-height:1.18;
-  text-shadow:0 1px 0 #fff8df;
+  -webkit-text-stroke:.54cqw var(--selection-ivory);
+  paint-order:stroke fill;
+  filter:drop-shadow(0 .13cqw .04cqw #f2d89d) drop-shadow(0 .24cqw .28cqw #6c57282b);
 }
 
 .selection-screen .selection > p {
   margin-top:.24em;
   color:var(--selection-muted);
   font-size:clamp(11px,2.17cqw,42px);
-  font-weight:650;
+  font-weight:750;
   line-height:1.32;
   letter-spacing:.045em;
 }
@@ -92,7 +96,7 @@
   display:grid;
   grid-template-columns:repeat(4,minmax(0,1fr));
   gap:1.06cqw;
-  margin-top:3.42cqw;
+  margin-top:2.7cqw;
 }
 
 .selection-screen .game-card {
@@ -142,7 +146,7 @@
 
 .selection-screen .card-title {
   font-size:clamp(14px,2.62cqw,50px);
-  font-weight:800;
+  font-weight:900;
   line-height:1.22;
   letter-spacing:.045em;
 }
@@ -150,8 +154,8 @@
 .selection-screen .card-description {
   margin-top:.27em;
   color:var(--selection-muted);
-  font-size:clamp(11px,1.41cqw,28px);
-  font-weight:600;
+  font-size:clamp(11px,1.52cqw,30px);
+  font-weight:700;
   line-height:1.46;
 }
 
@@ -184,6 +188,10 @@
   .selection-screen .game-card { transition:transform .18s,box-shadow .18s,background .18s; }
   .selection-screen .game-card:hover { transform:translateY(-.3cqw); }
   .selection-screen .game-card:active { transform:translateY(.09cqw); }
+}
+
+@container (min-width:521px) and (max-width:600px) {
+  .selection-screen .card-info { padding-inline:.8cqw; }
 }
 
 @container (max-width:520px) {

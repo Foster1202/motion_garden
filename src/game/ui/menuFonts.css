@@ -1,0 +1,23 @@
+@font-face {
+  font-family:"Garden Lettering";
+  src:url("/assets/fonts/garden-lettering.woff2") format("woff2");
+  font-display:swap;
+}
+
+@font-face {
+  font-family:"Fredoka Menu";
+  src:url("/assets/fonts/fredoka-menu.woff2") format("woff2");
+  font-display:swap;
+}
+
+@font-face {
+  font-family:"Chiron Menu";
+  src:url("/assets/fonts/chiron-menu.woff2") format("woff2");
+  font-weight:200 900;
+  font-display:swap;
+}
+
+.home-cover-content,
+.selection-screen {
+  font-family:"Fredoka Menu","Chiron Menu","PingFang HK","Microsoft JhengHei",sans-serif;
+}
