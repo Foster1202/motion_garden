@@ -135,6 +135,16 @@ None.
 
 ## Verification and handoff history
 
+### 2026-12-26 — 2026-12-26-lead-worker-target — Restore the team deployment target
+- Owner / agent: Codex Lead with a read-only deployment review.
+- Branch / base: `main` / `909b636`, current after `git pull --ff-only`.
+- Request / scope: Deploy main to the team's existing `motion-garden` Worker. Keep the old Worker and game code outside this change.
+- Changes: `wrangler.jsonc` targets `motion-garden`. The existing workflow uses Wrangler's generated configuration and is labeled Cloudflare Workers. Its main push trigger and account credentials are retained.
+- Validation: PASS `npm run build`, `git diff --check` and `wrangler deploy --dry-run`. The generated Wrangler config selects `motion-garden` with no custom routes or bindings. The prior Actions log and both live roots confirmed the two Worker URLs served Motion Garden. One deployment workflow is tracked. Post-push evidence is the Actions deploy log and the live production assets.
+- Risks / blockers: No second deploy path was found in the repository. Cloudflare dashboard settings were outside the repository review.
+- Next action: Verify the main-push run and compare the original site's live assets to the build.
+- Delivery: Normal push to GitHub `origin/main`.
+
 ### 2026-12-26 — 2026-12-26-lead-intro-recordings — Apple and Rabbit Home recordings
 - Owner / agent: Codex Lead with a read-only media audit.
 - Branch / base: `main` / `063f0c2`, current after `git pull --ff-only`.
