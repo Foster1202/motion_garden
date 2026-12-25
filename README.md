@@ -98,7 +98,7 @@ QA_URL=http://127.0.0.1:5173/ npm run qa:rabbit-home
 
 ### 本機素材收件區
 
-專案根目錄的 `assets/` 只供本機交收原始檔，Git 忽略整個目錄。錄音放在 `assets/audio-sources/`，圖片和影片也可放在收件區。請自行備份原檔，其他協作者首次更新前也請先備份舊版已追蹤的檔案。遊戲讀取 `public/assets/audio/voice/` 的 WAV 及 `public/assets/demos/` 的兩段示範影片。安裝、測試與構建均可直接使用已提交的成品。[配音流程](docs/audio-system.md#加入配音)
+專案根目錄的 `assets/` 只供本機交收原始檔，Git 忽略整個目錄。錄音放在 `assets/audio-sources/`，圖片和影片也可放在收件區。請自行備份原檔，其他協作者首次更新前也請先備份舊版已追蹤的檔案。遊戲讀取 `public/assets/audio/voice/` 的 WAV 及 `public/assets/demos/` 的四段靜音示範影片。阿兔回家在開啟「減少動態效果」或影片未能播放時會顯示踏步和換路插圖。安裝、測試與構建均可直接使用已提交的成品。[配音流程](docs/audio-system.md#加入配音)
 
 `model/assets/` 與 `model/dist/` 包含美術製作、模型匯出與 `npm run sync:assets` 的必要輸入，仍由 Git 管理。
 

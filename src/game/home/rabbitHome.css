@@ -294,6 +294,8 @@
   background: linear-gradient(165deg, #f7e9cf, #cbdcc6 72%, #ccdfd5);
 }
 
+.home-demo[hidden] { display: none; }
+
 .home-demo-tile {
   display: grid;
   position: relative;
