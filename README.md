@@ -1,6 +1,6 @@
 # 動態花園：阿兔 AI 小教練
 
-Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。提供 Mac Universal 與 Android 安裝包，開啟應用圖標即可進入四個遊戲；保留網頁開發入口。遊戲支援鏡頭動作辨識、個人動作設定、連續 3D 兔子同步及鍵盤測試。
+Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。提供 Mac Universal 與 Android 安裝包，開啟應用圖標即可進入四個遊戲；亦可直接[開啟網頁版](https://motion-garden.motion-garden-rabbit.workers.dev/)。遊戲支援鏡頭動作辨識、個人動作設定、連續 3D 兔子同步及鍵盤測試。
 
 拔蘿蔔的鏡頭模式按當次個人範圍辨識站立、淺屈膝及 tracking 狀態。「AI 小教練」是專案名稱，這些角度只用作遊戲控制訊號。
 
@@ -17,7 +17,9 @@ Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。提供 
 
 **目前 Mac 下載版為未經 Apple 公證的試用包**，首次開啟可能需要按 Apple 官方指引在「隱私權與安全性」確認允許。[Mac 安裝、更新與安全提示](docs/mac-app.md)。Android 安裝時須允許目前的瀏覽器／檔案管理器安裝 APK，安裝後可關閉該權限；相機只在遊戲要求時申請。[Android／小米安裝與更新說明](docs/android-app.md)。
 
-[版本說明與檔案校驗值](https://github.com/Foster1202/motion_garden/releases/latest)。日後可直接安裝新版覆蓋更新；Android 請保留原應用，不必先解除安裝。
+[最新版本說明](https://github.com/Foster1202/motion_garden/releases/latest) · [下載 SHA256SUMS](https://github.com/Foster1202/motion_garden/releases/latest/download/SHA256SUMS)。日後可直接安裝新版覆蓋更新；Android 請保留原應用，不必先解除安裝。
+
+Mac 要切換全螢幕，可用「顯示」選單。若曾拒絕相機權限，可從「動態花園 → 相機權限設定…」更改，然後重啟。各平台的設定獨立保存。
 
 ## 協作與授權
 
@@ -25,77 +27,67 @@ Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。提供 
 
 提交訊息使用簡短英文：修復用 `Fix: ...`，功能改進用 `Improve: ...`；發布依當次任務授權處理。
 
-## Mac 本地應用
+## 一套核心、三種執行入口
 
-下載版是 **Universal（Apple Silicon／Intel）試用版**。開發者原有的本機 arm64 構建仍保留在以下位置；使用者請優先下載上方 DMG，毋須安裝 Node.js、啟動 Vite 或開啟瀏覽器：
+遊戲規則、UI、MediaPipe 姿態辨識及角色動作只在 `src/` 維護。模型、圖片、配音、音樂和示範影片共用 `public/`。修改遊戲後重新構建各平台即可，請勿手動修改 `dist/`、`.desktop-stage/` 或 Android 同步產物。
 
-```text
-release/mac-arm64/動態花園.app
-```
+| 平台 | 平台入口 | 讀取的遊戲內容 |
+| --- | --- | --- |
+| [網頁版](https://motion-garden.motion-garden-rabbit.workers.dev/) | Vite + Cloudflare Workers | `dist/web/`，附 Worker 配置 |
+| [Mac](docs/mac-app.md) | `desktop/` 的 Electron 外殼 | `dist/app/`，以 `garden://game/` 離線載入 |
+| [Android](docs/android-app.md) | `android/` 的 Capacitor 外殼 | 同一份 `dist/app/`，以 `https://localhost/` 離線載入 |
 
-亦可在專案目錄執行：
+`src/platform/` 統一處理相機請求、全螢幕、資源路徑、觸屏輸入及生命週期。原生外殼處理系統權限及視窗。日後 iOS 可沿用 Capacitor，Windows 可沿用 Electron，兩者目前均未提供安裝包。詳見[架構和擴展方式](docs/cross-platform.md)。
 
-```sh
-open "release/mac-arm64/動態花園.app"
-```
+### 開發與驗證
 
-`.app` 可整個複製到自己的「應用程式」資料夾。`release/` 是本機產物，Git 不追蹤；新 clone 需先按下方步驟構建，才會有此檔案。
-
-### 使用與相機
-
-- 四個遊戲、3D 模型、音訊、示範影片及 MediaPipe 識別資源均隨應用打包，可離線使用。
-- 選單「顯示 → 進入／離開全螢幕」切換原生全螢幕；`Command-Q` 結束應用。關閉視窗後，可從 Dock 重新開啟。
-- 選遊戲後按「開啟鏡頭」才申請攝像頭，首次使用需在 macOS 提示中允許。應用不申請麥克風權限。
-- 若曾拒絕相機，使用「動態花園 → 相機權限設定…」前往系統設定，更改後重新啟動應用。
-- 應用設置獨立保存，與 Chrome／網頁版分開。離開鏡頭遊戲、關閉視窗或退出應用會釋放攝像頭；暫停沿用保留已授權 stream 的行為。
-
-### 從原始碼構建
-
-需要 macOS、Node.js **22.12 或以上**及 npm。首次安裝依賴／Electron runtime 需要網路；構建後的遊戲不依賴開發伺服器。
+使用 Node.js 22.19+ 和 npm，在倉庫根目錄執行以下命令。首次安裝依賴需要網絡。
 
 ```sh
 npm ci
-npm run sync:assets
-npm run desktop:mac
+npm run dev
 ```
 
-| 指令 | 用途 |
-| --- | --- |
-| `npm run desktop:start` | 構建遊戲並啟動本地 Electron 開發版 |
-| `npm run desktop:mac` | 構建 Apple Silicon `.app`，輸出到 `release/mac-arm64/` |
-| `npm run qa:desktop-app` | 驗證已打包的 `.app`；先完成 `desktop:mac` |
+開啟 `http://127.0.0.1:5173/`。已提交的遊戲資源可直接使用。更新模型、[美術](docs/clay-garden-art.md)或 MediaPipe 資源後才需執行 `npm run sync:assets`。只更新 WASM 時可用 `npm run sync:mediapipe`。
 
-### 目前驗證與限制
+```sh
+npm run typecheck
+npm test
+npm run build
+npm run build:app
+npm run qa:build-targets
+```
 
-2026-12-26 整合版已合併 GitHub 至 `cf4530a` 的更新：柔光黏土兔子、自然步態、回家河流與路邊植物、圓潤選單字體、四遊戲示範影片及設置焦點修復，保留 Mac 外殼。收錄 **45 段粵語配音**，四段示範影片使用 `public/assets/demos/`；`Bunny.blend` 僅備存，沒有切換遊戲角色。
+最後一項逐一比對網頁與離線版本的檔案和內容，只有網頁版帶有 Cloudflare 專用檔案。使用 `npm run preview` 在本機預覽 Worker，或用 `npm run deploy -- --dry-run` 檢查部署配置。
 
-整合後類型檢查、生產構建及 **541/541 單元測試通過**。歷史 V1 比較模型已隨測試夾具提交，先前缺檔問題已解決。**20 項原生應用檢查通過**，另核對包內全部配音與影片，確認不含多餘 `node_modules`，再檢查四遊戲鍵盤入口／操作／返回、離線音視頻、本地 MediaPipe 虛擬相機推理、設定保存、攝像頭釋放、麥克風拒絕、外連阻擋與全螢幕。
+### 打包與檢查
 
-此包採本機 ad-hoc 簽名，**尚未 Developer ID 簽名或 Apple 公證**。實體內置／USB 攝像頭、macOS 首次相機授權提示及真人動作尚待驗收；虛擬攝像頭結果不代表真人測試。Universal 安裝包同時包含 Intel 與 Apple Silicon；實際 Mac 運行驗證使用 Apple Silicon。Android 另有簽名 APK 與原生驗證，詳見平台文件；Windows 本次沒有安裝包。現有 `.app` 的最低系統宣告為 macOS 13，實際測試環境為本機 macOS 27.3.1。
-
-本次安裝版透過上方 GitHub Releases 分別提供 DMG 與 APK；本機構建輸出仍由 Git 忽略。[完整使用、架構及重建說明](docs/mac-app.md)
-
-## 一套核心、三種執行入口
-
-`src/` 是唯一遊戲核心，`public/` 是唯一美術、音視頻及 AI 模型來源。`src/platform/` 統一相機、資源路徑、全螢幕及生命週期，`desktop/`／`android/` 只保留 Electron／Capacitor 外殼；生成的複製資源均由 Git 忽略。[完整架構與平台擴展](docs/cross-platform.md)。
-
-| 目標 | 構建／打包 | 輸出 |
+| 目標 | 構建指令 | 產物及驗證 |
 | --- | --- | --- |
-| Cloudflare 網頁 | `npm run build` | `dist/web/` |
-| 共用離線遊戲 | `npm run build:app` | `dist/app/` |
-| Mac Universal | `npm run desktop:installer` | `release/installers/Motion-Garden-mac-universal.dmg` |
-| Android | `npm run android:apk` | `release/installers/Motion-Garden-Android.apk` |
+| Mac 開發版 | `npm run desktop:start` 或 `npm run desktop:mac` | 前者即時啟動，後者產生 `release/mac-arm64/動態花園.app`，可用 `npm run qa:desktop-app` 檢查 |
+| Mac Universal | `npm run desktop:installer` | `release/installers/Motion-Garden-mac-universal.dmg`，在 Mac 執行 `QA_NATIVE=1 npm run qa:mac-installer` 驗證掛載及離線啟動 |
+| Android 測試版 | `npm run android:prepare` 後執行 `node scripts/build-android.mjs --debug` | `android/app/build/outputs/apk/debug/app-debug.apk`，毋須發行密鑰 |
+| Android 發行版 | `npm run android:apk` | `release/installers/Motion-Garden-Android.apk`，用 `npm run qa:android-package` 驗證 |
+
+Mac 打包需要 macOS。Android 需要 JDK 21、SDK Platform 36 和 Build Tools 35.0.0、36.0.0，設定 `JAVA_HOME` 及 `ANDROID_HOME`。本機發行包需要[Android 簽名設定](docs/android-app.md#構建)。一般開發用測試包即可。
 
 ## 發布新版
 
-更新根 `package.json`／lockfile 版本並完成驗證、提交推送後，再推送相同穩定版本的標籤，例如版本為 `1.0.0` 時：
+- **網頁**　推送至 `main` 會觸發 [Cloudflare 部署](.github/workflows/deploy-cloudflare.yml)。這個流程只發布網頁。
+- **安裝包**　[安裝包工作流程](.github/workflows/release-installers.yml)由穩定版本標籤 `vX.Y.Z` 觸發。Android 沿用同一把發行密鑰。Mac 未配置 Apple 憑證時提供 ad-hoc 簽名的未公證試用包。簽名資料只透過 [GitHub Secrets](docs/cross-platform.md#簽名與-secrets) 注入 CI，請勿提交私鑰或密碼。
+
+先用 `npm version patch --no-git-tag-version` 更新 `package.json` 和 lockfile。完成上方驗證、提交變更並推送到 `main` 後，在同一個提交執行以下命令。
 
 ```sh
-git tag v1.0.0
-git push origin v1.0.0
+tag=$(node -p "'v' + require('./package.json').version")
+node scripts/validate-release.mjs "$tag"
+git tag "$tag"
+git push origin "$tag"
 ```
 
-GitHub Actions 會先驗證，再分別構建 Android APK 與 Universal Mac DMG，兩邊成功才一起公開至 GitHub Releases，並附 `SHA256SUMS`。README 最新版下載入口會自動跟隨後續版本。簽名密鑰由 GitHub Secrets 提供；現有 Cloudflare 主分支自動部署獨立保留。[Secrets、版本規則與完整流程](docs/cross-platform.md#自動發行)。iOS／Windows 保留擴展介面，尚未交付安裝包。
+Actions 先執行測試和雙構建比對，再分別構建、驗證 APK 和 Universal DMG。兩者都通過後才上傳至同一個草稿，重新下載核對 SHA-256，最後公開為最新版。上方下載連結會自動更新。若只因執行器不足而失敗，可在 Actions 重跑失敗的工作。修改程式後請使用新版本，保留既有標籤。
+
+驗收時把兩個安裝包和 `SHA256SUMS` 下載到同一目錄。從倉庫執行 `node scripts/release-checksums.mjs --check <下載目錄>`，或在下載目錄執行 `shasum -a 256 -c SHA256SUMS`。
 
 ## 選擇玩法
 
@@ -109,30 +101,6 @@ GitHub Actions 會先驗證，再分別構建 Android APK 與 Universal Mac DMG�
 | 阿兔回家 | 120 步 | 60、120 或 180 步，全程不計時 |
 
 莓果首次開局先試玩一次。跟箭嘴行到發光的樹旁，輕輕伸腳碰腳印，再收腳。教學不計時、不加分，可隨時跳過。此瀏覽器會記住已完成或跳過教學。
-
-## 網頁開發與驗證
-
-需要 Node.js 22.12 或以上及 npm。
-
-```sh
-cd motion_garden # 克隆後的倉庫目錄；現有課程工作區則使用 game/
-npm ci
-npm run sync:assets
-npm run dev
-```
-
-預設網址 `http://127.0.0.1:5173/`。dev launcher 透過暫存 symlink 處理上層路徑中的冒號，不改動原始檔位置或放寬 Vite 檔案存取限制。若 npm 共用快取無寫入權限，使用 `npm ci --cache /tmp/motion-garden-npm-cache`。
-
-```sh
-npm run typecheck
-npm test
-npm run build
-npm run preview
-```
-
-`npm run build` 產生獨立的 `dist/web/`，保留 Cloudflare Workers 構建／部署；`npm run build:app` 產生獨立的 `dist/app/`，由 Electron 與 Capacitor 共用。兩者互不覆蓋。
-
-`sync:assets` 同步 Rabbit atlas、rabbit3d GLB、各遊戲的傳統資產、[日間黏土圖層](docs/clay-garden-art.md)及 MediaPipe WASM。`sync:mediapipe` 可單獨同步 WASM，並驗證模型 SHA256。Runtime 從 public 目錄讀取資產。
 
 ## 低效能模式
 

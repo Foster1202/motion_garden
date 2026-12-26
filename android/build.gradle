@@ -16,6 +16,13 @@ buildscript {
 
 apply from: "variables.gradle"
 
+def buildRoot = providers.gradleProperty('motionGardenBuildRoot').orNull
+if (buildRoot) {
+    subprojects {
+        layout.buildDirectory.set(new File(buildRoot, project.name))
+    }
+}
+
 allprojects {
     repositories {
         google()

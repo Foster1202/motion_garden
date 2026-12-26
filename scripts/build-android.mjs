@@ -1,6 +1,6 @@
-import { access, copyFile, mkdir, readFile, readdir, writeFile } from 'node:fs/promises';
+import { access, copyFile, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import { spawnSync } from 'node:child_process';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
@@ -31,7 +31,6 @@ const environment = {
   ...process.env,
   ANDROID_HOME: sdk,
   ANDROID_SDK_ROOT: sdk,
-  GRADLE_USER_HOME: process.env.GRADLE_USER_HOME || path.join(root, '.tooling/gradle'),
   ANDROID_USER_HOME: process.env.ANDROID_USER_HOME || path.join(root, '.tooling/android-user'),
 };
 if (javaHome) {
@@ -80,10 +79,19 @@ const runJava = (args, cwd = root) => {
   if (result.error) throw new Error('Android Java build tool could not start. Check JAVA_HOME.');
   if (result.status !== 0) throw new Error(`Android Java build tool failed (${result.status ?? result.signal}).`);
 };
-// Run the same pinned wrapper JAR directly on every OS, avoiding .bat shell quoting.
-runJava(['-Dorg.gradle.appname=gradlew', '-classpath', path.join(root, 'android/gradle/wrapper/gradle-wrapper.jar'),
-  'org.gradle.wrapper.GradleWrapperMain', '--no-daemon', debug ? 'assembleDebug' : 'assembleRelease',
-  ...(debug ? [] : ['lintRelease'])], path.join(root, 'android'));
+// Javac splits absolute paths containing the classpath delimiter, including generated R.jar paths.
+const temporary = root.includes(path.delimiter) ? await mkdtemp(path.join(tmpdir(), 'motion-garden-android-')) : undefined;
+try {
+  runJava(['-Dorg.gradle.appname=gradlew', '-classpath', 'gradle/wrapper/gradle-wrapper.jar',
+    'org.gradle.wrapper.GradleWrapperMain', '--no-daemon',
+    ...(temporary ? [`-PmotionGardenBuildRoot=${temporary}`] : []),
+    debug ? 'assembleDebug' : 'assembleRelease', ...(debug ? [] : ['lintRelease'])], path.join(root, 'android'));
+  if (temporary) {
+    await cp(path.join(temporary, 'app/outputs'), path.join(root, 'android/app/build/outputs'), { recursive: true });
+  }
+} finally {
+  if (temporary) await rm(temporary, { recursive: true, force: true });
+}
 if (!debug) {
   const source = path.join(root, 'android/app/build/outputs/apk/release/app-release.apk');
   const tools = (await readdir(path.join(sdk, 'build-tools')))

@@ -37,13 +37,15 @@ Android 返回鍵在遊戲中開啟暫停，暫停或介紹對話框可返回主
 
 ## 構建
 
-需要 Node.js、JDK 21、Android SDK Platform 36／Build Tools 36、網絡連線以取得首次構建依賴，以及已接受的 Android SDK 許可。原生專案固定 Gradle 8.14.3／Android Gradle Plugin 8.13.0；最低執行系統仍為 API 24。
+需要 Node.js、JDK 21、Android SDK Platform 36、Build Tools 35.0.0（Gradle）及 36.0.0（驗簽）、網絡連線以取得首次構建依賴，以及已接受的 Android SDK 許可。原生專案固定 Gradle 8.14.3／Android Gradle Plugin 8.13.0；最低執行系統仍為 API 24。
 
-執行 `npm ci` 後，以 `npm run android:apk` 構建簽名發行 APK（輸出 `release/installers/Motion-Garden-Android.apk`）。`npm run android:prepare` 單獨構建並同步靜態資源；`node scripts/build-android.mjs --debug` 構建供本機測試的 debug APK。`dist/app/` 是共用離線應用構建，Capacitor 從這裡同步到 `android/app/src/main/assets/public/`；兩者均為生成物，不提交到 Git，且不會覆蓋 `dist/web/` 的網頁構建。網頁、Mac 與 Android 共用同一套遊戲來源；Android 應使用離線靜態構建，不把 Cloudflare Worker 構建產物當成原生外殼。
+執行 `npm ci` 後，以 `npm run android:apk` 構建簽名發行 APK（輸出 `release/installers/Motion-Garden-Android.apk`）。若要測試，先執行 `npm run android:prepare` 構建並同步靜態資源，再執行 `node scripts/build-android.mjs --debug` 產生 debug APK。`dist/app/` 是共用離線應用構建，Capacitor 從這裡同步到 `android/app/src/main/assets/public/`；兩者均為生成物，不提交到 Git，且不會覆蓋 `dist/web/` 的網頁構建。網頁、Mac 與 Android 共用同一套遊戲來源；Android 應使用離線靜態構建，不把 Cloudflare Worker 構建產物當成原生外殼。
 
 macOS、Linux 與 Windows 使用同一個 `scripts/build-android.mjs`。腳本直接透過 JDK 啟動專案固定版本的 Gradle wrapper JAR 與 Android `apksigner.jar`，毋須依賴 Unix shell 或 Windows `.bat` 引號規則。請設定 `JAVA_HOME` 到 **JDK 21**，並設定 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 到已安裝的 SDK；`GRADLE_USER_HOME`／`ANDROID_USER_HOME` 如已設定會保留。沒有環境設定時，才嘗試忽略的 `.tooling/java-home.txt`、`.tooling/android-sdk-path.txt` 或一般 SDK 位置；這些本機路徑不是其他協作者的安裝前提。Debug 構建不讀取或要求私人簽名設定。
 
-版本以根目錄 `package.json` 為唯一來源：Android `versionName`、User-Agent 與其他平台一致；`versionCode = major × 1,000,000 + minor × 1,000 + patch`，因此 `0.2.1` 為 `2001`，可覆蓋此前本機測試的 code `2`。發行版使用無 prerelease 的三段版本，minor／patch 上限為 999，計算結果上限為 2,100,000,000。後續版本須遞增，否則 Android 會拒絕降版安裝。
+若專案路徑包含 Java 類別路徑分隔符（例如 macOS 的冒號），打包腳本會把各模組的中間檔案放在臨時目錄，完成後將產物複製回 `android/app/build/outputs/` 並清理臨時目錄。Gradle 快取沿用 `GRADLE_USER_HOME` 或系統預設位置。
+
+版本以根目錄 `package.json` 為唯一來源：Android `versionName`、User-Agent 與其他平台一致；`versionCode = major × 1,000,000 + minor × 1,000 + patch`，因此 `0.2.2` 為 `2002`，可覆蓋此前本機測試的 code `2`。發行版使用無 prerelease 的三段版本，minor／patch 上限為 999，計算結果上限為 2,100,000,000。後續版本須遞增，否則 Android 會拒絕降版安裝。
 
 維護者可使用忽略的 `.signing/android-release.json`（權限 600），或提供四個環境變數。`.signing/` 的固定發行金鑰及密碼必須另作安全備份，不能提交 Git／放入下載包；腳本不會自動重新產生金鑰。首次自行構建的開發者須建立自己的簽名，不能以不同金鑰覆蓋官方下載版。
 

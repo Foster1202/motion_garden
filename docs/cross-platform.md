@@ -27,7 +27,7 @@ flowchart TD
 
 ## 開發與打包
 
-需要 Node.js 22.12+。先執行 `npm ci`；已追蹤的模型／媒體可直接構建，`npm run sync:assets` 供重新同步必要資源。不要把未處理的本機收件素材當作構建依賴。
+建議使用 Node.js 22.19+。先執行 `npm ci`；已追蹤的模型／媒體可直接構建，`npm run sync:assets` 供重新同步必要資源。不要把未處理的本機收件素材當作構建依賴。
 
 | 命令 | 結果 |
 | --- | --- |
@@ -40,9 +40,9 @@ flowchart TD
 | `npm run android:apk` | 以固定發行簽名構建 APK，並執行原生 lint／簽名驗證 |
 | `npm run qa:build-targets` | 先構建 Web、App 後，檢查輸出互不覆蓋及資源一致 |
 
-Android 需要 JDK 21、SDK Platform 36、Build Tools 36 及已接受的 SDK 許可。環境使用標準 `JAVA_HOME`／`ANDROID_HOME`（或 `ANDROID_SDK_ROOT`）；本機忽略的 `.tooling/` 只是維護者便利設定，CI 不依賴該目錄。原生構建直接使用固定 Gradle wrapper JAR，兼容 Unix／Windows 開發主機。macOS 安裝包需要 Mac 構建；本機相機、真實硬件及 Intel 實機驗收不能由單元測試代替。
+Android 需要 JDK 21、SDK Platform 36、Build Tools 35.0.0（Gradle）及 36.0.0（驗簽）。構建前請先接受 Android SDK 許可。環境使用標準 `JAVA_HOME`／`ANDROID_HOME`（或 `ANDROID_SDK_ROOT`）；本機忽略的 `.tooling/` 只是維護者便利設定，CI 不依賴該目錄。原生構建直接使用固定 Gradle wrapper JAR，兼容 Unix／Windows 開發主機。macOS 安裝包需要 Mac 構建；本機相機、真實硬件及 Intel 實機驗收不能由單元測試代替。
 
-兩種輸出目錄分開清理，可先後或並行構建。Cloudflare 的 `.wrangler/deploy/config.json` 只指向 `dist/web/wrangler.json`。開發服務忽略 Android／打包／工具生成物，並拒絕讀取 `.signing/` 和 `.tooling/`。
+兩種輸出目錄分開清理。等兩種構建完成後才執行 `npm run qa:build-targets`，逐一比對檔名與內容。只有網頁版包含 `wrangler.json` 和 `.assetsignore`。Cloudflare 的 `.wrangler/deploy/config.json` 只指向 `dist/web/wrangler.json`。開發服務忽略 Android／打包／工具生成物，並拒絕讀取 `.signing/` 和 `.tooling/`。
 
 ## 自動發行
 
@@ -54,7 +54,7 @@ Android 需要 JDK 21、SDK Platform 36、Build Tools 36 及已接受的 SDK 許
 4. Actions 先核對標籤與 package 版本完全相同，執行類型／單元／Web／App 輸出隔離檢查；再分別於 Linux 與 macOS runner 構建 APK、Universal DMG。
 5. 兩邊成功才建立同一個 draft Release，上傳兩個安裝包和 `SHA256SUMS`，最後公開並設為最新版。任何一邊失敗都不公開不完整的新版本。已公開的 Release 不會被重跑任務覆寫。
 
-目前版本 `0.2.1` 的 Android code 為 `2001`。公式為 `major × 1,000,000 + minor × 1,000 + patch`，minor／patch 均須小於 1000，並受 Android code 上限限制。此流程只發布穩定 `vX.Y.Z`；不把 prerelease 或 build metadata 靜默映射為相同 code。
+例如版本 `0.2.2` 的 Android code 為 `2002`。公式為 `major × 1,000,000 + minor × 1,000 + patch`，minor／patch 均須小於 1000，並受 Android code 上限限制。此流程只發布穩定 `vX.Y.Z`；不把 prerelease 或 build metadata 靜默映射為相同 code。
 
 README 的下載按鈕使用 GitHub `releases/latest/download/` 與固定資產名稱，因此後續版本無須逐一改寫連結。完整版本與下載校驗值以 Releases 頁為準。
 
