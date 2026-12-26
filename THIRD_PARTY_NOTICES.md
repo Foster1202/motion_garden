@@ -10,6 +10,15 @@ Third-party packages, MediaPipe models/WASM, and any externally sourced material
 
 The local Mac application bundles Electron 45.8.2 (MIT) and its Chromium/Node.js dependencies. Electron's `LICENSE` and `LICENSES.chromium.html` are retained in the application distribution. See [Electron licensing](https://github.com/electron/electron/blob/main/LICENSE). `electron-builder` is a build-time dependency and is not included as a runtime npm dependency in the application. Original project `LICENSE` and this notice are included in `app.asar`. The existing complete redistribution/license-audit limitation above still applies before public release.
 
+## Menu typefaces
+
+The two third-party WOFF2 files in `public/assets/fonts/` are local subsets under the SIL Open Font License 1.1. They cover the Home and Selection text in `src/game/scenes/MenuScene.ts`, including saved modes and digits. When changing the copy, check for new characters before subsetting again.
+
+- [Chiron GoRound TC v1.012](https://github.com/chiron-fonts/chiron-go-round-tc/blob/v1.012/VAR_TTF/ChironGoRoundTCVF.ttf) supplies Traditional Chinese, punctuation and arrows. The [license and credits](public/assets/fonts/chiron-OFL.txt) accompany `chiron-menu.woff2`. The subset retains variable weight and proportional punctuation.
+- [Fredoka 2.001](https://github.com/google/fonts/tree/main/ofl/fredoka) supplies Latin letters and digits. The [license and credits](public/assets/fonts/fredoka-OFL.txt) accompany `fredoka-menu.woff2`. FontTools instantiated the subset at weight 620 and width 100.
+
+The four glyphs in `garden-lettering.woff2` were drawn specifically for 動態花園 using the project's cover concept as reference.
+
 ## Audio asset provenance
 
 Updated 2026-12-01.

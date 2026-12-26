@@ -52,6 +52,9 @@ export class SettingsPanel {
     const form = document.createElement('form');
     const heading = document.createElement('h2');
     heading.id = 'game-settings-title';
+    // Focusing a select on dialog entry can open the native picker on touch devices.
+    heading.tabIndex = -1;
+    heading.autofocus = true;
     heading.textContent = '設置';
     const intro = document.createElement('p');
     intro.textContent = '設定會儲存在此瀏覽器。音訊及效能數據即時套用，其他設定於下一局生效。';

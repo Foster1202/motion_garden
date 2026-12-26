@@ -8,6 +8,8 @@ Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。目前�
 
 所有 agent／task 先閱讀並持續更新 [AGENTS.md](AGENTS.md)；完成改動後依工作協議提交；若任務明確要求僅本地交付，保留本地 commit，暫不 push 到 GitHub。軟體採 PolyForm Noncommercial 1.0.0；原創美術及文檔採 CC BY-NC 4.0，見 [授權條款](LICENSE)與[第三方聲明](THIRD_PARTY_NOTICES.md)。
 
+提交訊息使用簡短英文：修復用 `Fix: ...`，功能改進用 `Improve: ...`。依本次使用者要求暫不推送。
+
 ## Mac 本地應用
 
 目前為 **Apple Silicon（arm64）本機試用版**。已有應用時，在 Finder 雙擊以下檔案即可，毋須安裝 Node.js、啟動 Vite 或開啟瀏覽器：
@@ -50,9 +52,9 @@ npm run desktop:mac
 
 ### 目前驗證與限制
 
-2026-12-23 整合版已合併遠端配音更新與備用模型提交（`7252c2d`、`2fe936e`），保留 Mac 外殼。收錄 **45 段粵語配音**，兩段示範影片使用 `public/assets/demos/`；`Bunny.blend` 僅備存，沒有切換遊戲角色。
+2026-12-26 整合版已合併 GitHub 至 `cf4530a` 的更新：柔光黏土兔子、自然步態、回家河流與路邊植物、圓潤選單字體、四遊戲示範影片及設置焦點修復，保留 Mac 外殼。收錄 **45 段粵語配音**，四段示範影片使用 `public/assets/demos/`；`Bunny.blend` 僅備存，沒有切換遊戲角色。
 
-整合後類型檢查、生產構建及 **526/526 單元測試通過**。歷史 V1 比較模型已隨測試夾具提交，先前缺檔問題已解決。**16 項原生應用檢查通過**，另核對包內全部配音與影片，確認不含多餘 `node_modules`，再檢查四遊戲鍵盤入口／操作／返回、離線音視頻、本地 MediaPipe 虛擬相機推理、設定保存、攝像頭釋放、麥克風拒絕、外連阻擋與全螢幕。
+整合後類型檢查、生產構建及 **533/533 單元測試通過**。歷史 V1 比較模型已隨測試夾具提交，先前缺檔問題已解決。**20 項原生應用檢查通過**，另核對包內全部配音與影片，確認不含多餘 `node_modules`，再檢查四遊戲鍵盤入口／操作／返回、離線音視頻、本地 MediaPipe 虛擬相機推理、設定保存、攝像頭釋放、麥克風拒絕、外連阻擋與全螢幕。
 
 此包採本機 ad-hoc 簽名，**尚未 Developer ID 簽名或 Apple 公證**。實體內置／USB 攝像頭、macOS 首次相機授權提示及真人動作尚待驗收；虛擬攝像頭結果不代表真人測試。Intel Mac、Windows 和 Android 本次未打包或驗證。現有 `.app` 的最低系統宣告為 macOS 13，實際測試環境為本機 macOS 27.3.1。
 
@@ -90,6 +92,8 @@ npm test
 npm run build
 npm run preview
 ```
+
+Mac 使用 `npm run desktop:build` 產生離線靜態資源；網頁 `npm run build`／`preview`／`deploy` 保留上游 Cloudflare Workers 流程。兩種構建共用 `dist/`，切換預覽或部署前須重新構建對應目標。
 
 `sync:assets` 同步 Rabbit atlas、rabbit3d GLB、各遊戲的傳統資產、[日間黏土圖層](docs/clay-garden-art.md)及 MediaPipe WASM。`sync:mediapipe` 可單獨同步 WASM，並驗證模型 SHA256。Runtime 從 public 目錄讀取資產。
 
@@ -148,7 +152,7 @@ QA_URL=http://127.0.0.1:5173/ npm run qa:rabbit-home
 
 ### 本機素材收件區
 
-專案根目錄的 `assets/` 只供本機交收原始檔，Git 忽略整個目錄。錄音放在 `assets/audio-sources/`，圖片和影片也可放在收件區。請自行備份原檔，其他協作者首次更新前也請先備份舊版已追蹤的檔案。遊戲讀取 `public/assets/audio/voice/` 的 WAV 及 `public/assets/demos/` 的兩段示範影片。安裝、測試與構建均可直接使用已提交的成品。[配音流程](docs/audio-system.md#加入配音)
+專案根目錄的 `assets/` 只供本機交收原始檔，Git 忽略整個目錄。錄音放在 `assets/audio-sources/`，圖片和影片也可放在收件區。請自行備份原檔，其他協作者首次更新前也請先備份舊版已追蹤的檔案。遊戲讀取 `public/assets/audio/voice/` 的 WAV 及 `public/assets/demos/` 的四段靜音示範影片。阿兔回家在開啟「減少動態效果」或影片未能播放時會顯示踏步和換路插圖。安裝、測試與構建均可直接使用已提交的成品。[配音流程](docs/audio-system.md#加入配音)
 
 `model/assets/` 與 `model/dist/` 包含美術製作、模型匯出與 `npm run sync:assets` 的必要輸入，仍由 Git 管理。
 
@@ -214,6 +218,8 @@ Preview 用 CSS 鏡像；骨架 canvas 亦作相同 visual mirror。模型讀取
 首頁「設置」保留預設／手動站立與屈膝閾值、保持時間、姿勢 EMA、確認時間、可信度、3D 增益、平滑及兔子大小，並提供莓果挑戰60／90／120秒選項。拔蘿蔔個人校準完成後以當次個人角度控制。手動數值、鏡頭預覽選項及玩法會保存到原有 localStorage，舊版設定會保留原值並補上預設關閉的預覽選項及120秒時長。
 
 開發預覽、骨骼角度與此次修復詳見 [Task 4B 文檔](docs/task-4b-motion-retargeting.md)。
+
+四個遊戲的 3D 阿兔共用柔光黏土材質、腳下陰影和眨眼、呼吸、耳朵跟隨等細節。果園橫移會交替抬腳、擺臂，回家時角色光色隨環境轉變。詳見[即時材質與動作](docs/rounded-rabbit.md#即時材質與動作)。
 
 四個遊戲的正式 3D 阿兔已改用[圓潤版本](docs/rounded-rabbit.md)：肩部提高並接回身體，頭、耳朵、手端和腳掌更飽滿。拔蘿蔔、摘蘋果與回家載入 `rabbit_rounded.glb`，莓果載入 `rabbit_berry_rounded.glb`。原模型保留。拔蘿蔔的基礎模型為 `rabbit_carrot.glb`。手臂直接取自莓果大豐收的 V2 網格、原肩部靜姿和材質，與 V3 身體及腿部合用。整段手臂由肩骨帶動，手骨保留原握點。相機預覽由 CSS 鏡像，姿勢使用人體解剖左右，直接對應兔子的同名肩骨。側抬與前抬使用肩到肘的方向，手腕遮擋不影響這條手臂的有效肩部訊號。
 

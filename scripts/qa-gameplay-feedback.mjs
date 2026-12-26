@@ -25,8 +25,14 @@ async function waitFor(predicate) {
 
 try {
   await page.goto(url);
+  await action('settings').click();
+  assert.ok(await page.locator('#game-settings-title').evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Tab');
+  assert.ok(await field('carrotCount').evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Escape');
   await action('start').click();
   await action('settings').click();
+  assert.ok(await page.locator('#game-settings-title').evaluate(el => el === document.activeElement));
   assert.equal(await field('carrotCount').inputValue(), '5');
   assert.equal(await field('homeSteps').inputValue(), '120');
   await field('carrotCount').selectOption('3');

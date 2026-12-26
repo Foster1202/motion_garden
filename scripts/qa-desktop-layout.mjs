@@ -12,10 +12,10 @@ const report = { status: 'RUNNING', browser: browser.version(), cases: [], selec
 page.on('pageerror', error => report.errors.push(String(error)));
 
 const games = [
-  { key: 'carrot', title: '拔蘿蔔', introTitle: '體感模式', introHome: '[data-input-action=home]' },
-  { key: 'berry', title: '莓果大豐收', introTitle: '準備好啦！', introHome: '[data-action=home]' },
-  { key: 'apple', title: '摘蘋果', introTitle: '同阿兔摘蘋果', introHome: '[data-action=home]' },
-  { key: 'home-game', title: '阿兔回家', introTitle: '阿兔回家', introHome: '[data-action=home]' },
+  { key: 'carrot', title: '拔蘿蔔', introTitle: '體感模式', introHome: '[data-input-action=home]', demo: 'carrot-pull' },
+  { key: 'berry', title: '莓果大豐收', introTitle: '準備好啦！', introHome: '[data-action=home]', demo: 'berry-kick' },
+  { key: 'apple', title: '摘蘋果', introTitle: '同阿兔摘蘋果', introHome: '[data-action=home]', demo: 'apple-harvest' },
+  { key: 'home-game', title: '阿兔回家', introTitle: '阿兔回家', introHome: '[data-action=home]', demo: 'rabbit-home' },
 ];
 const viewports = [
   { width: 1512, height: 982 }, { width: 950, height: 500 }, { width: 640, height: 360 },
@@ -116,7 +116,7 @@ try {
     inside(await bounds(action('start')), frame);
     await checkSelection(size, frame);
     if (selectionOnly) continue;
-    for (const { key: game, introTitle, introHome } of games) {
+    for (const { key: game, introTitle, introHome, demo } of games) {
       await action('start').click();
       if (game === 'berry') {
         await page.keyboard.press('Tab');
@@ -127,6 +127,20 @@ try {
       }
       const layout = page.locator('.game-intro-layout:visible');
       await layout.getByRole('heading', { name: introTitle, exact: true }).waitFor();
+      await page.waitForFunction(() => {
+        const video = document.querySelector('.game-intro-video.is-playing');
+        return video && !video.paused && video.currentTime > 0;
+      });
+      const video = await layout.locator('.game-intro-video').elementHandle();
+      const playback = await video.evaluate(element => ({
+        path: new URL(element.currentSrc).pathname,
+        ratio: element.videoWidth / element.videoHeight,
+        muted: element.muted,
+        loop: element.loop,
+      }));
+      assert.ok(playback.path.endsWith(`/assets/demos/${demo}-demo.mp4`), playback.path);
+      assert.equal(playback.ratio, 9 / 16);
+      assert.ok(playback.muted && playback.loop);
       const media = await bounds(layout.locator('.game-intro-media'));
       const copy = await bounds(layout.locator('.game-intro-copy'));
       assert.ok(Math.abs(media.width / media.height - 9 / 16) < .02, JSON.stringify(media));
@@ -141,6 +155,8 @@ try {
       await page.screenshot({ path: resolve(output, `${game}-${size.width}x${size.height}.png`) });
       await layout.locator(introHome).click();
       await action('start').waitFor();
+      assert.ok(await video.evaluate(element => !element.isConnected && element.paused && !element.hasAttribute('src')));
+      await video.dispose();
     }
   }
   assert.deepEqual(report.errors, []);

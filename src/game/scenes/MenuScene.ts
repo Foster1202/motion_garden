@@ -6,6 +6,7 @@ import { Overlay, sproutIcon } from '../ui/Overlay';
 import { HomeCoverArt } from '../ui/HomeCoverArt';
 import { AudioManager } from '../systems/AudioManager';
 import { BGM_TRACKS, MENU_BGM_ID, bgmUrl } from '../systems/bgmCatalog';
+import '../ui/menuFonts.css';
 import '../ui/gameSelection.css';
 
 const games = [
@@ -51,7 +52,7 @@ export class MenuScene extends Phaser.Scene {
         </h1>
         <p class="home-cover-subtitle">阿兔 AI 小教練</p>
         <div class="home-cover-actions">
-          <button type="button" class="button primary home-cover-start" data-action="start">開始遊戲 <span aria-hidden="true">→</span></button>
+          <button type="button" class="button primary home-cover-start" data-action="start">開始遊戲</button>
           <button type="button" class="button home-cover-settings" data-action="settings">設置</button>
         </div>
         <p class="home-cover-speech">準備好未？</p>

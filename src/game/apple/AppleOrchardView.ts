@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import { InstancedMesh, MathUtils, Vector3, type Group } from 'three';
 import { disposeModel, Rabbit3D } from '../3d/Rabbit3D';
 import { ThreeOverlay } from '../3d/ThreeOverlay';
+import { OrchardStride } from '../3d/OrchardStride';
 import { RabbitHandTracker, type HandGripSample } from '../3d/interaction/RabbitHandTracker';
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { neutralRabbitPose, type RabbitPose } from '../mocap/RabbitPose';
@@ -44,7 +45,6 @@ const VIEWPORT = { x: 0, y: 0, width: GAME_WIDTH, height: GAME_HEIGHT };
 const TAKE_SECONDS = .23;
 const HELD_SCALE = 1.55;
 const BOUNCE_SECONDS = .36;
-const WALK_SPEED = 8;
 const ILLUSTRATIONS = ['background', 'foreground', 'tree', 'basket', 'basket-front'] as const;
 type Illustration = (typeof ILLUSTRATIONS)[number];
 const illustrationKey = (name: Illustration) => `apple-orchard-${name}`;
@@ -70,8 +70,7 @@ export class AppleOrchardView {
   private stored = 0;
   private bounce?: { fruit: Group; y: number; start: number };
   private time = 0;
-  private distance = 0;
-  private stride = 0;
+  private readonly stride = new OrchardStride();
   private frames = 0;
   private rabbitScale = 1;
   private destroyed = false;
@@ -103,7 +102,7 @@ export class AppleOrchardView {
       rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_rounded.glb`, this.abort.signal);
       if (this.destroyed) { rabbit.dispose(); return false; }
       const overlay = new ThreeOverlay(rabbit, this.onFailure, VIEWPORT, {
-        lowPerformance: this.lowPerformance,
+        lowPerformance: this.lowPerformance, reducedMotion: this.reducedMotion,
         outputSize: this.lowPerformance ? { width: 1120, height: 630 } : { width: GAME_WIDTH, height: GAME_HEIGHT },
       });
       this.overlay = overlay;
@@ -150,15 +149,27 @@ export class AppleOrchardView {
     const { rabbit } = this.overlay;
     this.time += dt;
     this.target = target;
-    const dx = Math.abs(x - this.x);
-    const strideGoal = this.reducedMotion || dt <= 0 ? 0 : Math.min(1, dx * ORCHARD_X_TRAVEL / (dt * 3));
-    this.stride = MathUtils.lerp(this.stride, strideGoal, 1 - Math.exp(-WALK_SPEED * dt));
-    this.distance += dx * ORCHARD_X_TRAVEL;
-    const step = Math.sin(this.distance * 8) * this.stride;
+    const dx = (x - this.x) * ORCHARD_X_TRAVEL * P;
+    const step = this.reducedMotion ? 0 : this.stride.update(dx, dt);
     this.x = x;
     rabbit.pivot.position.set(x * ORCHARD_X_TRAVEL,
-      -rabbit.bounds.min.y * this.rabbitScale + .042 * Math.abs(step), 0);
-    const walkingPose = { ...pose, bendAmount: 0, lateralOffset: 0, torsoLean: pose.torsoLean + step * 3 };
+      -rabbit.bounds.min.y * this.rabbitScale + .012 * step * step, 0);
+    const walkingPose = { ...pose, bendAmount: 0, lateralOffset: 0, torsoLean: pose.torsoLean + step * 2.6 };
+    if (!this.reducedMotion) {
+      const gaze = target === 'basket' ? x : target === 'left' ? 1 : target === 'right' ? -1 : 0;
+      walkingPose.headYaw += gaze * 12 - this.stride.travel * 5;
+      walkingPose.headPitch += target === 'basket' ? 9 : -4;
+      // Fade the relaxed swing out as soon as the player reaches for fruit.
+      for (const side of ['left', 'right'] as const) {
+        if (this.fruit?.hand === side) continue;
+        const arm = side === 'left' ? 'leftArmElevation' : 'rightArmElevation';
+        const plane = side === 'left' ? 'leftArmPlane' : 'rightArmPlane';
+        const swing = side === 'left' ? -step : step;
+        const relaxed = 1 - MathUtils.smoothstep(walkingPose[arm], 0, 24);
+        walkingPose[arm] += relaxed * (3 + Math.max(0, swing) * 14);
+        walkingPose[plane] += relaxed * 74;
+      }
+    }
     if (this.fruit && this.fruit.phase !== 'dropping') {
       const arm = this.fruit.hand === 'left' ? 'leftArmElevation' : 'rightArmElevation';
       walkingPose[arm] = Math.max(walkingPose[arm], 30);
@@ -170,6 +181,7 @@ export class AppleOrchardView {
     this.orchard.highlight(target, this.time, dt, this.reducedMotion);
 
     const afterPose = () => {
+      this.stride.liftFoot(rabbit.rig, step);
       this.hands = this.tracker?.sample();
       if ((target === 'left' || target === 'right') && isInAppleZone(x, target)) {
         this.rememberReach('left', pose.leftArmElevation, target);

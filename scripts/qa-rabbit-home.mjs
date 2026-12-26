@@ -150,19 +150,21 @@ async function keyboardRun() {
   check('Page identity, rendered home and no Vite error overlay');
 
   await enterGame();
-  await modal().locator('.home-demo').waitFor();
+  await modal().locator('.game-intro-video.is-playing').waitFor();
+  await modal().locator('.home-demo').waitFor({ state: 'hidden' });
   assert.match(await modal().innerText(), /踏步/);
   assert.match(await modal().innerText(), /左.*右|左右/s);
-  const loopCount = await modal().locator('.home-demo').evaluate(element =>
-    element.getAnimations({ subtree: true }).filter(animation => animation.effect?.getTiming().iterations === Infinity).length);
-  assert.ok(loopCount > 0, 'Intro demo should have looping motion');
+  const video = await modal().locator('.game-intro-video').elementHandle();
+  assert.ok(await video.evaluate(element => element.loop && element.muted && !element.paused));
   await capture('intro');
   await modalAction('keyboard').click();
   await waitForPhase('playing');
+  assert.ok(await video.evaluate(element => !element.isConnected && element.paused && !element.hasAttribute('src')));
+  await video.dispose();
   await assertDistance(0);
   assert.equal(await hud('stage').innerText(), '森林小徑');
   assert.match(await hud('tracking').innerText(), /鍵盤/);
-  check('All four tiles are enabled. Home has a looping two-action demo, and keyboard starts stage one');
+  check('All four tiles are enabled. Home plays its recording and releases it before keyboard gameplay');
 
   await page.keyboard.down('q');
   await waitForDistance(1);
@@ -289,6 +291,7 @@ async function cameraFallbackRun() {
   assert.match(await modal().innerText(), /180 步/);
   assert.equal(await page.locator(root + ' progress').getAttribute('max'), '180');
   assert.equal(await modal().locator('.home-demo').evaluate(element => element.getAnimations({ subtree: true }).length), 0);
+  assert.equal(await modal().locator('.game-intro-video').count(), 0);
   await capture('intro-640x360');
   await modalAction('camera').click();
   await modalAction('keyboard').waitFor();

@@ -19,6 +19,7 @@ export interface HomeRabbitFrame {
   y: number;
   side: Side | null;
   steps: number;
+  dusk: number;
   timeMs: number;
   arrivedMs: number | null;
   resting: boolean;
@@ -68,7 +69,7 @@ export class HomeRabbitView {
   private lastTime = 0;
   private lastSteps = 0;
   private lastStepTime = -Infinity;
-  private stepDuration = 490;
+  private readonly stepDuration = { left: 490, right: 490 };
   private readonly footTimes = { left: -Infinity, right: -Infinity };
   private lastX?: number;
   private turn = 0;
@@ -110,12 +111,14 @@ export class HomeRabbitView {
       rabbit = await Rabbit3D.load(`${import.meta.env.BASE_URL}assets/rabbit3d/rabbit_rounded.glb`, this.abort.signal);
       if (this.destroyed) { rabbit.dispose(); return; }
       this.joints = bindJoints(rabbit);
-      this.overlay = new ThreeOverlay(rabbit, () => this.releaseThree(), VIEWPORT,
-        { lowPerformance: this.lowPerformance });
+      const extra = Math.max(0, Math.ceil(RABBIT_3D_CONFIG.visibleHeight * HEIGHT_SCALE) + 20 - (681 - VIEWPORT.y));
+      const crop = { ...VIEWPORT, y: VIEWPORT.y - extra, height: VIEWPORT.height + extra };
+      this.overlay = new ThreeOverlay(rabbit, () => this.releaseThree(), crop,
+        { lowPerformance: this.lowPerformance, reducedMotion: this.reducedMotion });
       const { width, height } = this.overlay.renderSize;
       this.texture = this.scene.textures.createCanvas(this.key, width, height)!;
       this.charImage = this.scene.add.image(0, 0, this.key).setOrigin(0)
-        .setDisplaySize(VIEWPORT.width, VIEWPORT.height).setDepth(4).setVisible(false);
+        .setDisplaySize(crop.width, crop.height).setDepth(4).setVisible(false);
     } catch {
       if (!this.overlay) rabbit?.dispose();
       this.releaseThree();
@@ -128,60 +131,62 @@ export class HomeRabbitView {
     this.lastTime = frame.timeMs;
     if (frame.steps !== this.lastSteps && frame.side !== null) {
       const interval = frame.timeMs - this.lastStepTime;
-      this.stepDuration = MathUtils.clamp(interval * 1.08, 285, 610);
+      this.stepDuration[frame.side] = MathUtils.clamp(interval * 1.12, 285, 565);
       this.lastStepTime = frame.timeMs;
       this.footTimes[frame.side] = frame.timeMs;
     }
     this.lastSteps = frame.steps;
     const walk = (side: Side) => Math.sin(Math.PI * MathUtils.clamp(
-      (frame.timeMs - this.footTimes[side]) / this.stepDuration, 0, 1));
+      (frame.timeMs - this.footTimes[side]) / this.stepDuration[side], 0, 1)) ** 1.5;
     const left = walk('left');
     const right = walk('right');
     const stride = left - right;
     const activity = Math.max(left, right);
     const moveFactor = this.reducedMotion ? .45 : 1;
-    const bob = Math.pow(activity, 1.4) * 5 * moveFactor;
+    const bob = activity * activity * 1.4 * moveFactor;
     const waveIn = frame.arrivedMs === null ? 0 : MathUtils.smoothstep(frame.arrivedMs, 120, 550);
     const waveOut = frame.arrivedMs === null ? 0 : 1 - MathUtils.smoothstep(frame.arrivedMs, 4800, 5700);
     const wave = this.reducedMotion ? 0 : waveIn * waveOut;
     const waveSway = Math.sin((frame.arrivedMs ?? 0) / 105);
     const target = frame.resting ? 1 : 0;
-    this.seated = this.reducedMotion ? target : MathUtils.damp(this.seated, target, target ? 4 : 14, dt);
+    this.seated = this.reducedMotion ? target : MathUtils.damp(this.seated, target, target ? 3.8 : 6, dt);
     const sit = MathUtils.smoothstep(this.seated, .02, .98);
     const look = this.reducedMotion ? 0 : sit * Math.sin(frame.timeMs / 1050);
     const y = frame.y - bob;
     const dx = frame.x - (this.lastX ?? frame.x);
     this.lastX = frame.x;
-    this.turn += (MathUtils.clamp(dx * .055, -.35, .35) - this.turn) * (1 - Math.exp(-8 * dt));
+    const turn = dt > 0 ? MathUtils.clamp(-dx / dt * .0008, -.35, .35) : 0;
+    this.turn = MathUtils.damp(this.turn, turn, 8, dt);
     if (!this.charImage?.visible) this.updateSprite(frame, y, stride, moveFactor, activity, sit);
 
     const overlay = this.overlay;
     const joints = this.joints;
     if (!overlay || !this.charImage || !this.texture || !joints) return;
     const rabbit = overlay.rabbit;
+    rabbit.dusk!.value = frame.dusk;
     const journeyYaw = MathUtils.lerp(Math.PI + this.turn, -.22, sit);
     rabbit.pivot.rotation.y = MathUtils.lerp(journeyYaw, -.08, waveIn);
-    rabbit.pivot.scale.set(-HEIGHT_SCALE, HEIGHT_SCALE, HEIGHT_SCALE);
+    rabbit.pivot.scale.setScalar(HEIGHT_SCALE);
     rabbit.pivot.position.y = -rabbit.bounds.min.y * HEIGHT_SCALE;
-    rabbit.rig.setBodyLean(stride * 3.6 * moveFactor + wave * 3, activity * 2.4 * moveFactor);
+    rabbit.rig.setBodyLean(stride * 4.5 * moveFactor + wave * 3, activity * 2.4 * moveFactor);
     rabbit.rig.setHeadRotation(wave * 8 + look * 24, stride * 2.3 * moveFactor - sit * 8, wave * -4 - look * 5);
-    rabbit.rig.setArmRotation('left', 6 + left * 11 * moveFactor + sit * 14, 0, 72 + sit * 18);
-    rabbit.rig.setArmRotation('right', 6 + right * 11 * moveFactor + sit * 14 + wave * (66 + waveSway * 13),
-      0, 28 + wave * 12 + sit * 62);
+    rabbit.rig.setArmRotation('left', 5 + right * 24 * moveFactor + sit * 15, 0, 70 + sit * 20);
+    rabbit.rig.setArmRotation('right', 5 + left * 24 * moveFactor + sit * 15 + wave * (66 + waveSway * 13),
+      0, 70 - wave * 35 + sit * 20);
     const afterPose = () => {
       for (const [side, lift, counter] of [['left', left, right], ['right', right, left]] as const) {
         const { thigh, shin, foot, ear } = joints[side];
-        thigh.set((-32 * lift + 6 * counter) * moveFactor - sit * 88);
-        shin.set((41 * lift + 7 * counter) * moveFactor + sit * 14);
+        thigh.set((-40 * lift + 5 * counter) * moveFactor - sit * 88);
+        shin.set((54 * lift + 3 * counter) * moveFactor + sit * 14);
         foot.set((-14 * lift - 8 * counter) * moveFactor + sit * 74);
-        const bounce = this.reducedMotion ? 0 : stride * 7 + Math.sin(frame.timeMs / 260) * (1 + 2 * activity);
+        const bounce = this.reducedMotion ? 0 : stride * 3 + Math.sin(frame.timeMs / 260) * activity;
         ear.set((side === 'left' ? 1 : -1) * bounce + wave * waveSway * 2);
       }
       // Keep the paws planted as the folded legs lower the hips.
       if (sit > 0) rabbit.pivot.position.y -= joints.ankleHeight() - joints.standingHeight * HEIGHT_SCALE;
       rabbit.pivot.updateWorldMatrix(true, true);
     };
-    this.charImage.setPosition(frame.x - (894 - VIEWPORT.x), y - (681 - VIEWPORT.y));
+    this.charImage.setPosition(frame.x - (894 - VIEWPORT.x), y - (681 - overlay.viewport.y));
     let drawn = false;
     if (!this.charImage.visible) {
       afterPose();

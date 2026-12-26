@@ -38,11 +38,13 @@ try {
   const voices = (await readdir(path.join(root, 'public/assets/audio/voice'))).filter(name => name.endsWith('.wav'));
   assert.equal(voices.length, 45);
   for (const relative of [...voices.map(name => `audio/voice/${name}`),
-    'demos/carrot-pull-demo.mp4', 'demos/berry-kick-demo.mp4']) {
+    'demos/carrot-pull-demo.mp4', 'demos/berry-kick-demo.mp4',
+    'demos/apple-harvest-demo.mp4', 'demos/rabbit-home-demo.mp4',
+    'fonts/garden-lettering.woff2', 'fonts/chiron-menu.woff2', 'fonts/fredoka-menu.woff2']) {
     const source = await readFile(path.join(root, 'public/assets', relative));
     assert.ok(source.equals(asar.extractFile(archive, `dist/assets/${relative}`)), `Packaged asset mismatch: ${relative}`);
   }
-  check('All 45 narration WAVs and both demo videos byte-match the current source assets');
+  check('All 45 narration WAVs and four demo videos and menu fonts byte-match the current source assets');
   application = await electron.launch({ executablePath: executable, env: environment, args: [
     `--user-data-dir=${profile}`, '--use-fake-device-for-media-stream',
   ], timeout: 30000 });
@@ -83,9 +85,17 @@ try {
   assert.equal(native.sandbox, true);
   assert.equal(await page.evaluate(() => window.isSecureContext && typeof window.require === 'undefined'), true);
   check('Packaged native app opens the local secure game with an isolated renderer', native);
+  await page.evaluate(() => document.fonts.ready);
+  assert.ok(await page.evaluate(() => ['Garden Lettering', 'Chiron Menu', 'Fredoka Menu']
+    .every(family => [...document.fonts].some(font => font.family.replaceAll('"', '') === family && font.status === 'loaded'))));
+  check('All three bundled menu fonts load in the offline native app');
   await capture('01-mac-home');
 
   await action('settings').click();
+  assert.ok(await page.locator('#game-settings-title').evaluate(el => el === document.activeElement));
+  await page.keyboard.press('Tab');
+  assert.ok(await page.locator('[name=carrotCount]').evaluate(el => el === document.activeElement));
+  check('Settings focuses its heading and preserves keyboard field order');
   await page.locator('[name=showPerformanceMetrics]').check();
   await page.locator('.game-settings [type=submit]').click();
   await page.reload();
@@ -107,7 +117,7 @@ try {
   for (const game of ['carrot', 'berry', 'apple', 'home-game']) {
     await action('start').click();
     await action(game).click();
-    if (game === 'carrot' || game === 'berry') {
+    {
       await page.waitForFunction(() => document.querySelector('.game-intro-video')?.readyState >= 2);
       check(`${game} bundled introduction video decodes locally`);
     }

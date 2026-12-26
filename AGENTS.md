@@ -1,6 +1,6 @@
 # Motion Garden — agent handoff and working agreement
 
-Updated 2026-12-23. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
+Updated 2026-12-26. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
 
 ## Mandatory workflow
 
@@ -10,7 +10,7 @@ Updated 2026-12-23. This is the shared entry point for every agent/task working 
 4. **Every change must update this file in the same commit**: changed behavior/files, tests actually run, remaining limitations and next action. Documentation and asset-only work count. Use dated concise history; distinguish current findings from historical QA.
 5. Run checks appropriate to the change. For runtime/code changes run `npm run typecheck`, `npm test`, `npm run build`; for UI/game changes inspect real browser output and exercise the affected flow. Do not claim simulated webcam as human validation.
 6. Review diff and staged files for unrelated work, secrets, large artifacts and missing exports. Stage only authorized work. Never discard existing user changes.
-7. **Commit and push all completed changes to GitHub**, using concise, meaningful messages (for example `Improve berry orchard art`). Use the current authorized branch/upstream; do not force-push or rewrite shared history. Verify push and clean status. If credentials/network/rejection block push, record the exact blocker and report it; never claim synchronization without success. Do not embed a commit's own hash in this file; use `git log` to identify it.
+7. **Commit and push all completed changes to GitHub**, using concise English commit messages. Start bug fixes with `Fix: ` and feature improvements with `Improve: `, followed by a short description. Use the current authorized branch/upstream; do not force-push or rewrite shared history. Verify push and clean status. If credentials/network/rejection block push, record the exact blocker and report it; never claim synchronization without success. Do not embed a commit's own hash in this file; use `git log` to identify it.
 8. Stop at the requested milestone. Code comments must be concise English.
 
 ## Team agent rules
@@ -69,6 +69,15 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 - Local Apple Silicon Mac app: `npm run desktop:mac` produces `release/mac-arm64/動態花園.app` with a native menu/fullscreen and all game/media/MediaPipe assets bundled. Electron stays in `desktop/`; game core stays portable. The secure local protocol blocks external requests and renderer Node access, permits only video camera requests from the game, and retains the original game lifecycle. The local app is ad-hoc signed, not notarized. Native virtual-camera QA passed; physical camera/TCC and external distribution remain unverified. See `docs/mac-app.md`.
 
+- Settings opens with focus on its title from both Home and Selection. Tab reaches the carrot count first. Touch users can tap the field to open the native picker.
+- Home and Selection alone use local [menu typefaces](THIRD_PARTY_NOTICES.md#menu-typefaces). The custom 動態花園 lettering, Chiron GoRound TC and Fredoka subsets are preloaded from `public/assets/fonts/`. Check new menu copy against the subsets, including mode-specific labels.
+
+- Rabbit Goes Home uses [curved riverbanks](docs/rabbit-home.md) for both crossings. The streams fade into view from 48 steps away and extend past both screen edges. An early lane change updates the target immediately and keeps the rabbit between the rails until it reaches the far bank.
+
+- The two rounded runtime rabbits share [clay shading and expression](docs/rounded-rabbit.md) on the existing geometry. The four games use soft ground shadows. Orchard steps follow lateral travel and fade out before Berry kicks. Home has independent foot timing, correct screen sides, a larger crop when needed, and lighting that changes with the route. Carrot's assisted bow counter-rotates the head within its existing limits and keeps the shadow at the projected soles.
+
+- Rabbit Goes Home projects roadside plants from fixed trail positions in both quality modes. Distant plants fade in and nearby plants scroll off screen.
+
 - `model/assets/blender/rabbit/Bunny.blend` is a reserve model source. Runtime model selection is unchanged.
 
 - Standard Berry character, Apple orchard and Rabbit Home scenery render at their full logical display dimensions; their existing low-performance sampling is retained. Apple's shortened, wider illustrated crowns contain the fruit and meet raised paws without bare downward branch overlays. Rabbit Home walks facing away, turns forward for seated rest and faces forward at arrival; the Sprite fallback follows the same facing states.
@@ -80,7 +89,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 - Vite + TypeScript + Phaser 3, 1600×900 logical world with FIT scaling. Traditional Hong Kong Chinese UI.
 - The [layered clay homepage](docs/clay-garden-art.md#動態首頁) paints a textless WebP first, then reveals decoded scenery, rabbit, and small transparent sprites with CSS motion. Title, speech and controls are HTML. Low Performance Mode and reduced motion use the same still. Hidden pages pause motion, and entering selection removes the animated cover and resumes Phaser drawing. Menu BGM and Settings share their existing scene lifetime.
 - The [illustrated game selection](docs/clay-garden-art.md#遊戲選單) offers Carrot Pull, Berry Kick, Apple Harvest and Rabbit Goes Home. It loads a dedicated clay garden and four individual storybook covers on entry. The cards show the saved modes and accept keyboard and pointer input. The toolbar opens the same Settings panel as Home. The fixed 16:9 frame uses a compact two-column layout at narrow widths.
-- All four intros share a two-column layout with a portrait demonstration and input actions. Carrot and Berry use muted looping MP4s. Apple displays a static placeholder. Rabbit Goes Home uses a looping stepping and lateral-shift illustration that respects reduced motion. The desktop 16:9 stage scales to the window and keeps the introductions side by side. Visibility pauses the videos, and starting an input mode or leaving releases their decoder before gameplay.
+- All four intros share a two-column layout with muted, looping portrait videos and input actions. Rabbit Goes Home shows its stepping and lateral-shift illustration when opened with reduced motion or if the video fails. The desktop 16:9 stage scales to the window and keeps the introductions side by side. Visibility pauses the videos, and starting an input mode or leaving releases their decoder before gameplay.
 - Rabbit Goes Home is an untimed 60/120/180-step journey (default 120) through Forest Path, Brook and Bridges, and Starlight Home. Alternating feet light four lanterns. A green cue confirms bridge alignment. A blocked step can be retried after shifting and lowering the foot. Praise every 30 steps, a seated rest after 3 seconds and a family welcome follow the journey clock. Keyboard Q/E taps and arrow shifts share the route rules with MediaPipe stepping and mirrored body shifts. Camera mode calibrates a session stance from reliable shoulders, hips and paired ankles or knees. It requires a stable stance after loss or signal changes. Step debounce uses input timestamps so a slow render does not reject a spaced step. The Phaser scenery, canonical Three.js rabbit, cottage reveal, reduced effects and Sprite fallback share the same journey state. Camera failure and pause support keyboard switching with progress retained. See `docs/rabbit-home.md`.
 - Apple Harvest is a timed 3D orchard challenge with persisted 90/120/180-second settings (default 120). A random screen-side target highlights the tree, with a cap of three consecutive prompts. A complete low–high–low wrist gesture within the target tree zone picks one apple. Step prompts follow the gesture and the trees dim on the return trip. The rabbit carries the apple by the palm until a fresh basket gesture releases it. Easy mode releases it on entry with a valid position and at least one tracked wrist. The score and next target update when the 440ms game-time transfer reaches the basket before expiry. Webcam uses a session-only neutral reference, mirrored torso translation and independent wrist-height signals. A/D or arrows move, Q/E raise and key release lowers. Pause freezes game and effects, and loss resets incomplete gestures. Switch-to-keyboard, camera failure, completion and shutdown release the camera session.
 - Apple tree and basket markers use the same lateral bounds as gesture checks, within player travel. Tree pickup spans .34–.96 on each side and the basket spans ±.30. Apple uses a fine ground ring and a chest-height wrist raise. Both orchards have bright gold target outlines with 1.7-second game-time breathing and a steady reduced-motion mode. Berry highlights the tree silhouette and uses projected paw contact with the enlarged trunk.
@@ -129,6 +138,16 @@ None.
 
 ## Verification and handoff history
 
+### 2026-12-26 — 2026-12-26-codex-mac-refresh — Bring current GitHub game updates into the Mac app
+- Owner / agent: Codex; single integration owner, no parallel writers.
+- Branch / base: local `main` / `dad026c`; normal merge of `origin/main` / `cf4530a` (nine new remote commits). Fetch succeeded before integration. Existing user-owned untracked `.Rhistory` preserved untouched.
+- Request / scope: Check GitHub and integrate its updates into the local Mac app. Preserve the user's standing no-push/no-publication instruction until a later Xiaomi package release. No Android implementation or new game changes.
+- Changes: Preserved both sides of additive AGENTS, README, notices and npm-script conflicts; regenerated the lockfile with both desktop and upstream build dependencies. All game source, assets and game tests match incoming upstream. Includes clay shading/expression/stride, rooted roadside plants, curved streams, local menu fonts, Apple/Home demo recordings and settings title focus. `vite.config.ts` and `desktop:build` separate static offline packaging from the retained default Cloudflare Worker build; both use `dist/`, so rebuild when switching targets. `scripts/qa-desktop-app.mjs` now checks four video decodes, all 45 narration WAVs/four videos/three fonts against source, actual offline font loading and settings focus/Tab order. Updated README and `docs/mac-app.md`. Replaced `release/mac-arm64/動態花園.app` after verifying no old game process; old bundle retained in ignored `release/previous-mac-dec26-807aaw0p/`. Candidate/copied ASAR hashes match and both ad-hoc signatures verify.
+- Validation: PASS `npm run typecheck`, `npm test` (533/533), `npm run build` (Worker assets), `npm run desktop:mac -- --config.directories.output=release/refresh-dec26` (static build and arm64 app), `npm ls --depth=0`, `node --check scripts/qa-desktop-app.mjs`, and diff checks. PASS `QA_APP=<candidate executable> QA_OUTPUT=/private/tmp/mg-refresh-native npm run qa:desktop-app` (20 native checks, errors[]); real local MediaPipe on a virtual stream, no human capture. PASS production `QA_URL=http://127.0.0.1:5357/ QA_OUTPUT=/private/tmp/mg-refresh-layout npm run qa:desktop-layout` (12 intros/four selections). PASS dev `QA_URL=http://127.0.0.1:5358/` with `qa:rabbit-home` (11 checks, complete 120 steps, rest/bridges/arrival/compact low mode), `qa:gameplay-feedback`, and `QA_SUITE=keyboard npm run qa:apple` (18 checks, real 90-second round). Inspected native Home/Apple/Home-game and browser bridge screenshots. PASS dev `qa:berry` (15 checks, normal 60-second round; deliberate blocked-model diagnostic only) and production `QA_PRODUCTION=1 npm run qa:carrot-game` (9 checks, production 3D camera fixture). README/mac-app/notices local links PASS. All final browser reports have errors[]. Evidence `/private/tmp/mg-refresh-*.log` and corresponding screenshot/report directories.
+- Risks / blockers: Physical cameras/USB/macOS TCC and human movement NOT RUN; still local ad-hoc signed, not notarized. Existing upstream gameplay-review findings and dependency/license-audit limits remain. Initial restricted test launch could not create its IPC socket; rerun with local process permission passed. The Home QA script's internal source imports are unavailable on a static production server; its attempted production run failed at that QA-only import and the full suite passed against the normal dev server. No deployment command or GitHub push was run.
+- Next action: User can open the refreshed local Mac app. Further hardware/distribution/Android work requires authorization.
+- Delivery: Local `main` merge only and refreshed ignored `.app`; no push to `origin/main` per explicit user instruction. Final response reports local commit and remote comparison.
+
 ### 2026-12-23 — 2026-12-23-codex-mac-integration-readme — Integrate teammates' updates into the Mac app
 - Owner / agent: Codex lead with read-only upstream compatibility review.
 - Branch / base: local `main` / `a31f4aa`, normal merge of `origin/main` / `2fe936e` (includes `7252c2d`). User explicitly authorized integration after the original README-only request; no push remains in force.
@@ -148,6 +167,76 @@ None.
 - Risks / blockers: Physical built-in/USB camera, real macOS TCC consent prompt and human movement NOT RUN (virtual-camera flag bypasses OS consent only for synthetic input). Intel/Windows/Android NOT RUN. Local ad-hoc app is not Developer-ID signed/notarized for public distribution. Existing V1 fixture blocks full unit pass. npm audit reports11 development-tool advisories, including existing Vite and packaging transitive dependencies; no force upgrades, and build-machine node_modules are excluded from the app. SDK optional external log attempt is blocked; no remote game dependencies are permitted. Full third-party redistribution audit remains open.
 - Next action: User can double-click the local app and allow the first real camera request; later device/Capacitor/distribution work needs authorization.
 - Delivery: Local `.app` under `release/mac-arm64/`; local source commit only. No GitHub push, per explicit user instruction; final response reports local commit and ahead/behind state.
+
+### 2026-12-26 — 2026-12-26-lead-tablet-settings — Keep the carrot picker closed on entry
+- Owner / agent — Codex Lead with read-only deployment review.
+- Branch / base — `main` at `cf0b1b9`, current after `git pull --ff-only`.
+- Request / scope — Fix tablet settings entry and document English commit prefixes. Gameplay and deployment configuration are unchanged.
+- Changes — `SettingsPanel.ts` gives the dialog title initial focus. `src/style.css` hides the outline only on that title. `scripts/qa-gameplay-feedback.mjs` checks both entry points and Tab order. README and AGENTS document `Fix: ...` and `Improve: ...`.
+- Validation — PASS `npm run typecheck`, `npm test` (523/523), `npm run build`, `npm run qa:gameplay-feedback` and `git diff --cached --check`. Safari on the iPadOS 26.4 Pro simulator reproduced the original popup. After the fix, tapping the field opened it, saving 8 persisted, and reopening settings left it closed. All 18 WebKit and Chrome openings across iPad, Galaxy Tab, Windows touch and desktop profiles focused only the title.
+- Risks / blockers — Physical tablets untested. Firefox automation timed out before page load.
+- Next action — Verify the automatic Worker build after push.
+- Delivery — Normal push to GitHub `origin/main`.
+
+### 2026-12-26 — 2026-12-26-lead-worker-target — Restore the team deployment target
+- Owner / agent: Codex Lead with a read-only deployment review.
+- Branch / base: `main` / `909b636`, current after `git pull --ff-only`.
+- Request / scope: Deploy main to the team's existing `motion-garden` Worker. Keep the old Worker and game code outside this change.
+- Changes: `wrangler.jsonc` targets `motion-garden`. The existing workflow uses Wrangler's generated configuration and is labeled Cloudflare Workers. Its main push trigger and account credentials are retained.
+- Validation: PASS `npm run build`, `git diff --check` and `wrangler deploy --dry-run`. The generated Wrangler config selects `motion-garden` with no custom routes or bindings. The prior Actions log and both live roots confirmed the two Worker URLs served Motion Garden. One deployment workflow is tracked. Post-push evidence is the Actions deploy log and the live production assets.
+- Risks / blockers: No second deploy path was found in the repository. Cloudflare dashboard settings were outside the repository review.
+- Next action: Verify the main-push run and compare the original site's live assets to the build.
+- Delivery: Normal push to GitHub `origin/main`.
+
+### 2026-12-26 — 2026-12-26-lead-intro-recordings — Apple and Rabbit Home recordings
+- Owner / agent: Codex Lead with a read-only media audit.
+- Branch / base: `main` / `063f0c2`, current after `git pull --ff-only`.
+- Request / scope: Replace the two remaining intro placeholders with the supplied recordings. The new inputs are `assets/AppleHarvest.mp4` and `assets/RabbitHome.mp4`. The existing `CarrotPull.mp4` already matches the published Carrot demo.
+- Changes: `GameIntroLayout.ts` maps Apple and Home to the new clips in `public/assets/demos/`. Home keeps its illustration for reduced-motion openings and playback failure. FFmpeg rotated the source HEVC into physical 540×960 portrait and converted it to silent SDR BT.709 H.264 fast-start MP4 using the same encode settings recorded in the 2026-11-23 intro handoff. Apple is 3,019,253 bytes and Home is 5,454,975 bytes. The ignored source recordings stay local.
+- Validation: PASS `npm run typecheck`, `npm test` (523/523), `npm run build`, `git diff --check`, full MP4 decode and byte parity with `dist`. Chrome 159 production `qa:desktop-layout` passed 12 intro layouts and four selection layouts, with the expected recording, portrait dimensions and decoder cleanup checked for every game. Production playback also passed simulated visibility changes, blocked MP4 fallback and keyboard entry for both new clips. Dev `qa:rabbit-home` passed 11 checks including its full 120-step keyboard route and 640×360 reduced-motion opening. Reports and screenshots are in `/private/tmp/mg-dec26-intro-layout/` and `/private/tmp/mg-dec26-intro-home-dev/`.
+- Risks / blockers: Safari, Firefox and human webcam validation were not run.
+- Next action: None.
+- Delivery: Normal push to GitHub `origin/main`.
+
+### 2026-12-25 — 2026-12-25-lead-menu-type — Rounded menu lettering
+- Owner / agent: Codex Lead with a read-only scope and text inventory review.
+- Branch / base: main / 65f657d, clean and current after `git pull --ff-only`.
+- Request / scope: Match the supplied cover lettering on Home and Selection. Preserve game typography, scene art, animation and controls.
+- Changes: `index.html` preloads three WOFF2 files (46,368 bytes total). `src/game/scenes/MenuScene.ts` and `src/game/ui/{menuFonts,homeCover,gameSelection}.css` apply the hand-drawn title and rounded text to the two menus. Centered the Start label without its arrow and separated the selection heading from the toolbar at compact widths. Credits and licenses are in `THIRD_PARTY_NOTICES.md` and `public/assets/fonts/`.
+- Validation: PASS `npm run typecheck`, `npm test` (523/523), `npm run build`, `git diff --check`. Chrome 159 production on port 5346 PASS `npm run qa:home-cover` (6), `npm run qa:desktop-layout` (4 menu and 12 intro layouts). Playwright verified only bundled fonts rendered on both screens with external requests blocked and CSS local font lookup disabled. Inspected 1600×900 before/after, compact views, untimed Berry and easy Apple labels at 521–1600 px. Screenshots and reports in `/private/tmp/mg-fonts/`.
+- Risks / blockers: Separate Windows and Linux machines NOT RUN. No blockers.
+- Next action: None.
+- Delivery: Normal push to origin/main.
+
+### 2026-12-24 — 2026-12-24-lead-river — Continuous streams and wooden bridges
+- Owner / agent: Codex Lead with a read-only projection review.
+- Branch / base: main / 8582215, clean and current after `git pull --ff-only`.
+- Request / scope: Remove abrupt stream entry, cut ends and narrow water in Rabbit Goes Home. Preserve step rules, control timing, other games, model and audio.
+- Changes: `src/game/home/HomeRiver.ts` and `HomeJourneyView.ts` share winding banks across the water, decks, signs and vegetation. Replaced fixed endpoints and near culling with viewport coverage, distant fade and an off-screen exit. Added reflections, lilies, bank shadows and longer bridges. Covered clearance and early steering in `tests/home-river.test.ts`. Updated `docs/rabbit-home.md`.
+- Validation: PASS `npm run typecheck`, `npm test` (523/523), `npm run build`, `git diff --check`. Chrome 159 PASS `QA_URL=http://127.0.0.1:5282/ QA_CAMERA=1 QA_LONG=1 npm run qa:rabbit-home` (14 checks, all three lengths). Production port 5283 PASS keyboard 60 steps with an early turn on the first deck, both gates and four lanterns. Inspected screenshots and a 26-second gameplay capture. Isolated crossing layers at 33 depths from 40 steps ahead to 7 behind covered every column for both gates, three route lengths and both quality modes. Local evidence in `/private/tmp/mg-brook/`, preview in ignored `tmp/river-review/`.
+- Risks / blockers: No blockers. Camera test used synthetic landmarks. Human webcam NOT RUN.
+- Next action: None.
+- Delivery: Normal push to origin/main.
+
+### 2026-12-24 — 2026-12-24-lead-rabbit-life — Clay rabbit and natural movement
+- Owner / agent: Codex Lead with independent read-only motion and gameplay reviews.
+- Branch / base: main / 640bd60, clean and current after `git pull --ff-only`.
+- Request / scope: Polish the existing rabbit in all four games and report other issues for the next round. Preserve rig, source files, controls, tracking thresholds, scoring, audio and renderer selection.
+- Changes: `src/game/3d/{RabbitClay,RabbitExpression,OrchardStride}.ts`, shared rendering, Carrot coordinator, orchard and Home views, Berry scene and character shadow. Added mesh and cadence checks in `tests/RabbitRoundedRig.test.ts`. Updated README and model notes. Five findings in [the gameplay review](docs/gameplay-review-2026-12-24.md) remain for a later round.
+- Validation: PASS `npm run sync:assets`, `npm run typecheck`, `npm test` (521/521), `npm run build`, `git diff --check`. Chrome 159 at port 5268 PASS `npm run qa:carrot-game` (31), `npm run qa:berry` (15), `npm run qa:berry-camera` (22), `npm run qa:apple` (30), `npm run qa:rabbit-home` (11) and `node scripts/qa-rounded-rabbit.mjs` (4 poses). Production port 5269 PASS `QA_PRODUCTION=1 npm run qa:carrot-game` (9) and `npm run qa:low-performance`. Inspected four-game captures and model comparisons. Projected Q/E lifts matched screen sides, 1.5× Home left 22 clear rows above ears, Carrot shadow followed both axes and reset after simulated WebGL loss. Local evidence in `/private/tmp/mg-life/`, local preview in ignored `tmp/rabbit-review/`.
+- Risks / blockers: No delivery blocker. Camera gameplay used synthetic landmarks. Low-mode measurements used MediaPipe on an empty virtual camera. Human webcam, other browsers and target hardware NOT RUN.
+- Next action: Review the five findings with the owner before a separate gameplay change.
+- Delivery: Normal commit and push to origin/main.
+
+### 2026-12-24 — 2026-12-24-lead-home-verge — Keep roadside plants rooted during walking
+- Owner / agent: Codex Lead with independent read-only rendering review.
+- Branch / base: main / 2fe936e, clean and current after `git pull --ff-only`.
+- Request / scope: Fix grass and flower jumps in Rabbit Goes Home. Preserve gameplay and artwork.
+- Changes: `src/game/home/HomeJourneyView.ts` anchors plant rows and variation to the trail, fades in distant rows, delays near clipping and removes the backdrop's 12-step vertical reset.
+- Validation: PASS `npm run typecheck`, `npm test` (516/516), `npm run build`, `npm run qa:rabbit-home` (11 checks including 120 steps). Chrome screenshots and frame tracing over five Q/E steps showed five layout jumps before, zero after in both modes. Local evidence in `/private/tmp/mg-verge-*`.
+- Risks / blockers: None. Human webcam NOT RUN for this scenery-only change.
+- Next action: None.
+- Delivery: Normal push to origin/main.
 
 ### 2026-12-23 — 2026-12-23-bunny-reserve — Archive alternate rabbit model
 - Owner / agent: Codex
