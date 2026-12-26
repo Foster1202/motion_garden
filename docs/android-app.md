@@ -43,7 +43,7 @@ Android 返回鍵在遊戲中開啟暫停，暫停或介紹對話框可返回主
 
 macOS、Linux 與 Windows 使用同一個 `scripts/build-android.mjs`。腳本直接透過 JDK 啟動專案固定版本的 Gradle wrapper JAR 與 Android `apksigner.jar`，毋須依賴 Unix shell 或 Windows `.bat` 引號規則。請設定 `JAVA_HOME` 到 **JDK 21**，並設定 `ANDROID_HOME` 或 `ANDROID_SDK_ROOT` 到已安裝的 SDK；`GRADLE_USER_HOME`／`ANDROID_USER_HOME` 如已設定會保留。沒有環境設定時，才嘗試忽略的 `.tooling/java-home.txt`、`.tooling/android-sdk-path.txt` 或一般 SDK 位置；這些本機路徑不是其他協作者的安裝前提。Debug 構建不讀取或要求私人簽名設定。
 
-版本以根目錄 `package.json` 為唯一來源：Android `versionName`、User-Agent 與其他平台一致；`versionCode = major × 1,000,000 + minor × 1,000 + patch`，因此 `0.2.0` 為 `2000`，可覆蓋此前本機測試的 code `2`。發行版使用無 prerelease 的三段版本，minor／patch 上限為 999，計算結果上限為 2,100,000,000。後續版本須遞增，否則 Android 會拒絕降版安裝。
+版本以根目錄 `package.json` 為唯一來源：Android `versionName`、User-Agent 與其他平台一致；`versionCode = major × 1,000,000 + minor × 1,000 + patch`，因此 `0.2.1` 為 `2001`，可覆蓋此前本機測試的 code `2`。發行版使用無 prerelease 的三段版本，minor／patch 上限為 999，計算結果上限為 2,100,000,000。後續版本須遞增，否則 Android 會拒絕降版安裝。
 
 維護者可使用忽略的 `.signing/android-release.json`（權限 600），或提供四個環境變數。`.signing/` 的固定發行金鑰及密碼必須另作安全備份，不能提交 Git／放入下載包；腳本不會自動重新產生金鑰。首次自行構建的開發者須建立自己的簽名，不能以不同金鑰覆蓋官方下載版。
 

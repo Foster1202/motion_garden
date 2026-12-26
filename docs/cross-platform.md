@@ -54,7 +54,7 @@ Android 需要 JDK 21、SDK Platform 36、Build Tools 36 及已接受的 SDK 許
 4. Actions 先核對標籤與 package 版本完全相同，執行類型／單元／Web／App 輸出隔離檢查；再分別於 Linux 與 macOS runner 構建 APK、Universal DMG。
 5. 兩邊成功才建立同一個 draft Release，上傳兩個安裝包和 `SHA256SUMS`，最後公開並設為最新版。任何一邊失敗都不公開不完整的新版本。已公開的 Release 不會被重跑任務覆寫。
 
-目前版本 `0.2.0` 的 Android code 為 `2000`。公式為 `major × 1,000,000 + minor × 1,000 + patch`，minor／patch 均須小於 1000，並受 Android code 上限限制。此流程只發布穩定 `vX.Y.Z`；不把 prerelease 或 build metadata 靜默映射為相同 code。
+目前版本 `0.2.1` 的 Android code 為 `2001`。公式為 `major × 1,000,000 + minor × 1,000 + patch`，minor／patch 均須小於 1000，並受 Android code 上限限制。此流程只發布穩定 `vX.Y.Z`；不把 prerelease 或 build metadata 靜默映射為相同 code。
 
 README 的下載按鈕使用 GitHub `releases/latest/download/` 與固定資產名稱，因此後續版本無須逐一改寫連結。完整版本與下載校驗值以 Releases 頁為準。
 

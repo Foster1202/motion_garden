@@ -9,6 +9,10 @@ if (configured.length > 0 && configured.length !== credentials.length) {
   throw new Error(`Incomplete Mac release signing configuration. Set all five credentials; missing: ${missing.join(', ')}.`);
 }
 const releaseSigning = configured.length === credentials.length;
+if (!releaseSigning) {
+  // GitHub passes unset optional Secrets as empty strings; builder treats those as file paths.
+  for (const name of credentials) delete process.env[name];
+}
 const mac = {
   ...base.mac,
   target: [{ target: 'dmg', arch: ['universal'] }],
