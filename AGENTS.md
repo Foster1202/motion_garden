@@ -137,9 +137,19 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 
 ## Active work
 
-- 2026-12-26-lead-release-verification — Codex Lead on main from ad79492. Verify v0.2.2 hosted builds, Cloudflare, Release downloads, signatures and hashes. Preserve game code, secrets and prior tags.
+None.
 
 ## Verification and handoff history
+
+### 2026-12-26 — 2026-12-26-lead-release-verification — Verify public installers
+- Owner / agent — Codex Lead.
+- Branch / base — `main` at `4aa58b5`, matching GitHub tag `v0.2.2`.
+- Request / scope — Confirm hosted distribution of the shared game and document verified results. No changes to the tagged build.
+- Changes — Recorded delivery in README and AGENTS. Both public installers and SHA256SUMS downloaded to ignored `release/verified-v0.2.2/`. No private signing data or generated builds tracked.
+- Validation — PASS [installer run](https://github.com/Foster1202/motion_garden/actions/runs/51947816812) and [Cloudflare run](https://github.com/Foster1202/motion_garden/actions/runs/51947810203). All three README downloads match GitHub digests. PASS `node scripts/release-checksums.mjs --check release/verified-v0.2.2`, `shasum -a 256 -c SHA256SUMS`, `qa:android-package` (code 2002, v2 release signing, same certificate as v0.2.1) and `QA_NATIVE=1 qa:mac-installer` (6 installer and 20 native checks directly from the downloaded Universal DMG). All 180 offline files in each download byte-match the shared build. PASS `desktop:mac` and `qa:desktop-app` (20), `npm run preview`, live HTML and linked assets, `qa:desktop-layout` (12 intros and 4 menus). Reports under `/private/tmp/mg-release-021/` in public-android, public-mac, arm64 and live-web.
+- Risks / blockers — Mac ad-hoc signature only. No Apple notarization, physical Android or Intel Mac, USB camera or human tracking tests. Chrome touch emulation and virtual camera checks are synthetic.
+- Next action — None for this release.
+- Delivery — [Public v0.2.2](https://github.com/Foster1202/motion_garden/releases/tag/v0.2.2) verified. Documentation follow-up on `origin/main`.
 
 ### 2026-12-26 — 2026-12-26-lead-platform-builds — Complete hosted release and fix local packaging
 - Owner / agent — Codex Lead with read-only core and installer reviewers.

@@ -286,6 +286,8 @@ Task 2E 的集中 asset keys、同 transform 四層背景、depth、正式 Carro
 
 ## 驗證與界線
 
+[v0.2.2 發布驗證](https://github.com/Foster1202/motion_garden/actions/runs/51947816812)通過 541 項測試。從公開連結下載的 APK 和 DMG 均通過 SHA-256 校驗，包內 180 個共用檔案與網頁構建逐一相符。Android 發行憑證與 v0.2.1 相同。Mac 在 Apple Silicon 上直接從唯讀安裝盤啟動，通過 6 項安裝盤檢查及 20 項原生應用檢查。這次沒有在 Android 平板或 Intel Mac 實機試玩。
+
 `npm run typecheck`、`npm test`、`npm run build` 驗證程式與既有回歸。`qa:gameplay-feedback` 用 Chrome 檢查玩法設定、首次莓果教學、不限時結算及重玩。`qa:mocap` 用 Chrome 虛擬鏡頭及合成姿勢測試自動校準、自然站立參考、左右／前抬手臂、組合動作、無人等待、追蹤恢復、手動控制互斥、Sprite 防誤得分及資源釋放。`qa:mocap-engine` 使用真正 MediaPipe WASM／模型及無人的虛擬圖案。既有 `qa:rabbit3d`、`qa:berry`、`qa:berry-camera` 保留。
 
 真人 webcam、不同鏡頭位置、遮擋、延遲、抖動、模型極限組合姿勢及目標硬件仍需實測。Human Webcam QA: NOT VERIFIED。完整即時 3D 與 Sprite 流程已使用手動／合成輸入驗證。
