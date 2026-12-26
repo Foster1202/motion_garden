@@ -4,11 +4,15 @@ The root [LICENSE](LICENSE) covers original project software, artwork and docume
 
 ## Dependencies and models
 
-Third-party packages, MediaPipe models/WASM, and any externally sourced material retain their own licenses. This repository license does not relicense them or claim ownership of them. See [package-lock.json](package-lock.json) and [the MediaPipe manifest](public/mediapipe/manifest.json) for dependency/source provenance. A complete redistribution notice audit remains a release task.
+Third-party packages, MediaPipe models/WASM, and any externally sourced material retain their own licenses. This repository license does not relicense them or claim ownership of them. See [package-lock.json](package-lock.json) and [the MediaPipe manifest](public/mediapipe/manifest.json) for dependency/source provenance. Offline license texts for Phaser, Three.js, Capacitor and MediaPipe accompany both installers in `assets/public/licenses/` (Android) or `dist/licenses/` (Mac ASAR), with versions in `public/licenses/manifest.json`. AndroidX and Cordova notices accompany the Android distribution. New third-party dependencies require their own license review.
 
 ## macOS desktop runtime
 
-The local Mac application bundles Electron 45.8.2 (MIT) and its Chromium/Node.js dependencies. Electron's `LICENSE` and `LICENSES.chromium.html` are retained in the application distribution. See [Electron licensing](https://github.com/electron/electron/blob/main/LICENSE). `electron-builder` is a build-time dependency and is not included as a runtime npm dependency in the application. Original project `LICENSE` and this notice are included in `app.asar`. The existing complete redistribution/license-audit limitation above still applies before public release.
+The local Mac application bundles Electron 45.8.2 (MIT) and its Chromium/Node.js dependencies. Electron's `LICENSE` and `LICENSES.chromium.html` are retained in the application distribution. See [Electron licensing](https://github.com/electron/electron/blob/main/LICENSE). `electron-builder` is a build-time dependency and is not included as a runtime npm dependency in the application. Original project `LICENSE` and this notice are included in `app.asar`. The installer is ad-hoc signed and has not been notarized by Apple.
+
+## Android runtime
+
+The Android app uses Capacitor 8.7.2 (MIT), Apache Cordova Android (Apache-2.0) and AndroidX components (Apache-2.0). The runtime license files and project license are bundled for offline access. The Android System WebView is supplied and updated by the device, rather than redistributed in the APK. No camera photos plugin is used; video is processed locally by the existing MediaPipe flow.
 
 ## Menu typefaces
 

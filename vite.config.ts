@@ -1,11 +1,18 @@
 import { defineConfig } from 'vite';
 
-export default defineConfig(async ({ mode }) => ({
-  base: './',
-  build: {
-    rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
-    chunkSizeWarningLimit: 1600,
-  },
-  // Desktop ships static local assets; the web target retains its Worker build.
-  plugins: mode === 'desktop' ? [] : [(await import('@cloudflare/vite-plugin')).cloudflare()],
-}));
+export default defineConfig(async ({ mode }) => {
+  const native = mode === 'app' || mode === 'desktop';
+  return {
+    base: './',
+    server: {
+      watch: { ignored: ['**/android/**', '**/.tooling/**', '**/.signing/**', '**/release/**', '**/.desktop-stage/**', '**/dist/**'] },
+      fs: { deny: ['.env', '.env.*', '*.{crt,pem}', '**/.git/**', '**/.signing/**', '**/.tooling/**'] },
+    },
+    build: {
+      outDir: native ? 'dist/app' : 'dist/web',
+      rollupOptions: { output: { manualChunks: { phaser: ['phaser'] } } },
+      chunkSizeWarningLimit: 1600,
+    },
+    plugins: native ? [] : [(await import('@cloudflare/vite-plugin')).cloudflare()],
+  };
+});

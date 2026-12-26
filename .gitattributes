@@ -1,0 +1,3 @@
+# Keep upstream license bytes and Windows wrapper line endings intact.
+public/licenses/* -text whitespace=-blank-at-eof,cr-at-eol
+android/gradlew.bat -text whitespace=cr-at-eol

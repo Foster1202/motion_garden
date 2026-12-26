@@ -1,18 +1,33 @@
 # 動態花園：阿兔 AI 小教練
 
-Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。目前提供 Apple Silicon Mac 本地試用版，雙擊應用圖標即可進入四個遊戲；保留網頁開發入口。遊戲支援鏡頭動作辨識、個人動作設定、連續 3D 兔子同步及鍵盤測試。
+Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。提供 Mac Universal 與 Android 安裝包，開啟應用圖標即可進入四個遊戲；保留網頁開發入口。遊戲支援鏡頭動作辨識、個人動作設定、連續 3D 兔子同步及鍵盤測試。
 
 拔蘿蔔的鏡頭模式按當次個人範圍辨識站立、淺屈膝及 tracking 狀態。「AI 小教練」是專案名稱，這些角度只用作遊戲控制訊號。
+
+## 下載與安裝
+
+同一安裝包可供所有符合下列要求的裝置使用，沒有綁定個別電腦、品牌或帳號。下載安裝包即可遊玩，不需要下載整個 GitHub 專案或安裝 Node.js。
+
+| 平台 | 下載最新版 | 要求與安裝方法 |
+| --- | --- | --- |
+| **Mac（Apple Silicon／Intel）** | **[下載 Mac 安裝包（DMG）](https://github.com/Foster1202/motion_garden/releases/latest/download/Motion-Garden-mac-universal.dmg)** | macOS 13 或更新；開啟 DMG，把「動態花園」拖入 Applications。 |
+| **Android（含小米平板及其他品牌）** | **[下載 Android 安裝包（APK）](https://github.com/Foster1202/motion_garden/releases/latest/download/Motion-Garden-Android.apk)** | Android 7／API 24 或更新、Android System WebView 108+；下載後開啟 APK 安裝。 |
+
+兩邊都需要支援 WebGL 2 的圖形硬件，建議橫向畫面至少 640×360。遊戲、模型、配音及示範影片全部隨包附上，安裝後可離線遊玩。鏡頭玩法需有系統可辨識的攝像頭，Android 另有觸屏按鈕，可選「觸屏／鍵盤試玩」遊玩；USB 攝像頭仍受裝置驅動與系統支援限制。
+
+**目前 Mac 下載版為未經 Apple 公證的試用包**，首次開啟可能需要按 Apple 官方指引在「隱私權與安全性」確認允許。[Mac 安裝、更新與安全提示](docs/mac-app.md)。Android 安裝時須允許目前的瀏覽器／檔案管理器安裝 APK，安裝後可關閉該權限；相機只在遊戲要求時申請。[Android／小米安裝與更新說明](docs/android-app.md)。
+
+[版本說明與檔案校驗值](https://github.com/Foster1202/motion_garden/releases/latest)。日後可直接安裝新版覆蓋更新；Android 請保留原應用，不必先解除安裝。
 
 ## 協作與授權
 
 所有 agent／task 先閱讀並持續更新 [AGENTS.md](AGENTS.md)；完成改動後依工作協議提交；若任務明確要求僅本地交付，保留本地 commit，暫不 push 到 GitHub。軟體採 PolyForm Noncommercial 1.0.0；原創美術及文檔採 CC BY-NC 4.0，見 [授權條款](LICENSE)與[第三方聲明](THIRD_PARTY_NOTICES.md)。
 
-提交訊息使用簡短英文：修復用 `Fix: ...`，功能改進用 `Improve: ...`。依本次使用者要求暫不推送。
+提交訊息使用簡短英文：修復用 `Fix: ...`，功能改進用 `Improve: ...`；發布依當次任務授權處理。
 
 ## Mac 本地應用
 
-目前為 **Apple Silicon（arm64）本機試用版**。已有應用時，在 Finder 雙擊以下檔案即可，毋須安裝 Node.js、啟動 Vite 或開啟瀏覽器：
+下載版是 **Universal（Apple Silicon／Intel）試用版**。開發者原有的本機 arm64 構建仍保留在以下位置；使用者請優先下載上方 DMG，毋須安裝 Node.js、啟動 Vite 或開啟瀏覽器：
 
 ```text
 release/mac-arm64/動態花園.app
@@ -54,11 +69,33 @@ npm run desktop:mac
 
 2026-12-26 整合版已合併 GitHub 至 `cf4530a` 的更新：柔光黏土兔子、自然步態、回家河流與路邊植物、圓潤選單字體、四遊戲示範影片及設置焦點修復，保留 Mac 外殼。收錄 **45 段粵語配音**，四段示範影片使用 `public/assets/demos/`；`Bunny.blend` 僅備存，沒有切換遊戲角色。
 
-整合後類型檢查、生產構建及 **533/533 單元測試通過**。歷史 V1 比較模型已隨測試夾具提交，先前缺檔問題已解決。**20 項原生應用檢查通過**，另核對包內全部配音與影片，確認不含多餘 `node_modules`，再檢查四遊戲鍵盤入口／操作／返回、離線音視頻、本地 MediaPipe 虛擬相機推理、設定保存、攝像頭釋放、麥克風拒絕、外連阻擋與全螢幕。
+整合後類型檢查、生產構建及 **538/538 單元測試通過**。歷史 V1 比較模型已隨測試夾具提交，先前缺檔問題已解決。**20 項原生應用檢查通過**，另核對包內全部配音與影片，確認不含多餘 `node_modules`，再檢查四遊戲鍵盤入口／操作／返回、離線音視頻、本地 MediaPipe 虛擬相機推理、設定保存、攝像頭釋放、麥克風拒絕、外連阻擋與全螢幕。
 
-此包採本機 ad-hoc 簽名，**尚未 Developer ID 簽名或 Apple 公證**。實體內置／USB 攝像頭、macOS 首次相機授權提示及真人動作尚待驗收；虛擬攝像頭結果不代表真人測試。Intel Mac、Windows 和 Android 本次未打包或驗證。現有 `.app` 的最低系統宣告為 macOS 13，實際測試環境為本機 macOS 27.3.1。
+此包採本機 ad-hoc 簽名，**尚未 Developer ID 簽名或 Apple 公證**。實體內置／USB 攝像頭、macOS 首次相機授權提示及真人動作尚待驗收；虛擬攝像頭結果不代表真人測試。Universal 安裝包同時包含 Intel 與 Apple Silicon；實際 Mac 運行驗證使用 Apple Silicon。Android 另有簽名 APK 與原生驗證，詳見平台文件；Windows 本次沒有安裝包。現有 `.app` 的最低系統宣告為 macOS 13，實際測試環境為本機 macOS 27.3.1。
 
-目前整合版仍只保存在本地，暫不推送 GitHub。[完整使用、架構及重建說明](docs/mac-app.md)
+本次安裝版透過上方 GitHub Releases 分別提供 DMG 與 APK；本機構建輸出仍由 Git 忽略。[完整使用、架構及重建說明](docs/mac-app.md)
+
+## 一套核心、三種執行入口
+
+`src/` 是唯一遊戲核心，`public/` 是唯一美術、音視頻及 AI 模型來源。`src/platform/` 統一相機、資源路徑、全螢幕及生命週期，`desktop/`／`android/` 只保留 Electron／Capacitor 外殼；生成的複製資源均由 Git 忽略。[完整架構與平台擴展](docs/cross-platform.md)。
+
+| 目標 | 構建／打包 | 輸出 |
+| --- | --- | --- |
+| Cloudflare 網頁 | `npm run build` | `dist/web/` |
+| 共用離線遊戲 | `npm run build:app` | `dist/app/` |
+| Mac Universal | `npm run desktop:installer` | `release/installers/Motion-Garden-mac-universal.dmg` |
+| Android | `npm run android:apk` | `release/installers/Motion-Garden-Android.apk` |
+
+## 發布新版
+
+更新根 `package.json`／lockfile 版本並完成驗證、提交推送後，再推送相同穩定版本的標籤，例如版本為 `1.0.0` 時：
+
+```sh
+git tag v1.0.0
+git push origin v1.0.0
+```
+
+GitHub Actions 會先驗證，再分別構建 Android APK 與 Universal Mac DMG，兩邊成功才一起公開至 GitHub Releases，並附 `SHA256SUMS`。README 最新版下載入口會自動跟隨後續版本。簽名密鑰由 GitHub Secrets 提供；現有 Cloudflare 主分支自動部署獨立保留。[Secrets、版本規則與完整流程](docs/cross-platform.md#自動發行)。iOS／Windows 保留擴展介面，尚未交付安裝包。
 
 ## 選擇玩法
 
@@ -93,7 +130,7 @@ npm run build
 npm run preview
 ```
 
-Mac 使用 `npm run desktop:build` 產生離線靜態資源；網頁 `npm run build`／`preview`／`deploy` 保留上游 Cloudflare Workers 流程。兩種構建共用 `dist/`，切換預覽或部署前須重新構建對應目標。
+`npm run build` 產生獨立的 `dist/web/`，保留 Cloudflare Workers 構建／部署；`npm run build:app` 產生獨立的 `dist/app/`，由 Electron 與 Capacitor 共用。兩者互不覆蓋。
 
 `sync:assets` 同步 Rabbit atlas、rabbit3d GLB、各遊戲的傳統資產、[日間黏土圖層](docs/clay-garden-art.md)及 MediaPipe WASM。`sync:mediapipe` 可單獨同步 WASM，並驗證模型 SHA256。Runtime 從 public 目錄讀取資產。
 

@@ -1,3 +1,5 @@
+import { getPlatformAdapter } from '../../platform/PlatformAdapter';
+
 export type PoseCameraErrorCode =
   | 'permission-denied' | 'no-camera' | 'camera-busy' | 'insecure-context'
   | 'unsupported' | 'cancelled' | 'camera-error';
@@ -55,8 +57,8 @@ export class PoseCamera {
     this.video.muted = true;
     this.video.autoplay = true;
     this.video.playsInline = true;
-    this.mediaDevices = options.mediaDevices ?? globalThis.navigator?.mediaDevices;
-    this.secure = options.isSecureContext ?? globalThis.isSecureContext;
+    this.mediaDevices = options.mediaDevices ?? getPlatformAdapter().mediaDevices;
+    this.secure = options.isSecureContext ?? getPlatformAdapter().secureContext;
     this.onEnded = options.onEnded;
     this.lowPerformanceMode = options.lowPerformanceMode ?? false;
   }
@@ -91,12 +93,12 @@ export class PoseCamera {
     if (!this.mediaDevices?.getUserMedia) throw new PoseCameraError('unsupported');
     let acquired: MediaStream | undefined;
     try {
-      acquired = await this.mediaDevices.getUserMedia({
+      acquired = await getPlatformAdapter().openCamera({
         audio: false,
         video: this.lowPerformanceMode
           ? { facingMode: { ideal: 'user' }, width: { ideal: 320 }, height: { ideal: 240 }, frameRate: { ideal: 30 } }
           : { facingMode: { ideal: 'user' }, width: { ideal: 640 }, height: { ideal: 360 } },
-      });
+      }, this.mediaDevices);
       if (generation !== this.generation || this.destroyed) {
         for (const track of acquired.getTracks()) track.stop();
         throw new PoseCameraError('cancelled');

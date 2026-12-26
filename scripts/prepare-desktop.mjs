@@ -5,10 +5,10 @@ import path from 'node:path';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const stage = path.join(root, '.desktop-stage');
 const source = JSON.parse(await readFile(path.join(root, 'package.json'), 'utf8'));
-await readFile(path.join(root, 'dist/index.html'));
+await readFile(path.join(root, 'dist/app/index.html'));
 await rm(stage, { recursive: true, force: true });
 await mkdir(path.join(stage, 'desktop'), { recursive: true });
-await cp(path.join(root, 'dist'), path.join(stage, 'dist'), { recursive: true });
+await cp(path.join(root, 'dist/app'), path.join(stage, 'dist'), { recursive: true });
 for (const file of ['LICENSE', 'THIRD_PARTY_NOTICES.md']) {
   await cp(path.join(root, file), path.join(stage, file));
 }
@@ -20,4 +20,4 @@ await writeFile(path.join(stage, 'package.json'), JSON.stringify({
   description: '動態花園 · 阿兔 AI 小教練', main: 'desktop/main.cjs',
   private: true, license: source.license,
 }, null, 2)+'\n');
-console.log('Prepared offline Mac app from dist/ with no runtime npm dependencies.');
+console.log('Prepared offline desktop app from dist/app/ with no runtime npm dependencies.');

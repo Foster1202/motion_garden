@@ -1,0 +1,34 @@
+[
+  {
+    "package": "phaser",
+    "version": "3.90.0",
+    "license": "MIT",
+    "file": "phaser-LICENSE.txt"
+  },
+  {
+    "package": "three",
+    "version": "0.186.1",
+    "license": "MIT",
+    "file": "three-LICENSE.txt"
+  },
+  {
+    "package": "@capacitor/core",
+    "version": "8.7.2",
+    "license": "MIT",
+    "file": "capacitor-core-LICENSE.txt"
+  },
+  {
+    "package": "@capacitor/android",
+    "version": "8.7.2",
+    "license": "MIT",
+    "file": "capacitor-android-LICENSE.txt"
+  },
+  {
+    "package": "@mediapipe/tasks-vision",
+    "version": "1.0.1",
+    "license": "Apache-2.0",
+    "file": "mediapipe-LICENSE.txt",
+    "source": "https://github.com/google-ai-edge/mediapipe/blob/master/LICENSE",
+    "model": "Pose Landmarker Lite float16 v1 (Apache-2.0)"
+  }
+]

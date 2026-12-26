@@ -1,3 +1,4 @@
+import { assetPath } from '../../platform/PlatformAdapter';
 import type { PoseFrame, PoseLandmark } from './poseTypes';
 
 export interface PoseSegmentationMaskLike {
@@ -46,8 +47,7 @@ export interface PoseEstimatorOptions {
 }
 
 export function poseEstimatorAssets(baseUrl: string): PoseEstimatorAssets {
-  const root = `${baseUrl.replace(/\/?$/, '/')}mediapipe`;
-  return { wasmRoot: `${root}/wasm`, modelPath: `${root}/models/pose_landmarker_lite.task` };
+  return { wasmRoot: assetPath('mediapipe/wasm', baseUrl), modelPath: assetPath('mediapipe/models/pose_landmarker_lite.task', baseUrl) };
 }
 
 async function createLandmarker(assets: PoseEstimatorAssets, outputSegmentationMasks: boolean): Promise<PoseLandmarkerLike> {

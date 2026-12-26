@@ -62,3 +62,11 @@ venv/
 .wrangler
 .dev.vars*
 !.dev.vars.example
+
+# Local Android toolchains and private release signing material
+/.tooling/
+/.signing/
+/android/.gradle/
+/android/local.properties
+/android/app/build/
+/android/build/

@@ -1,0 +1,30 @@
+.native-touch-controls {
+  position:absolute;
+  z-index:8;
+  inset:auto 1.2% 2%;
+  display:grid;
+  grid-template-columns:repeat(2,minmax(42px,7%)) 1fr repeat(2,minmax(42px,7%));
+  gap:.65%;
+  pointer-events:none;
+}
+.native-touch-controls[hidden] { display:none; }
+.native-touch-controls button {
+  min-height:44px;
+  padding:.6em .2em;
+  border:2px solid #d2b77d;
+  border-radius:18px;
+  background:#fff8e5f5;
+  color:#294d3a;
+  font-size:clamp(12px,1.6cqw,23px);
+  font-weight:700;
+  touch-action:none;
+  user-select:none;
+  -webkit-user-select:none;
+  pointer-events:auto;
+}
+.native-touch-controls button:nth-child(3) { grid-column:4; }
+.native-touch-controls button.is-held { background:#f7d67c; border-color:#8f602e; }
+.native-mobile #game-frame { touch-action:manipulation; }
+
+.native-touch-active .home-tracking,
+.native-touch-active .person-status { bottom:14%; }
