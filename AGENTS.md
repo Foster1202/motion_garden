@@ -10,7 +10,7 @@ Updated 2026-12-26. This is the shared entry point for every agent/task working 
 4. **Every change must update this file in the same commit**: changed behavior/files, tests actually run, remaining limitations and next action. Documentation and asset-only work count. Use dated concise history; distinguish current findings from historical QA.
 5. Run checks appropriate to the change. For runtime/code changes run `npm run typecheck`, `npm test`, `npm run build`; for UI/game changes inspect real browser output and exercise the affected flow. Do not claim simulated webcam as human validation.
 6. Review diff and staged files for unrelated work, secrets, large artifacts and missing exports. Stage only authorized work. Never discard existing user changes.
-7. **Commit and push all completed changes to GitHub**, using concise, meaningful messages (for example `Improve berry orchard art`). Use the current authorized branch/upstream; do not force-push or rewrite shared history. Verify push and clean status. If credentials/network/rejection block push, record the exact blocker and report it; never claim synchronization without success. Do not embed a commit's own hash in this file; use `git log` to identify it.
+7. **Commit and push all completed changes to GitHub**, using concise English commit messages. Start bug fixes with `Fix: ` and feature improvements with `Improve: `, followed by a short description. Use the current authorized branch/upstream; do not force-push or rewrite shared history. Verify push and clean status. If credentials/network/rejection block push, record the exact blocker and report it; never claim synchronization without success. Do not embed a commit's own hash in this file; use `git log` to identify it.
 8. Stop at the requested milestone. Code comments must be concise English.
 
 ## Team agent rules
@@ -67,6 +67,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- Settings opens with focus on its title from both Home and Selection. Tab reaches the carrot count first. Touch users can tap the field to open the native picker.
 - Home and Selection alone use local [menu typefaces](THIRD_PARTY_NOTICES.md#menu-typefaces). The custom 動態花園 lettering, Chiron GoRound TC and Fredoka subsets are preloaded from `public/assets/fonts/`. Check new menu copy against the subsets, including mode-specific labels.
 
 - Rabbit Goes Home uses [curved riverbanks](docs/rabbit-home.md) for both crossings. The streams fade into view from 48 steps away and extend past both screen edges. An early lane change updates the target immediately and keeps the rabbit between the rails until it reaches the far bank.
@@ -134,6 +135,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-26 — 2026-12-26-lead-tablet-settings — Keep the carrot picker closed on entry
+- Owner / agent — Codex Lead with read-only deployment review.
+- Branch / base — `main` at `cf0b1b9`, current after `git pull --ff-only`.
+- Request / scope — Fix tablet settings entry and document English commit prefixes. Gameplay and deployment configuration are unchanged.
+- Changes — `SettingsPanel.ts` gives the dialog title initial focus. `src/style.css` hides the outline only on that title. `scripts/qa-gameplay-feedback.mjs` checks both entry points and Tab order. README and AGENTS document `Fix: ...` and `Improve: ...`.
+- Validation — PASS `npm run typecheck`, `npm test` (523/523), `npm run build`, `npm run qa:gameplay-feedback` and `git diff --cached --check`. Safari on the iPadOS 26.4 Pro simulator reproduced the original popup. After the fix, tapping the field opened it, saving 8 persisted, and reopening settings left it closed. All 18 WebKit and Chrome openings across iPad, Galaxy Tab, Windows touch and desktop profiles focused only the title.
+- Risks / blockers — Physical tablets untested. Firefox automation timed out before page load.
+- Next action — Verify the automatic Worker build after push.
+- Delivery — Normal push to GitHub `origin/main`.
 
 ### 2026-12-26 — 2026-12-26-lead-worker-target — Restore the team deployment target
 - Owner / agent: Codex Lead with a read-only deployment review.

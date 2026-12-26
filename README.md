@@ -6,7 +6,12 @@ Carrot Pull 支援單一鏡頭或鍵盤測試。鏡頭模式按當次個人範�
 
 ## 協作與授權
 
-所有 agent／task 先閱讀並持續更新 [AGENTS.md](AGENTS.md)；完成改動後以簡潔 commit 訊息提交並 push 到 GitHub。軟體採 PolyForm Noncommercial 1.0.0；原創美術及文檔採 CC BY-NC 4.0，見 [授權條款](LICENSE)與[第三方聲明](THIRD_PARTY_NOTICES.md)。
+協作者請先閱讀並持續更新 [AGENTS.md](AGENTS.md)。完成改動後，以簡短英文撰寫 commit 訊息並推送到 GitHub。
+
+- 修復錯誤用 `Fix: ...`，例如 `Fix: Keep the settings picker closed on tablets`。
+- 改進功能用 `Improve: ...`，例如 `Improve: Show the selected game mode on each card`。
+
+軟體採 PolyForm Noncommercial 1.0.0；原創美術及文檔採 CC BY-NC 4.0，見 [授權條款](LICENSE)與[第三方聲明](THIRD_PARTY_NOTICES.md)。
 
 ## 選擇玩法
 
