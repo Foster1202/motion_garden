@@ -45,7 +45,7 @@ export class MocapDebug {
 
   constructor(host: HTMLElement, onToggle: () => void, onReference: () => void) {
     this.root.className = 'mocap-debug'; this.root.open = true;
-    this.root.innerHTML = '<summary>即時動作同步 · 開發數據</summary><p>開啟鏡頭並完成動作設定後，請自然站穩、雙臂放鬆，阿兔會自動跟隨。</p>';
+    this.root.innerHTML = '<summary>即時動作同步 · 開發數據</summary><p>開啟鏡頭後，請自然站穩、雙臂放鬆，阿兔會自動跟隨。</p>';
     this.toggle.type = 'button'; this.toggle.dataset.mocapAction = 'toggle';
     this.toggle.textContent = '切換控制來源';
     this.toggle.addEventListener('click', onToggle);
@@ -72,7 +72,6 @@ export class MocapDebug {
       ? 'F-bones-changed-render-hidden' : snapshot.diagnosticStage;
     const lines = [
       `Person Detected ${Boolean(input?.personDetected)}`,
-      `Calibration Complete ${Boolean(input?.calibrationReady)} · ${input?.calibrationState ?? 'IDLE'}`,
       `Camera Ready ${Boolean(input?.ready && input.cameraStatus === 'running')} · ${input?.cameraStatus ?? '未開啟'}`,
       `Mocap Enabled ${snapshot.enabled} · ${snapshot.controllerStatus}`,
       `Mirrored arms ${snapshot.mirrored}`,

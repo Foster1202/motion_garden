@@ -33,12 +33,11 @@ export interface RabbitAttachmentConfig {
 
 export function preloadRabbitAssets(scene: Phaser.Scene) {
   const base = `${import.meta.env.BASE_URL}assets/rabbit/`;
-  for (const action of RABBIT_ACTIONS) {
+  for (const action of ['idle', 'bend', 'celebrate'] as const) {
     const name = RabbitAssetKeys[action];
     scene.load.atlas(name, `${base}${name}.png`, `${base}${name}.json`);
   }
   scene.load.json(RabbitAssetKeys.animations, `${base}rabbit_animations.json`);
-  scene.load.json(RabbitAssetKeys.attachments, `${base}rabbit_attachment_points.json`);
   scene.load.on('loaderror', (file: Phaser.Loader.File) => {
     if (file.key.startsWith('rabbit')) console.error(`Rabbit asset could not load: ${file.key}`);
   });

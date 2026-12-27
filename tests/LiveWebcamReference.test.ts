@@ -20,6 +20,7 @@ interface Motion {
   lean?: number;
   shift?: number;
   knee?: number;
+  rawKnee?: number;
   depth?: number;
   leftDepth?: number;
   rightDepth?: number;
@@ -45,7 +46,7 @@ function signal(timestampMs: number, motion: Motion = {}) {
   ]) {
     const x = center + sign * height * .12;
     const radians = degrees * Math.PI / 180;
-    const kneeRadians = (180 - (motion.knee ?? 170)) * Math.PI / 180;
+    const kneeRadians = (180 - (motion.rawKnee ?? motion.knee ?? 170)) * Math.PI / 180;
     const jitter = motion.jitter ?? 0;
     const armDepth = (shoulder === 11 ? motion.leftDepth : motion.rightDepth) ?? motion.depth ?? -.075;
     const lowerRadians = radians + ((shoulder === 11 ? motion.leftElbow : motion.rightElbow) ?? 0) * Math.PI / 180;
@@ -288,6 +289,21 @@ test('game camera mirroring swaps complete arm tuples and drives the opposite fi
   } finally { canonical.close(); mirrored.close(); }
 });
 
+
+test('depth ignores a bend before the smoothed knee angle catches up', async () => {
+  const f = await fixture(true);
+  try {
+    f.feed({}, 30);
+    const bend = f.feed({ rawKnee: 149, knee: 168 });
+    assert.ok(Math.abs(bend.raw!.rawKneeAngle! - 149) < 1e-6);
+    assert.equal(bend.raw!.activeKneeAngle, 168);
+    assert.equal(f.controller.movementFrame?.standing, false);
+    f.feed({ rawKnee: 170, knee: 155 });
+    assert.equal(f.controller.movementFrame?.standing, false);
+    f.feed({});
+    assert.equal(f.controller.movementFrame?.standing, true);
+  } finally { f.close(); }
+});
 
 test('movement frames mark comfortable bending as non-standing while actual IK bones continue responding', async () => {
   const f = await fixture(true);

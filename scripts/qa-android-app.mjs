@@ -20,16 +20,34 @@ const capture = async name => {
   const bytes = execFileSync(path.join(sdk, 'platform-tools/adb'), ['-s', serial, 'exec-out', 'screencap', '-p'], { maxBuffer: 32 * 1024 * 1024 });
   await writeFile(path.join(output, `${name}.png`), bytes);
 };
-async function press(code, ms = 90) {
+async function press(code, durationOrTarget = 90) {
   const box = await page.locator(`[data-touch-code="${code}"]`).boundingBox(); assert.ok(box);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2, id: 1 }] });
-  await page.waitForTimeout(ms);
+  if (typeof durationOrTarget === 'number') await page.waitForTimeout(durationOrTarget);
+  else await durationOrTarget.waitFor();
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+async function grantCameraPermission() {
+  let allowed = false;
+  for (let attempt = 0; attempt < 10 && !allowed; attempt++) {
+    try {
+      adb('shell', 'uiautomator', 'dump', '/sdcard/mg-permission.xml');
+      const xml = adb('shell', 'cat', '/sdcard/mg-permission.xml');
+      const node = xml.match(/<node\b[^>]*resource-id="com\.android\.permissioncontroller:id\/permission_allow_foreground_only_button"[^>]*>/)?.[0];
+      const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+      if (bounds) { adb('shell', 'input', 'tap', String((+bounds[1] + +bounds[3]) / 2 | 0), String((+bounds[2] + +bounds[4]) / 2 | 0)); allowed = true; }
+    } catch {}
+    if (!allowed) await page.waitForTimeout(700);
+  }
+  assert.ok(allowed, 'Expected the real Android CAMERA permission prompt');
+  const permissionResume = page.locator('dialog[open] [data-action=resume]');
+  if (await permissionResume.isVisible()) await permissionResume.click();
 }
 async function enter(game) {
   await action('start').click(); await action(game).click();
   await page.waitForFunction(() => document.querySelector('.game-intro-video')?.readyState >= 2);
-  await page.locator('dialog[open] [data-action=keyboard], [data-input-action=keyboard]').click();
+  await page.locator('dialog[open] [data-action=camera], [data-input-action=camera]').click();
+  if (game === 'carrot') await grantCameraPermission();
   await panel().waitFor({ state: 'visible' });
 }
 async function home() {
@@ -63,8 +81,10 @@ try {
   assert.ok(await page.evaluate(() => isSecureContext && window.Capacitor.getPlatform() === 'android'));
   await capture('01-home'); check('Android native HTTPS game opens with the real Capacitor bridge');
 
-  await enter('carrot'); await press('ArrowDown', 2200); await press('ArrowUp', 2600);
-  await page.locator('#score').filter({ hasText: /1/ }).waitFor(); await capture('02-carrot'); await home();
+  await enter('carrot');
+  await press('ArrowDown', page.locator('#game-ui[data-round-state=GRABBED]'));
+  await press('ArrowUp', page.locator('#score').filter({ hasText: /1/ }));
+  await capture('02-carrot'); await home();
   check('Bundled Carrot video decodes and real touch bend/stand earns one carrot');
   await enter('berry'); const skip = action('skip-practice'); if (await skip.isVisible()) await skip.click();
   await press('KeyA', 650); await press('KeyQ', 450); await capture('03-berry'); await home();
@@ -84,22 +104,8 @@ try {
   await page.locator('[name=lowPerformanceMode]').check();
   await page.locator('[name=showPerformanceMetrics]').check(); await page.locator('.game-settings [type=submit]').click();
   await action('start').click(); await action('berry').click(); await page.locator('dialog[open] [data-action=camera]').click();
-  let allowed = false;
-  for (let attempt = 0; attempt < 10 && !allowed; attempt++) {
-    try {
-      adb('shell', 'uiautomator', 'dump', '/sdcard/mg-permission.xml');
-      const xml = adb('shell', 'cat', '/sdcard/mg-permission.xml');
-      const node = xml.match(/<node\b[^>]*resource-id="com\.android\.permissioncontroller:id\/permission_allow_foreground_only_button"[^>]*>/)?.[0];
-      const bounds = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
-      if (bounds) { adb('shell', 'input', 'tap', String((+bounds[1] + +bounds[3]) / 2 | 0), String((+bounds[2] + +bounds[4]) / 2 | 0)); allowed = true; }
-    } catch {}
-    if (!allowed) await page.waitForTimeout(700);
-  }
-  assert.ok(allowed, 'Expected the real Android CAMERA permission prompt');
   await page.waitForFunction(() => document.querySelector('.berry-camera-source')?.srcObject?.getVideoTracks().some(track => track.readyState === 'live'), undefined, { timeout: 90000 });
   await page.evaluate(() => { window.qaAndroidStream = document.querySelector('.berry-camera-source').srcObject; });
-  const permissionResume = page.locator('dialog[open] [data-action=resume]');
-  if (await permissionResume.isVisible()) await permissionResume.click();
   await page.waitForFunction(() => /相機\s+\d+×\d+/.test(document.querySelector('.performance-panel')?.textContent ?? ''), undefined, { timeout: 90000 });
   report.inferenceMetrics = await page.locator('.performance-panel').innerText();
   await capture('06-camera');

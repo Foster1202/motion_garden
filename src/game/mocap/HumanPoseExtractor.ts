@@ -28,6 +28,7 @@ export interface HumanPose {
   headYaw?: number;
   headPitch?: number;
   activeKneeAngle?: number;
+  rawKneeAngle?: number;
   estimatedBendAmount?: number;
   centerX: number;
   bodyScale: number;
@@ -116,6 +117,7 @@ export class HumanPoseExtractor {
     if (torsoConfidence < CONFIG.confidenceThreshold) return this.reject(`torso-confidence ${torsoConfidence} < ${CONFIG.confidenceThreshold}`);
     let kneeConfidence: number;
     let knee: number | undefined;
+    let rawKneeAngle: number | undefined;
     let estimatedBendAmount: number | undefined;
     if (pose.trackingMode === 'partial') {
       kneeConfidence = observePartialBend(points, width, height)?.confidence ?? 0;
@@ -130,7 +132,8 @@ export class HumanPoseExtractor {
           : profile.reliableSide === 'both' ? ['left', 'right'] as const
             : (['left', 'right'] as const).filter(side => (side === 'left' ? pose.leftKneeAngle : pose.rightKneeAngle) !== undefined);
       if (!selected.length || pose.reliableSides !== selected.length) return this.reject('calibrated-leg-cohort-unreliable');
-      const kneeAngles: number[] = [];
+      let smoothedSum = 0;
+      let rawSum = 0;
       let confidenceMin = 1;
       for (const side of selected) {
         const indices = side === 'left' ? [23, 25, 27] : [24, 26, 28];
@@ -138,13 +141,16 @@ export class HumanPoseExtractor {
         const currentConfidence = confidence(indices);
         if (currentConfidence < CONFIG.confidenceThreshold || value === undefined || !Number.isFinite(value)
           || value < 0 || value > 180) return this.reject(`${side}-knee-confidence ${currentConfidence} (min ${CONFIG.confidenceThreshold}), angle ${value}`);
-        if (calculateAngle(imagePoint(points[indices[0]], width, height), imagePoint(points[indices[1]], width, height),
-          imagePoint(points[indices[2]], width, height)) === undefined) return this.reject(`${side}-knee-degenerate-geometry`);
-        kneeAngles.push(value);
+        const raw = calculateAngle(imagePoint(points[indices[0]], width, height), imagePoint(points[indices[1]], width, height),
+          imagePoint(points[indices[2]], width, height));
+        if (raw === undefined) return this.reject(`${side}-knee-degenerate-geometry`);
+        rawSum += raw;
+        smoothedSum += value;
         confidenceMin = Math.min(confidenceMin, currentConfidence);
       }
       knee = pose.activeKneeAngle;
-      const cohortMean = kneeAngles.reduce((sum, angle) => sum + angle, 0) / kneeAngles.length;
+      rawKneeAngle = rawSum / selected.length;
+      const cohortMean = smoothedSum / selected.length;
       if (knee === undefined || !Number.isFinite(knee) || Math.abs(knee - cohortMean) > 1e-5) return this.reject('fused-knee-cohort-mismatch');
       kneeConfidence = confidenceMin;
     }
@@ -215,7 +221,7 @@ export class HumanPoseExtractor {
       torsoForward: depthAvailable ? MathUtils.radToDeg(Math.atan2(torsoDown.z, torsoDown.y)) : undefined,
       headYaw: faceReliable ? MathUtils.radToDeg(Math.atan2(-(points[0].x - earX) * width, shoulderWidth / 2)) : undefined,
       headPitch: faceReliable ? MathUtils.radToDeg(Math.atan2((points[0].y - earY) * height, shoulderWidth / 2)) : undefined,
-      activeKneeAngle: knee, estimatedBendAmount, centerX: hips.x, bodyScale: shoulderWidth / width,
+      activeKneeAngle: knee, rawKneeAngle, estimatedBendAmount, centerX: hips.x, bodyScale: shoulderWidth / width,
       torsoScale: projectedTorsoLength / height,
       trackingConfidence: Math.min(torsoConfidence, kneeConfidence, pose.confidence), timestampMs: frame.timestampMs,
     };

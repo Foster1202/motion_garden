@@ -1,17 +1,15 @@
 import type { TrackingMode } from '../vision/trackingMode';
-import type { CalibrationState } from '../calibration/calibrationTypes';
 
 export interface MotionSample {
   bending: boolean;
   standing: boolean;
 }
 
-export type MotionInputMode = 'camera' | 'keyboard';
 export type CameraTrackingState = 'CAMERA_INITIALIZING' | 'WAITING_FOR_PERSON' | 'PERSON_DETECTED'
   | 'TRACKING_UNSTABLE' | 'TRACKING_LOST' | 'TRACKING_READY';
 
 export interface MotionInputStatus {
-  mode: MotionInputMode | null;
+  mode: 'camera' | null;
   ready: boolean;
   suspended: boolean;
   requestPause: boolean;
@@ -23,8 +21,7 @@ export interface MotionInputStatus {
   poseFps?: number;
   framesReceived?: number;
   lastFrameTimestampMs?: number;
-  calibrationState?: CalibrationState;
-  calibrationReady?: boolean;
+  keyboardActive?: boolean;
 }
 
 export interface MotionInput {

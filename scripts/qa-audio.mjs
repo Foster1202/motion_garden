@@ -7,6 +7,7 @@ const output = process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-audio';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.context().grantPermissions([]);
 const report = {
   status: 'RUNNING', url, browser: browser.version(),
   browserRoute: 'Browser plugin not available; existing Playwright and installed Chrome',
@@ -140,8 +141,8 @@ const peakDuring = async milliseconds => {
 const enter = async name => {
   await page.locator('[data-action=start]').click();
   await page.locator(`[data-action=${name === 'CarrotPull' ? 'carrot' : 'berry'}]`).click();
-  if (name === 'CarrotPull') await page.locator('[data-input-action=keyboard]').first().click();
-  else await dialog().locator('[data-action=keyboard]').click();
+  if (name === 'CarrotPull') await page.locator('[data-input-action=camera]').first().click();
+  else await dialog().locator('[data-action=camera]').click();
 };
 
 try {
@@ -362,7 +363,7 @@ try {
 
   await page.evaluate(async () => { window.__qaOldAudio = (await import('/src/main.ts')).game.scene.getScene('Menu').audio; });
   await enter('CarrotPull');
-  await poll(() => sceneSnapshot('CarrotPull'), value => value.input.mode === 'keyboard');
+  await poll(() => sceneSnapshot('CarrotPull'), value => value.input.keyboardActive && value.input.ready);
   assert.equal((await page.evaluate(() => window.__qaOldAudio.snapshot())).destroyed, true);
   const beforeCarrot = { grab: await count('grab'), success: await count('success'), complete: await count('complete') };
   for (let carrot = 1; carrot <= 5; carrot++) {
@@ -397,7 +398,7 @@ try {
   await page.screenshot({ path: `${output}/carrot-complete.png` });
   await page.evaluate(async () => { window.__qaOldAudio = (await import('/src/main.ts')).game.scene.getScene('CarrotPull').audio; });
   await dialog().locator('[data-action=again]').click();
-  await page.locator('[data-input-action=keyboard]').first().click();
+  await page.locator('[data-input-action=camera]').first().click();
   assert.equal((await page.evaluate(() => window.__qaOldAudio.snapshot())).destroyed, true);
   await page.locator('[data-action=pause]').click();
   await dialog().locator('[data-action=home]').click();
@@ -444,7 +445,7 @@ try {
   await page.screenshot({ path: `${output}/berry-complete.png` });
   await page.evaluate(async () => { window.__qaOldAudio = (await import('/src/main.ts')).game.scene.getScene('BerryKick').audio; });
   await dialog().locator('[data-action=restart]').click();
-  await dialog().locator('[data-action=keyboard]').click();
+  await dialog().locator('[data-action=camera]').click();
   assert.equal((await page.evaluate(() => window.__qaOldAudio.snapshot())).destroyed, true);
   await page.locator('.berry-hud [data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();

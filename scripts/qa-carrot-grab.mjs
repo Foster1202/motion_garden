@@ -8,11 +8,14 @@ const output = process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-4d1-qa';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1512, height: 982 } });
+await page.addInitScript(() => {
+  navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Camera denied', 'NotAllowedError'); };
+});
 const report = {
   status: 'RUNNING', browser: browser.version(), url: base,
   browserPlugin: 'Browser plugin not available; installed Chrome through Playwright',
   input: 'Existing manual sliders and developer grab controls. Strict-contact fixture and explicit distance-bypass stress poses use actual bones and renderer. Human webcam NOT tested.',
-  flow: 'Start game, Carrot Pull, keyboard input, manual arm controls, grab, live motion, release and reset',
+  flow: 'Start game, Carrot Pull, manual arm controls, grab, live motion, release and reset',
   checks: [], poses: [], screenshots: [], performance: {}, errors: [], warnings: [],
 };
 page.on('pageerror', error => report.errors.push(String(error)));
@@ -36,7 +39,7 @@ async function enter(search = '?rabbitRig=v3&rabbit3dDebug=1&mocapDebug=1&carrot
   await page.goto(`${base}${search}`);
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
-  await page.locator('[data-input-action=keyboard]').first().click();
+  await page.locator('[data-input-action=camera]').click();
   return waitForSnapshot(value => value.rabbit3d.status === 'ready');
 }
 async function slider(name, value) {
@@ -59,6 +62,19 @@ async function home() {
   await page.locator('[data-action=pause]').click();
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
+}
+async function restart() {
+  await page.evaluate(async () => {
+    window.__previousPreview = (await import('/src/main.ts')).game.scene.getScene('CarrotPull').rabbit3d;
+  });
+  await page.locator('[data-action=pause]').click();
+  await page.locator('dialog[open] [data-action=restart]').click();
+  await page.locator('[data-input-action=camera]').click();
+  const value = await waitForSnapshot(item => item.rabbit3d.status === 'ready');
+  assert.equal(await page.evaluate(() => window.__previousPreview.destroyed), true);
+  assert.equal(await page.evaluate(() => window.__previousPreview.snapshot().textureExists), false);
+  assert.equal(await page.locator('.carrot-grab-debug').count(), 1);
+  return value;
 }
 async function sceneFacts() {
   return page.evaluate(async () => {
@@ -84,8 +100,7 @@ async function sceneFacts() {
     });
     const p = overlay.rabbit.pixelsPerUnit;
     return {
-      gripNodes, spriteCarrotVisible: scene.carrot.root.visible,
-      spriteRabbitVisible: scene.rabbit.root.visible,
+      gripNodes, hasLegacyActors: !!scene.carrot || !!scene.rabbit,
       canvasCount: document.querySelectorAll('#phaser-stage canvas').length,
       dynamicTextures: game.textures.getTextureKeys().filter(key => key.startsWith('rabbit-three-')),
       geometryCount: overlay.renderer.info.memory.geometries,
@@ -184,12 +199,12 @@ try {
 
   const initialFacts = await sceneFacts();
   assert.equal(initialFacts.gripNodes, 1);
-  assert.equal(initialFacts.spriteCarrotVisible, false);
-  assert.equal(initialFacts.spriteRabbitVisible, false);
+  assert.equal(initialFacts.hasLegacyActors, false);
+  assert.equal(await page.locator('.rabbit-render-mode').count(), 0);
   assert.equal(initialFacts.canvasCount, 1);
   assert.equal(initialFacts.dynamicTextures.length, 1);
   assertInsideCrop(initialFacts, 'initial');
-  check('One 3D carrot shares the rabbit scene and texture, duplicate Sprite carrot hidden, initial crop contains geometry', initialFacts);
+  check('One 3D carrot shares the rabbit scene and texture, no duplicate actors, initial crop contains geometry', initialFacts);
   if (process.env.QA_PERFORMANCE_ONLY === '1') {
     report.performance.disabled = await benchmark(false);
     report.performance.enabled = await benchmark(true);
@@ -467,9 +482,7 @@ try {
         const { DEFAULT_GAME_SETTINGS, saveGameSettings } = await import('/src/game/settings/gameSettings.ts');
         saveGameSettings({ ...DEFAULT_GAME_SETTINGS, rabbitScale: scale });
       }, scale);
-      await page.getByRole('combobox', { name: '阿兔渲染模式' }).selectOption('sprite');
-      await page.getByRole('combobox', { name: '阿兔渲染模式' }).selectOption('3d');
-      const scaledInitial = await waitForSnapshot(item => item.rabbit3d.status === 'ready');
+      const scaledInitial = await restart();
       const ground = scaledInitial.rabbit3d.grab.carrotGripPosition;
       const pixelsPerUnit = scaledInitial.rabbit3d.pixelsPerUnit;
       assert.ok(Math.abs(pixelsPerUnit - initial.rabbit3d.pixelsPerUnit * scale) < 1e-6);
@@ -513,14 +526,8 @@ try {
     check('Narrow viewport preserves render and accessible scrolling controls');
 
     for (let index = 0; index < 3; index++) {
-      await page.getByRole('combobox', { name: '阿兔渲染模式' }).selectOption('sprite');
-      const sprite = await snapshot();
-      assert.equal(sprite.rabbit3d.mode, 'sprite');
-      assert.equal(sprite.rabbit3d.grab, undefined);
-      assert.equal(await page.locator('.carrot-grab-debug').count(), 0);
-      assert.equal(sprite.carrot.visible, true);
-      await page.getByRole('combobox', { name: '阿兔渲染模式' }).selectOption('3d');
-      await waitForSnapshot(item => item.rabbit3d.status === 'ready');
+      const fresh = await restart();
+      assert.equal(fresh.rabbit3d.grab.modelCount, 1);
       const facts = await sceneFacts();
       assert.equal(facts.gripNodes, 1);
       assert.equal(facts.dynamicTextures.length, 1);
@@ -533,20 +540,23 @@ try {
         canvases: document.querySelectorAll('#phaser-stage canvas').length };
     });
     assert.deepEqual(cleanup, { dynamicTextures: [], panels: 0, canvases: 1 });
-    check('Repeated Sprite switching and home teardown remove prototype UI and textures without duplicate models', cleanup);
+    check('Repeated 3D restarts and home teardown remove prototype UI and textures without duplicate models', cleanup);
 
     await page.route('**/assets/carrot3d/carrot_realtime.glb', route => route.fulfill({ status: 404, body: 'deliberate carrot QA failure' }));
     await page.goto(`${base}?rabbitRig=v3&rabbit3dDebug=1&carrotGrabDebug=1`);
     await page.locator('[data-action=start]').click();
     await page.locator('[data-action=carrot]').click();
-    await page.locator('[data-input-action=keyboard]').click();
-    const failed = await waitForSnapshot(item => item.rabbit3d.status.startsWith('fallback:'));
-    assert.equal(failed.rabbit3d.mode, 'sprite');
-    assert.equal(failed.rabbit3d.spriteVisible, true);
-    assert.equal(failed.carrot.visible, true);
+    const failed = await waitForSnapshot(item => item.rabbit3d.status.startsWith('error:'));
+    assert.equal(failed.rabbit3d.mode, 'error');
     assert.equal(failed.rabbit3d.textureExists, false);
+    assert.equal(await page.locator('#game-ui').getAttribute('data-carrot-render'), 'error');
+    assert.equal(await page.locator('.carrot-grab-debug').count(), 0);
     await page.unroute('**/assets/carrot3d/carrot_realtime.glb');
-    check('Carrot GLB failure restores playable Sprite and one visible original carrot', failed.rabbit3d.status);
+    await page.locator('dialog[open] [data-action=retry]').click();
+    await page.locator('[data-input-action=camera]').click();
+    const recovered = await waitForSnapshot(item => item.rabbit3d.status === 'ready');
+    assert.equal(recovered.rabbit3d.grab.modelCount, 1);
+    check('Carrot GLB failure releases all resources and retry restores one 3D model', failed.rabbit3d.status);
 
     await page.route('**/assets/carrot3d/carrot_realtime.glb', async route => {
       await new Promise(resolve => setTimeout(resolve, 1200));
@@ -555,7 +565,7 @@ try {
     await page.goto(`${base}?rabbitRig=v3&rabbit3dDebug=1&carrotGrabDebug=1`);
     await page.locator('[data-action=start]').click();
     await page.locator('[data-action=carrot]').click();
-    await page.locator('[data-input-action=keyboard]').click();
+    await page.locator('[data-input-action=camera]').click();
     await home();
     await page.waitForTimeout(1400);
     assert.equal(await page.locator('.carrot-grab-debug,.rabbit-tools').count(), 0);
@@ -564,9 +574,9 @@ try {
 
     value = await enter('?rabbitRig=v3&rabbit3dDebug=1');
     assert.equal(value.rabbit3d.grab, undefined);
-    assert.equal(value.carrot.visible, true);
+    assert.equal((await sceneFacts()).gripNodes, 0);
     assert.equal(await page.locator('.carrot-grab-debug').count(), 0);
-    check('Ordinary development preview keeps existing carrot and excludes prototype controls');
+    check('Ordinary skeleton preview excludes prototype models and controls');
     report.errors = report.errors.filter(error => !error.includes('404 (Not Found)'));
     assert.deepEqual(report.errors, []);
     check('Console health after explicit expected 404 exclusion');

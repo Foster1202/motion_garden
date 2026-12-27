@@ -17,6 +17,7 @@ await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 report.browser = browser.version();
 const page = await browser.newPage({ viewport });
+await page.context().grantPermissions([]);
 page.setDefaultTimeout(12000);
 page.on('pageerror', error => report.errors.push(String(error)));
 page.on('console', message => {
@@ -345,7 +346,7 @@ async function journeyRun() {
   await action('start').click();
   await action('home-game').click();
   await modal().getByRole('heading', { name: '阿兔回家', exact: true }).waitFor();
-  await modalAction('keyboard').click();
+  await modalAction('camera').click();
   await phase('playing').waitFor();
   const first = await findLoops(journey);
   const initial = loops(first);
@@ -448,7 +449,7 @@ async function journeyRun() {
   assert.ok(home.active.every(event => event.context !== journeyContext));
   await action('start').click();
   await action('carrot').click();
-  await page.locator('[data-input-action="keyboard"]').first().click();
+  await page.locator('[data-input-action="camera"]').first().click();
   const carrot = await findLoops(['little-harvest']);
   const carrotContext = loops(carrot)[0].context;
   assert.equal(carrot.contexts[loops(home)[0].context].state, 'closed');
@@ -464,7 +465,7 @@ async function journeyRun() {
   for (const [game, music] of [['berry', 'berry-bounce'], ['apple', 'orchard-waltz']]) {
     await action('start').click();
     await action(game).click();
-    await modalAction('keyboard').waitFor();
+    await modalAction('camera').waitFor();
     const state = await findLoops([music]);
     const context = loops(state)[0].context;
     await modalAction('home').click();

@@ -122,8 +122,14 @@ try {
       check(`${game} bundled introduction video decodes locally`);
     }
     if (game === 'carrot') {
-      await page.locator('[data-input-action=keyboard]').click();
-    } else await modalAction('keyboard').click();
+      await page.locator('[data-input-action=camera]').click();
+      await page.keyboard.down('ArrowDown');
+      await page.locator('#game-ui[data-round-state=GRABBED]').waitFor();
+      await page.keyboard.up('ArrowDown');
+      await page.keyboard.down('ArrowUp');
+      await page.locator('#score').filter({ hasText: /1/ }).waitFor();
+      await page.keyboard.up('ArrowUp');
+    } else await modalAction('camera').click();
     if (game === 'berry') {
       const skip = page.locator('[data-action=skip-practice]');
       if (await skip.isVisible()) await skip.click();

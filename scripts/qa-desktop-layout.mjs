@@ -127,6 +127,8 @@ try {
       }
       const layout = page.locator('.game-intro-layout:visible');
       await layout.getByRole('heading', { name: introTitle, exact: true }).waitFor();
+      assert.equal(await layout.locator('[data-action=keyboard], [data-input-action=keyboard]').count(), 0);
+      assert.equal(await layout.locator('[data-action=camera], [data-input-action=camera]').innerText(), '開始遊戲');
       await page.waitForFunction(() => {
         const video = document.querySelector('.game-intro-video.is-playing');
         return video && !video.paused && video.currentTime > 0;

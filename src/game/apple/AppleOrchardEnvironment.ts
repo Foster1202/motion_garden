@@ -35,7 +35,7 @@ interface OrchardIllustrations {
   basketFront?: HTMLImageElement;
 }
 
-const TREE_PICTURE = { x: 0, y: 350, width: 640, height: 403 };
+export const TREE_PICTURE = { x: 0, y: 350, width: 640, height: 403 };
 const BASKET_PICTURE = { x: 704, y: 647, width: 192, height: 160 };
 const OUTLINE_PADDING = 14;
 

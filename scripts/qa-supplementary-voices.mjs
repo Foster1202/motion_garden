@@ -7,11 +7,12 @@ const output = process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-supplementar
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.context().grantPermissions([]);
 const report = {
   status: 'RUNNING', url, browser: browser.version(),
   browserRoute: 'Browser plugin not available; existing Playwright and installed Chrome',
-  flow: 'Safety intro → real keyboard retry and next carrot → explicit/automatic pause → labeled calibration and camera-tracking fixtures → voice controls and cleanup',
-  fixtureBoundary: 'Calibration/tracking status fixtures exercise scene narration with real Web Audio. They do not validate a camera, human motion, calibration accuracy or model inference.',
+  flow: 'Safety intro → real keyboard retry and next carrot → explicit/automatic pause → labeled camera-tracking fixtures → voice controls and cleanup',
+  fixtureBoundary: 'Tracking status fixtures exercise scene narration with real Web Audio. They do not validate a camera, human motion or model inference.',
   checks: [], errors: [], warnings: [], diagnostics: [],
 };
 page.on('pageerror', error => report.errors.push(String(error)));
@@ -155,12 +156,12 @@ const homeReady = async () => {
 const enter = async name => {
   await page.locator('[data-action=start]').click();
   await page.locator(`[data-action=${name === 'CarrotPull' ? 'carrot' : 'berry'}]`).click();
-  if (name === 'CarrotPull') await page.locator('[data-input-action=keyboard]').first().waitFor();
-  else await dialog().locator('[data-action=keyboard]').waitFor();
+  if (name === 'CarrotPull') await page.locator('[data-input-action=camera]').first().waitFor();
+  else await dialog().locator('[data-action=camera]').waitFor();
 };
-const selectKeyboard = name => name === 'CarrotPull'
-  ? page.locator('[data-input-action=keyboard]').first().click()
-  : dialog().locator('[data-action=keyboard]').click();
+const startGame = name => name === 'CarrotPull'
+  ? page.locator('[data-input-action=camera]').first().click()
+  : dialog().locator('[data-action=camera]').click();
 const pauseButton = name => page.locator(name === 'CarrotPull' ? '[data-action=pause]' : '.berry-hud [data-action=pause]');
 const failedBend = async () => {
   await page.keyboard.down('ArrowDown');
@@ -213,11 +214,11 @@ try {
   await page.waitForTimeout(150);
   const safetyPeak = await peakDuring(200);
   assert.ok(safetyPeak > .00001);
-  assert.equal(await page.locator('[data-input-action=keyboard]').first().isVisible(), true);
+  assert.equal(await page.locator('[data-input-action=camera]').first().isVisible(), true);
   await page.screenshot({ path: `${output}/carrot-safety-intro.png` });
   await page.waitForTimeout(200);
   assert.equal(await count('safety'), 1);
-  await selectKeyboard('CarrotPull');
+  await startGame('CarrotPull');
   await poll(() => count('carrot-ready'), value => value === 1);
   assert.equal((await audio()).active.some(event => event.id === 'safety'), false);
   await waitEnded('carrot-ready');
@@ -283,48 +284,20 @@ try {
   check('Explicit Pause/Escape can narrate rest while paused; Resume cancels it, and labeled blur/hidden events keep automatic pauses silent');
 
   // Status fixtures use the existing MotionInputController-to-scene callback.
-  const calibrationBase = {
+  await installCarrotStatusFixture({
     mode: 'camera', ready: false, suspended: true, requestPause: false,
-    message: 'Supplementary voice calibration status fixture', cameraStatus: 'running',
+    message: 'Supplementary voice tracking fixture', cameraStatus: 'running',
     trackingState: 'PERSON_DETECTED', personDetected: true,
-    calibrationReady: false, calibrationState: 'STANDING_INSTRUCTIONS',
-  };
-  const standingBefore = await count('calibration-standing');
-  const bendBefore = await count('calibration-bend');
-  await installCarrotStatusFixture(calibrationBase);
-  await poll(() => count('calibration-standing'), value => value === standingBefore + 1);
-  assert.equal((await sceneAudio('CarrotPull')).paused, true);
-  for (const calibrationState of ['STANDING_SAMPLING', 'STANDING_INSTRUCTIONS', 'STANDING_SAMPLING', 'STANDING_INSTRUCTIONS']) {
-    await patchCarrotStatus({ calibrationState });
-    await page.waitForTimeout(100);
-  }
-  assert.equal(await count('calibration-standing'), standingBefore + 1);
-  await waitEnded('calibration-standing');
-  await patchCarrotStatus({ calibrationState: 'BEND_INSTRUCTIONS' });
-  await poll(() => count('calibration-bend'), value => value === bendBefore + 1);
-  for (const calibrationState of ['BEND_SAMPLING', 'BEND_INSTRUCTIONS', 'BEND_SAMPLING', 'BEND_INSTRUCTIONS']) {
-    await patchCarrotStatus({ calibrationState });
-    await page.waitForTimeout(100);
-  }
-  assert.equal(await count('calibration-bend'), bendBefore + 1);
-  await waitEnded('calibration-bend');
-  const retryBeforeFailure = await count('retry');
-  await patchCarrotStatus({ calibrationState: 'FAILED' });
-  await poll(() => count('retry'), value => value === retryBeforeFailure + 1);
-  await page.waitForTimeout(350);
-  assert.equal(await count('retry'), retryBeforeFailure + 1);
-  await patchCarrotStatus({ calibrationState: 'STANDING_INSTRUCTIONS' });
-  await page.waitForTimeout(100);
-  await patchCarrotStatus({ calibrationState: 'FAILED' });
-  await page.waitForTimeout(200);
-  assert.equal(await count('retry'), retryBeforeFailure + 1);
-  check('Labeled calibration states play standing/bend once per phase despite sampling resets; FAILED triggers one cooldown-protected retry');
+  });
+  await poll(() => sceneAudio('CarrotPull'), value => value.paused);
+  await patchCarrotStatus({ ready: true, suspended: false, trackingState: 'TRACKING_READY' });
+  await poll(() => sceneAudio('CarrotPull'), value => !value.paused);
+  assert.equal(await count('calibration-standing'), 0);
+  assert.equal(await count('calibration-bend'), 0);
+  check('Carrot tracking becomes ready without setup narration');
 
-  await patchCarrotStatus({ calibrationState: 'COMPLETE', calibrationReady: true,
-    ready: true, suspended: false, trackingState: 'TRACKING_READY', personDetected: true });
-  await page.waitForTimeout(120);
   const trackingBefore = await count('tracking-lost');
-  const retriesAfterCalibration = await count('retry');
+  const retriesBeforeTrackingLoss = await count('retry');
   const firstLossAt = await patchCarrotStatus({ ready: false, suspended: true, trackingState: 'TRACKING_LOST', personDetected: false });
   await page.waitForTimeout(1100);
   assert.equal(await count('tracking-lost'), trackingBefore);
@@ -350,14 +323,14 @@ try {
   await page.waitForTimeout(150);
   assert.equal((await audio()).active.some(event => event.id === 'tracking-lost'), false);
   assert.equal((await sceneSnapshot('CarrotPull')).score, 1);
-  assert.equal(await count('retry'), retriesAfterCalibration);
+  assert.equal(await count('retry'), retriesBeforeTrackingLoss);
   check('Labeled camera loss waits for sustained absence, cancels on recovery, obeys the real 15-second cooldown and releases no stale gameplay retry', { firstLossDelayMs, repeatedLossIntervalMs: secondLoss.at - firstLoss.at });
 
   await pauseButton('CarrotPull').click();
   await poll(audio, value => value.active.some(event => event.id === 'rest'));
   await page.evaluate(async () => { window.__oldSupplementaryAudio = (await import('/src/main.ts')).game.scene.getScene('CarrotPull').audio; });
   await dialog().locator('[data-action=restart]').click();
-  await page.locator('[data-input-action=keyboard]').first().waitFor();
+  await page.locator('[data-input-action=camera]').first().waitFor();
   assert.equal((await page.evaluate(() => window.__oldSupplementaryAudio.snapshot())).destroyed, true);
   assert.equal((await audio()).active.some(event => event.id === 'rest'), false);
   await pauseButton('CarrotPull').click();
@@ -374,7 +347,7 @@ try {
   await page.waitForTimeout(150);
   assert.equal(await count('safety'), berrySafety);
   const beforeReady = await count('berry-ready');
-  await selectKeyboard('BerryKick');
+  await startGame('BerryKick');
   await poll(audio, value => value.active.some(event => event.id === 'berry-ready'));
   assert.equal(await count('berry-ready'), beforeReady + 1);
   const berryRest = await count('rest');
@@ -392,20 +365,19 @@ try {
   await page.evaluate(async () => {
     const scene = (await import('/src/main.ts')).game.scene.getScene('BerryKick');
     const update = scene.inputSource.update.bind(scene.inputSource);
-    const mode = scene.inputSource.mode;
     window.__supplementaryBerryReliable = false;
-    scene.inputSource.mode = 'keyboard';
     scene.inputSource.update = () => ({ leftLegExtensionAmount: 0, rightLegExtensionAmount: 0,
       lateralOffset: 0, lateralReliable: window.__supplementaryBerryReliable,
       reliable: window.__supplementaryBerryReliable, timestampMs: performance.now() });
-    window.__restoreSupplementaryBerryInput = () => { scene.inputSource.mode = mode; scene.inputSource.update = update; };
+    window.__restoreSupplementaryBerryInput = () => { delete scene.inputSource.assisted; scene.inputSource.update = update; };
   });
   const berryTracking = await count('tracking-lost');
   await page.waitForTimeout(1800);
   assert.equal(await count('tracking-lost'), berryTracking);
   await page.evaluate(async () => {
     const scene = (await import('/src/main.ts')).game.scene.getScene('BerryKick');
-    scene.inputSource.mode = 'camera'; window.__supplementaryBerryReliable = true;
+    Object.defineProperty(scene.inputSource, 'assisted', { value: false, configurable: true });
+    window.__supplementaryBerryReliable = true;
   });
   await page.waitForTimeout(100);
   await page.evaluate(() => { window.__supplementaryBerryReliable = false; });
@@ -426,7 +398,7 @@ try {
   const disabledCount = await voiceCount();
   await enter('CarrotPull');
   await page.waitForTimeout(200);
-  await selectKeyboard('CarrotPull');
+  await startGame('CarrotPull');
   await page.waitForTimeout(250);
   await pauseButton('CarrotPull').click();
   await page.waitForTimeout(150);
@@ -441,7 +413,7 @@ try {
   await page.locator('.game-settings [type=submit]').click();
   const zeroVolumeCount = await voiceCount();
   await enter('BerryKick');
-  await selectKeyboard('BerryKick');
+  await startGame('BerryKick');
   await page.waitForTimeout(150);
   await pauseButton('BerryKick').click();
   await page.waitForTimeout(150);
@@ -485,9 +457,12 @@ try {
   assert.deepEqual(report.warnings, []);
   report.finalAudio = await audio();
   report.supplementaryCounts = Object.fromEntries(await Promise.all(supplementaryIds.map(async id => [id, await count(id)])));
-  assert.ok(Object.values(report.supplementaryCounts).every(value => value > 0));
+  for (const [id, plays] of Object.entries(report.supplementaryCounts)) {
+    if (id.startsWith('calibration-')) assert.equal(plays, 0, id);
+    else assert.ok(plays > 0, id);
+  }
   assert.equal(report.finalAudio.active.filter(isVoice).length, 0);
-  check('Every supplementary recording reached native playback with clean console health and no final active narration');
+  check('Active supplementary cues reached native playback, setup stayed silent and no narration leaked');
   report.status = 'PASS';
 } catch (error) {
   report.status = 'FAIL';

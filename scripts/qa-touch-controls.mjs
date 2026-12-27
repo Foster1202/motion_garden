@@ -5,7 +5,7 @@ const url = process.env.QA_URL ?? 'http://127.0.0.1:5360/';
 const output = process.env.QA_OUTPUT ?? '/private/tmp/mg-touch-controls';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, permissions: [] });
 await context.addInitScript(() => { window.Capacitor = { getPlatform: () => 'android' }; });
 const page = await context.newPage();
 const report = { status: 'RUNNING', checks: [], errors: [], emulation: 'Desktop Chrome with Android platform adapter; separate native emulator QA required.' };
@@ -15,9 +15,14 @@ const panel = page.locator('.native-touch-controls');
 const check = name => report.checks.push(name);
 async function enter(game) {
   await action('start').click(); await action(game).click();
-  const keyboard = page.locator('dialog[open] [data-action=keyboard], [data-input-action=keyboard]');
-  assert.match(await keyboard.innerText(), /觸屏/);
-  await keyboard.click(); await panel.waitFor({ state: 'visible' });
+  const start = page.locator('dialog[open] [data-action=camera], [data-input-action=camera]');
+  await start.waitFor();
+  assert.equal(await page.locator('[data-action=keyboard], [data-input-action=keyboard]').count(), 0);
+  assert.ok(await panel.isHidden());
+  await start.click();
+  await panel.waitFor({ state: 'visible' });
+  assert.equal(await page.locator('.keyboard-hints:visible, .apple-footer:visible, [data-berry-controls]:visible').count(), 0);
+  if (game === 'berry') assert.ok(await page.locator('.berry-footer small').isVisible());
 }
 async function down(code) {
   const box = await page.locator(`[data-touch-code="${code}"]`).boundingBox();
@@ -42,7 +47,7 @@ try {
   await page.screenshot({ path: `${output}/carrot.png` }); await home();
   check('Touch bend/stand completes one real Carrot harvest and hides on pause/Home');
 
-  await enter('berry'); const skip = action('skip-practice'); if (await skip.isVisible()) await skip.click();
+  await enter('berry'); await action('skip-practice').click();
   const berry = await until('BerryKick', state => state.active);
   const side = berry.target; await down(side === 'left' ? 'KeyA' : 'KeyD');
   await until('BerryKick', state => side === 'left' ? state.rootX < 505 : state.rootX > 1095); await page.mouse.up();

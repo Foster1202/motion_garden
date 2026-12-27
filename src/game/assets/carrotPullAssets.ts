@@ -8,7 +8,6 @@ export const CARROT_LEAF_HEIGHT = 133;
 export const CarrotPullAssetKeys = {
   backgroundFar: 'carrot-pull-background-far',
   backgroundMid: 'carrot-pull-background-mid',
-  platform: 'carrot-pull-platform',
   foreground: 'carrot-pull-foreground',
   soilPatch: 'carrot-pull-soil-patch',
   carrot: 'carrot-pull-carrot',
@@ -21,7 +20,6 @@ const basketOrigin = { x: 0.5, y: 0.7304617464542389 } as const;
 export const CARROT_PULL_LAYERS = {
   backgroundFar: { key: CarrotPullAssetKeys.backgroundFar, file: 'background_far.png', size: [1920, 1080], origin: { x: 0.5, y: 0.5 } },
   backgroundMid: { key: CarrotPullAssetKeys.backgroundMid, file: 'background_mid.png', size: [1920, 1080], origin: { x: 0.5, y: 0.5 } },
-  platform: { key: CarrotPullAssetKeys.platform, file: 'platform.png', size: [1920, 1080], origin: { x: 0.5, y: 0.5 } },
   foreground: { key: CarrotPullAssetKeys.foreground, file: 'foreground.png', size: [1920, 1080], origin: { x: 0.5, y: 0.5 } },
   soilPatch: { key: CarrotPullAssetKeys.soilPatch, file: 'soil_patch.png', size: [512, 512],
     origin: { x: 0.5, y: 0.47945713996887207 }, anchor: { x: 1073, y: 833 }, displayScale: 0.4 },
@@ -33,7 +31,7 @@ export const CARROT_PULL_LAYERS = {
 } as const;
 
 export type CarrotPullLayer = keyof typeof CARROT_PULL_LAYERS;
-export const CARROT_PULL_FULL_SCENE_LAYERS = ['backgroundFar', 'backgroundMid', 'platform', 'foreground'] as const;
+export const CARROT_PULL_FULL_SCENE_LAYERS = ['backgroundFar', 'backgroundMid', 'foreground'] as const;
 
 export function getCarrotPullAssetUrl(layer: CarrotPullLayer, baseUrl = import.meta.env?.BASE_URL ?? './') {
   const base = baseUrl.endsWith('/') ? baseUrl : `${baseUrl}/`;

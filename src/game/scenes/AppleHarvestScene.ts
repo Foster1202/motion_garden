@@ -14,7 +14,7 @@ import { GameIntroLayout } from '../ui/GameIntroLayout';
 import '../apple/appleHarvest.css';
 
 type ScenePhase = 'loading' | 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'paused'
-  | 'camera-error' | 'art-error' | 'result';
+  | 'art-error' | 'result';
 
 const PROMPT_DELAY = { move: 5500, raise: 850, lower: 1600, returnBasket: 450, drop: 850, nextRound: 4000 };
 type ApplePrompt = keyof typeof PROMPT_DELAY;
@@ -84,7 +84,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     const settings = getGameSettings();
     this.round = new AppleHarvestRound(settings.appleDurationSeconds, Math.random, settings.appleEasyMode);
     this.ui = new Overlay();
-    this.ui.root.classList.add('apple-harvest-ui');
+    this.ui.root.classList.add('apple-harvest-ui', 'orchard-intro');
     this.audio = new AudioManager('apple');
     playSceneBgm(this.audio, 'orchard-waltz');
     this.source = new AppleHarvestInput(() => this.togglePause(), message => this.cameraFailed(message));
@@ -111,14 +111,13 @@ export class AppleHarvestScene extends Phaser.Scene {
           <li>${this.round.easyMode ? '返去中間個籃，蘋果會自動入籃加一分。' : '返去中間個籃，再抬手同放低，蘋果入籃就加一分。'}</li>
         </ol>
         <p class="game-intro-note">${this.round.easyMode ? '簡易模式 · ' : ''}${this.round.durationMs / 1000} 秒挑戰 · 慢慢嚟，隨時休息。</p>
+        <p class="game-intro-detail">開始時會開啟鏡頭，亦可用 A／D 移動、Q／E 抬手。</p>
         <div class="game-intro-actions">
-          <button class="button primary" data-action="camera">開啟攝像頭</button>
-          <button class="button secondary" data-action="keyboard">鍵盤試玩</button>
+          <button class="button primary" data-action="camera">開始遊戲</button>
           <button class="button quiet" data-action="home">返回主頁</button>
         </div>`));
       this.ui.root.querySelector('dialog')?.classList.add('apple-dialog');
       this.ui.on('camera', () => void this.startCamera());
-      this.ui.on('keyboard', () => this.useKeyboard());
       this.ui.on('home', () => { this.ui.closeModal(); this.home(); });
       this.ui.focus('camera');
     } catch {
@@ -155,32 +154,23 @@ export class AppleHarvestScene extends Phaser.Scene {
   private setPhase(phase: ScenePhase) {
     this.phase = phase;
     this.refreshTrackingStatus();
-    this.pauseButton.disabled = phase !== 'playing' && phase !== 'camera-ready';
+    this.pauseButton.disabled = phase !== 'playing' && phase !== 'camera-ready' && phase !== 'camera-starting';
   }
 
   private async startCamera() {
+    this.ui.root.classList.remove('orchard-intro');
     const source = this.source;
     this.ui.closeModal();
     this.tracking.reset();
     this.clockStarted = this.readyCue = false;
     this.setPhase('camera-starting');
+    this.showControls(KEYBOARD_CONTROLS);
     this.ui.text('[data-apple-hint]', '正在開啟鏡頭…');
     if (await source.startCamera(this.ui.root) && !this.dead && source === this.source && this.phase === 'camera-starting') {
       this.setPhase('camera-ready');
-      this.showControls('體感操作 · 左右小步移動 · 抬手，再放低');
       this.ui.text('[data-apple-hint]', '放鬆雙手，畀鏡頭睇到肩膊、腰部同至少一隻手腕。');
       this.skipDelta = true;
     }
-  }
-
-  private useKeyboard() {
-    this.ui.closeModal();
-    this.tracking.reset();
-    this.source.useKeyboard();
-    this.showControls(KEYBOARD_CONTROLS);
-    this.clockStarted = true;
-    this.resume();
-    this.refreshHud();
   }
 
   private showControls(text: string) {
@@ -191,18 +181,15 @@ export class AppleHarvestScene extends Phaser.Scene {
 
   private cameraFailed(message: string) {
     if (this.dead || this.phase === 'result' || this.phase === 'art-error') return;
-    this.freeze();
-    this.setPhase('camera-error');
-    tryVoiceCue(this.audio, 'cameraFailed', { allowWhilePaused: true, interrupt: true });
-    this.ui.dialog(`
-      <h2 id="dialog-title">鏡頭未能使用</h2><p data-apple-camera-error></p>
-      <div class="dialog-actions">
-        <button class="button primary" data-action="keyboard">使用鍵盤</button>
-        <button class="button quiet" data-action="home">返回主頁</button>
-      </div>`);
-    this.ui.text('[data-apple-camera-error]', message);
-    this.ui.on('keyboard', () => this.useKeyboard());
-    this.ui.on('home', () => this.home());
+    this.tracking.reset();
+    this.audio.stopVoice('calibrationStanding');
+    this.trackingBadge.title = message;
+    if (this.phase === 'paused') return;
+    tryVoiceCue(this.audio, 'cameraFailed', { interrupt: true });
+    this.clockStarted = true;
+    this.setPhase('playing');
+    this.refreshHud();
+    this.skipDelta = true;
   }
 
   private artFailed() {
@@ -222,7 +209,7 @@ export class AppleHarvestScene extends Phaser.Scene {
 
   private togglePause() {
     if (this.phase === 'paused') { this.resume(); return; }
-    if (this.phase === 'playing' || this.phase === 'camera-ready') this.pause(true);
+    if (this.phase === 'playing' || this.phase === 'camera-ready' || this.phase === 'camera-starting') this.pause(true);
   }
 
   private freeze() {
@@ -241,12 +228,10 @@ export class AppleHarvestScene extends Phaser.Scene {
       <h2 id="dialog-title">休息一陣先</h2><p>準備好再繼續，計時會由呢度開始。</p>
       <div class="dialog-actions">
         <button class="button primary" data-action="resume">繼續玩</button>
-        ${this.source.mode === 'camera' ? '<button class="button secondary" data-action="keyboard">關閉鏡頭，改用鍵盤</button>' : ''}
         <button class="button secondary" data-action="restart">重新開始</button>
         <button class="button quiet" data-action="home">返回主頁</button>
       </div>`, () => this.resume());
     this.ui.on('resume', () => this.resume());
-    this.ui.on('keyboard', () => this.useKeyboard());
     this.bindExitActions();
   }
 
@@ -264,7 +249,7 @@ export class AppleHarvestScene extends Phaser.Scene {
   }
 
   private onBlur = () => {
-    if (this.phase === 'playing' || this.phase === 'camera-ready') this.pause();
+    if (this.phase === 'playing' || this.phase === 'camera-ready' || this.phase === 'camera-starting') this.pause();
   };
   private onVisibility = () => { if (document.hidden) this.onBlur(); };
 
@@ -273,7 +258,7 @@ export class AppleHarvestScene extends Phaser.Scene {
       if (!this.safetyCue) this.safetyCue = tryVoiceCue(this.audio, 'safety');
       else if (!this.introCue) this.introCue = tryVoiceCue(this.audio, 'ready');
     }
-    if (this.phase !== 'playing' && this.phase !== 'camera-ready') return;
+    if (this.phase !== 'playing' && this.phase !== 'camera-ready' && this.phase !== 'camera-starting') return;
     if (document.hidden) { this.pause(); return; }
     if (this.skipDelta) { this.skipDelta = false; return; }
     let deltaMs = delta * this.time.timeScale;
@@ -281,7 +266,15 @@ export class AppleHarvestScene extends Phaser.Scene {
 
     const sample = this.source.update(Math.min(deltaMs, 100));
     this.refreshTrackingStatus();
-    if (this.source.mode === 'camera') {
+    if (this.source.assisted) {
+      this.tracking.reset();
+      if (!this.clockStarted) {
+        this.audio.stopVoice('calibrationStanding');
+        this.clockStarted = true;
+        this.setPhase('playing');
+      }
+    } else if (this.phase === 'camera-starting') return;
+    else {
       const reliable = this.source.trackingMode !== 'lost';
       if (!this.clockStarted) {
         if (this.source.hasCameraReference && this.readyCue) {
@@ -421,12 +414,12 @@ export class AppleHarvestScene extends Phaser.Scene {
 
   private refreshTrackingStatus() {
     const badge = this.trackingBadge;
-    badge.hidden = this.source.mode !== 'camera' || (this.phase !== 'playing' && this.phase !== 'camera-ready');
+    badge.hidden = this.phase !== 'playing' && this.phase !== 'camera-ready';
     if (badge.hidden) return;
-    const mode = this.source.trackingMode;
+    const mode = this.source.mode === 'camera' ? this.source.trackingMode : 'offline';
     if (badge.dataset.trackingMode === mode) return;
     badge.dataset.trackingMode = mode;
-    badge.textContent = TRACKING_MODE_LABEL[mode];
+    badge.textContent = mode === 'offline' ? '鏡頭未開啟 · 可用按鍵' : TRACKING_MODE_LABEL[mode];
   }
 
   private formatTime() {
@@ -511,7 +504,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.view.destroy();
     this.clearEffects();
     this.audio.destroy();
-    this.ui.root.classList.remove('apple-harvest-ui');
+    this.ui.root.classList.remove('apple-harvest-ui', 'orchard-intro');
     this.ui.destroy();
   }
 

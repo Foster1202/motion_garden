@@ -28,3 +28,8 @@
 
 .native-touch-active .home-tracking,
 .native-touch-active .person-status { bottom:14%; }
+.native-touch-active .keyboard-hints,
+.native-touch-active .apple-footer,
+.native-touch-active [data-berry-controls] { display:none; }
+.native-touch-active .game-footer { justify-content:flex-end; }
+.native-touch-active .berry-footer { left:19%; right:19%; justify-content:center; }

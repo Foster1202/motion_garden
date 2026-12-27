@@ -27,7 +27,7 @@ export const LEG_EXTENSION_CONFIG = {
   fullStandingOffset: 0.12,
   fullExtensionLegLengths: 0.28,
   maximumLeanDegrees: 25,
-  lateralFullScaleLegLengths: 0.45,
+  lateralFullScaleShoulderWidths: 0.45,
   smoothingMs: 70,
   thighStartDegrees: 7,
   thighRetractDegrees: 4,
@@ -58,7 +58,7 @@ const perSide = <T>(measure: (side: Side) => T): Sides<T> => ({ left: measure('l
 const opposite = (side: Side): Side => side === 'left' ? 'right' : 'left';
 
 interface PoseGeometry { center: number; scale: number | null; direction: number }
-interface Reference { center: number; scale: number; direction: number; aspect: number }
+interface Reference { center: number; scale: number; direction: number; aspect: number; shoulderWidth: number }
 interface ThighPose { angle: number; offset: number; horizontal: number }
 interface StandingFrame extends Reference { timestamp: number; thighs: Sides<ThighPose | undefined> }
 interface KickMotion { mode: 'full' | 'partial'; amount: number; extended: boolean; retracted: boolean }
@@ -176,7 +176,7 @@ export class LegExtensionDetector {
       ? measureLegs(lh, rh, knees.left, knees.right, ankles.left, ankles.right, direction, lean, hipWidth, shoulderWidth)
       : undefined;
     const kickStance = lean <= C.maximumLeanDegrees && Math.abs(lh.y - rh.y) / torsoLength <= .27;
-    // The torso-only scale sets lateral travel sensitivity; it does not locate an ankle.
+    // Keep the same jump and jitter thresholds when the ankles are cropped.
     const partialScale = torsoLength * C.partialLateralScale;
     this.current = { center, scale: full?.scale ?? partialScale, direction };
     const single = perSide(side => measureSingleLeg(hips[side], knees[side], ankles[side],
@@ -192,7 +192,8 @@ export class LegExtensionDetector {
       const hasStandingPose = full ? full.standing
         : sides.some(side => natural[side]) && sides.every(side => !knees[side] || !!natural[side]);
       if (!hasStandingPose) return this.interrupt('standing-reference', timestamp);
-      this.acquireReference({ center, scale: full?.scale ?? partialScale, aspect, direction, timestamp, thighs: natural }, gap);
+      this.acquireReference({ center, scale: full?.scale ?? partialScale, aspect, direction, timestamp,
+        shoulderWidth: Math.abs(shoulderWidth) / aspect, thighs: natural }, gap);
     }
 
     const reference = this.reference;
@@ -243,10 +244,11 @@ export class LegExtensionDetector {
     this.recentCenters.shift();
     this.recentCenters.push(center);
     const filteredCenter = median([...this.recentCenters]);
-    const lateral = -reference.direction * (filteredCenter - reference.center) / imageLegLength;
-    const deadzone = .015;
+    // Berry needs nearly full travel for paw contact at Apple's 0.425-shoulder-width pickup distance.
+    const lateral = -reference.direction * (filteredCenter - reference.center);
+    const deadzone = .015 * imageLegLength;
     const target = clamp(Math.sign(lateral) * Math.max(0, Math.abs(lateral) - deadzone)
-      / (C.lateralFullScaleLegLengths - deadzone), -1, 1);
+      / (C.lateralFullScaleShoulderWidths * reference.shoulderWidth - deadzone), -1, 1);
     const alpha = 1 - Math.exp(-dt / C.smoothingMs);
     const left = this.updateKick('left', motion.left, this.filtered.leftLegExtensionAmount, alpha, timestamp, gap, acquiring);
     const right = this.updateKick('right', motion.right, this.filtered.rightLegExtensionAmount, alpha, timestamp, gap, acquiring);
@@ -310,6 +312,7 @@ export class LegExtensionDetector {
     this.candidates.push(candidate);
     if (this.candidates.length >= C.referenceFrames && timestamp - this.candidates[0].timestamp >= C.referenceMs) {
       this.reference = { center: median(this.candidates.map(sample => sample.center)),
+        shoulderWidth: median(this.candidates.map(sample => sample.shoulderWidth)),
         scale: median(this.candidates.map(sample => sample.scale)), direction, aspect };
       for (const side of sides) {
         const samples = this.candidates.map(sample => sample.thighs[side]);

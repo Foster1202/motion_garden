@@ -16,15 +16,22 @@ const smallDesktop = { width: 640, height: 360 };
 const report = {
   status: 'RUNNING', url, suite, browser: browser.version(), desktop, smallDesktop, lowPerformanceMode,
   browserPlugin: 'Browser plugin not available; installed Chrome through Playwright',
-  keyboard: 'Native Playwright key events. A real 90-second round at Phaser timeScale 1.',
+  keyboard: 'Camera permission denied, then native Playwright keys. A real 90-second round at Phaser timeScale 1.',
   camera: 'Chrome virtual camera with synthetic MediaPipe Landmarker output. Real stream, scheduling, extraction, retargeting and game rules.',
   humanWebcam: 'NOT VERIFIED',
   checks: [], errors: [], warnings: [], screenshots: [],
 };
 let page;
 
-async function openPage() {
+async function openPage(denyCamera = false) {
   const context = await browser.newContext({ viewport: desktop });
+  if (denyCamera) await context.addInitScript(() => {
+    window.__cameraRequests = 0;
+    navigator.mediaDevices.getUserMedia = async () => {
+      window.__cameraRequests++;
+      throw new DOMException('Camera denied', 'NotAllowedError');
+    };
+  });
   page = await context.newPage();
   page.on('pageerror', error => report.errors.push(String(error)));
   page.on('console', message => {
@@ -66,8 +73,17 @@ async function enter() {
   await action('start').click();
   assert.equal(await action('apple').isEnabled(), true);
   await action('apple').click();
-  await dialogAction('keyboard').waitFor();
+  await dialogAction('camera').waitFor();
+  assert.equal(await dialogAction('keyboard').count(), 0);
   await until(value => value.ready);
+}
+
+async function startWithoutCamera() {
+  const before = await page.evaluate(() => window.__cameraRequests);
+  await dialogAction('camera').click();
+  await until(value => value.active && value.mode === 'keyboard');
+  assert.equal(await page.evaluate(() => window.__cameraRequests), before + 1);
+  assert.equal(await dialog().count(), 0);
 }
 
 async function seedLeft() {
@@ -76,7 +92,7 @@ async function seedLeft() {
     const scene = (await import('/src/main.ts')).game.scene.getScene('AppleHarvest');
     const duration = scene.snapshot().durationMs / 1000;
     window.__appleTargetDraws = 0;
-    // Seed before input selection and drive the real round through the scene.
+    // Seed before play and drive the real round through the scene.
     scene.round = new AppleHarvestRound(duration, () => {
       window.__appleTargetDraws++;
       return .1;
@@ -157,6 +173,13 @@ function assertPickContact(value, tree, hand) {
 
 function verifyGlow(value, goal) {
   assert.equal(value.view.target, goal);
+  if (goal === 'basket') {
+    assert.equal(value.view.treeArrow, null);
+  } else {
+    const arrow = value.view.treeArrow;
+    assert.ok(Math.abs(arrow.x - value.view.trees[goal].x) < 40);
+    assert.ok(arrow.y > 250 && arrow.y < 340);
+  }
   assert.ok(value.view.glow[goal] > .78);
   for (const other of ['left', 'right', 'basket']) {
     if (other !== goal) assert.ok(value.view.glow[other] < .07);
@@ -166,13 +189,16 @@ function verifyGlow(value, goal) {
 async function measureCrownPulse(duration, goal) {
   const start = (await snapshot()).elapsedMs;
   const alphas = [];
+  const tips = [];
   await until(value => {
     assert.equal(value.view.target, goal);
     assert.ok(value.view.crownGlow[goal === 'left' ? 'right' : 'left'] < .07);
     alphas.push(value.view.crownGlow[goal]);
+    tips.push(value.view.treeArrow.y);
     return value.elapsedMs - start >= duration;
   }, duration + 6000);
-  return { min: Math.min(...alphas), max: Math.max(...alphas), samples: alphas.length };
+  return { min: Math.min(...alphas), max: Math.max(...alphas), samples: alphas.length,
+    arrowTravel: Math.max(...tips) - Math.min(...tips) };
 }
 
 async function verifyZoneCircles() {
@@ -219,7 +245,7 @@ async function verifyViewport() {
 }
 
 async function keyboardRun() {
-  const context = await openPage();
+  const context = await openPage(true);
   assert.equal(new URL(page.url()).origin, new URL(url).origin);
   assert.match(await page.title(), /動態花園/);
   assert.match(await page.locator('#game-ui').innerText(), /開始遊戲/);
@@ -235,7 +261,7 @@ async function keyboardRun() {
     await enter();
     assert.equal((await snapshot()).durationMs, duration * 1000);
     assert.equal(await hud('time').innerText(), label);
-    await dialogAction('keyboard').click();
+    await startWithoutCamera();
     await until(value => value.elapsedMs >= 1070);
     assert.notEqual(await hud('time').innerText(), label);
     await action('home').click();
@@ -249,7 +275,7 @@ async function keyboardRun() {
 
   await seedLeft();
   const started = Date.now();
-  await dialogAction('keyboard').click();
+  await startWithoutCamera();
   const initial = await until(value => value.active && value.view?.renderedFrames > 2 && value.view.glow.left > .78);
   assert.equal(initial.mode, 'keyboard');
   assert.equal(initial.target, 'left');
@@ -265,11 +291,12 @@ async function keyboardRun() {
   await verifyZoneCircles();
   const pulse = await measureCrownPulse(3900, 'left');
   assert.ok(pulse.min > .15 && pulse.max - pulse.min > .35, JSON.stringify(pulse));
+  assert.ok(pulse.arrowTravel > 20 && pulse.arrowTravel < 30);
   await until(value => value.view.crownGlow.left > pulse.max - .035);
   await capture('left-crown-pulse-high');
   await until(value => value.view.crownGlow.left < pulse.min + .035);
   await capture('left-crown-pulse-low');
-  check('The active crown has a strong, always-visible game-clock breathing pulse', pulse);
+  check('The active crown pulses and its downward arrow floats above the tree', pulse);
 
   await moveTo('right');
   await holdAndRelease('e');
@@ -422,6 +449,7 @@ async function keyboardRun() {
     }
   }
   sample = await until(value => value.complete);
+  assert.equal(sample.view.treeArrow, null);
   assert.equal(sample.elapsedMs, 90000);
   assert.equal(sample.remainingMs, 0);
   assert.equal(sample.score, 4);
@@ -440,7 +468,7 @@ async function keyboardRun() {
   check('All ten countdown digits appeared in order; real 90-second deadline stops play and excludes the held apple', [...observed]);
 
   await dialogAction('restart').click();
-  await dialogAction('keyboard').waitFor();
+  await dialogAction('camera').waitFor();
   sample = await until(value => value.ready && value.elapsedMs === 0);
   assert.equal(sample.score, 0);
   assert.equal(sample.durationMs, 90000);
@@ -452,13 +480,14 @@ async function keyboardRun() {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await enter();
   await seedLeft();
-  await dialogAction('keyboard').click();
+  await startWithoutCamera();
   await until(value => value.active && value.view.crownGlow.left > .8);
   await page.waitForTimeout(450);
   const staticGlow = await measureCrownPulse(1550, 'left');
   assert.ok(staticGlow.min > .8 && staticGlow.max - staticGlow.min < .01, JSON.stringify(staticGlow));
+  assert.equal(staticGlow.arrowTravel, 0);
   await capture('apple-reduced-motion');
-  check('Reduced motion keeps the target crown steadily visible without pulsing', staticGlow);
+  check('Reduced motion keeps the crown and arrow steady', staticGlow);
   await action('home').click();
   await enableEasyMode();
   await page.reload();
@@ -467,7 +496,7 @@ async function keyboardRun() {
   assert.match(await dialog().innerText(), /簡易模式/);
   await capture('easy-intro');
   await seedLeft();
-  await dialogAction('keyboard').click();
+  await startWithoutCamera();
   await moveTo('left');
   await holdAndRelease('q');
   await until(heldFruit);
@@ -700,32 +729,50 @@ async function cameraRun() {
 
   await fixture({ loadDelay: 0, shift: 0 });
   await enter();
+  await seedLeft();
   await dialogAction('camera').click();
   await until(value => value.active && value.input.hasReference);
   await action('pause').click();
-  const clockAtSwitch = (await snapshot()).elapsedMs;
-  await dialogAction('keyboard').click();
-  await until(value => value.active && value.mode === 'keyboard' && value.elapsedMs > clockAtSwitch);
-  const switched = await cameraResources();
-  assert.equal(switched.models, 3);
-  assert.equal(switched.closed, 3);
-  assert.deepEqual(switched.tracks, [['ended'], ['ended'], ['ended']]);
-  assert.equal(switched.videoCount, 0);
+  const clockAtPause = (await snapshot()).elapsedMs;
+  assert.equal(await dialogAction('keyboard').count(), 0);
+  await dialogAction('resume').click();
+  await until(value => value.active && value.input.reliable && value.elapsedMs > clockAtPause);
   await moveTo('left');
-  check('Closing the camera from Pause releases its resources and resumes keyboard movement on the same clock', switched);
+  await holdAndRelease('q');
+  const assisted = await until(heldFruit);
+  assert.equal(assisted.mode, 'camera');
+  assert.equal(assisted.score, 0);
+  assert.equal(assisted.view.treeArrow, null);
+  const live = await cameraResources();
+  assert.equal(live.models, 3);
+  assert.equal(live.closed, 2);
+  assert.deepEqual(live.tracks, [['ended'], ['ended'], ['live']]);
+  assert.equal(live.videoCount, 1);
+  await cameraMove(-.12, x => x > .4);
+  await cameraMove(0, x => Math.abs(x) < .1);
+  await fixture({ left: true });
+  await until(value => value.state === 'DEPOSITING');
+  await fixture({ left: false });
+  await until(value => value.score === 1 && value.view.basket.apples === 1);
+  assert.ok((await cameraResources()).inferences > live.inferences);
+  check('Keys pick with a live camera, then body movement and one wrist deposit without switching inputs', live);
 
   await action('home').click();
+  await action('start').waitFor();
+  const released = await cameraResources();
+  assert.equal(released.closed, 3);
+  assert.deepEqual(released.tracks, [['ended'], ['ended'], ['ended']]);
+  assert.equal(released.videoCount, 0);
   await enter();
   await dialogAction('camera').click();
   await until(value => value.active && value.input.hasReference);
   await page.evaluate(() => window.__appleCameraStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')));
-  await dialogAction('keyboard').waitFor();
-  assert.match(await dialog().innerText(), /鏡頭未能使用/);
+  await until(value => value.active && value.mode === 'keyboard');
+  assert.equal(await dialog().count(), 0);
   assert.equal((await cameraResources()).videoCount, 0);
   assert.deepEqual((await cameraResources()).tracks.at(-1), ['ended']);
-  await dialogAction('keyboard').click();
-  await until(value => value.active && value.mode === 'keyboard');
-  check('A camera track ending pauses hand input, releases the stream and offers keyboard recovery');
+  await moveTo('left');
+  check('A camera track ending releases its stream and leaves keyboard input usable without another dialog');
   await action('home').click();
   await enter();
   await dialogAction('camera').click();

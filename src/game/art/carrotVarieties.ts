@@ -15,7 +15,7 @@ export function carrotVariety(index: number, target: number) {
 
 export type CarrotVariety = ReturnType<typeof carrotVariety>;
 
-// Both renderers use the same face in a 96 x 60 local drawing area.
+// The 3D model and score portrait share a 96 x 60 face.
 export function drawCarrotFace(ctx: CanvasRenderingContext2D, face: CarrotVariety['face']) {
   const ink = '#4c251b';
   ctx.lineWidth = 5;

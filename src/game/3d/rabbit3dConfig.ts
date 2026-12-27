@@ -1,6 +1,5 @@
 import { getGameSettings } from '../settings/gameSettings';
 import type { Object3D } from 'three';
-export type RabbitRenderMode = '3d' | 'sprite';
 export type RabbitSide = 'L' | 'R' | 'left' | 'right';
 export type RabbitRigVersion = 'v2' | 'v3';
 export type RabbitArmControl = 'articulated' | 'shoulder';

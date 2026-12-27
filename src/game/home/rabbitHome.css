@@ -271,7 +271,6 @@
   font-size: clamp(8px, 1.08cqw, 18px);
   padding: .36em .62em;
 }
-.home-tracking[data-tracking-mode=keyboard]::before,
 .home-tracking[data-tracking-mode=partial]::before { background: #527549; }
 
 .home-how-to {

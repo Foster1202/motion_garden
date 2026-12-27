@@ -3,6 +3,7 @@ import test from 'node:test';
 import { CalibrationController } from '../src/game/calibration/CalibrationController';
 import { calibrationThresholds, partialMotionRange, validateCalibration } from '../src/game/calibration/calibrationMath';
 import type { CalibrationProfile, PartialCalibrationProfile } from '../src/game/calibration/calibrationTypes';
+import { manualMotionRange } from '../src/game/settings/motionRange';
 import { PoseClassifier } from '../src/game/vision/PoseClassifier';
 import { POSE_CONFIG } from '../src/game/vision/poseConfig';
 import { observePartialBend } from '../src/game/vision/partialBend';
@@ -249,4 +250,27 @@ test('a subminimum knee range can use its stable independently calibrated thigh 
   for (let t = 2440; t <= 5600; t += 40) calibration.update(classifier.update(frame(t, .03, { kneeAngle: 161 })), t);
   assert.equal(calibration.getSnapshot().state, 'COMPLETE');
   assert.equal(calibration.getSnapshot().profile?.metric, 'partial');
+});
+
+for (const cropped of [true, false]) {
+  test(`default range recognizes a frontal shallow bend with ${cropped ? 'cropped' : 'visible'} ankles`, () => {
+    const classifier = new PoseClassifier();
+    classifier.setMotionRange(manualMotionRange());
+    assert.equal(run(classifier, 0, 1000, 0, { cropped }).state, 'STANDING');
+    assert.equal(run(classifier, 1040, 1600, 0, { cropped, offset: .08 }).state, 'STANDING');
+    const bend = run(classifier, 1640, 2400, .03, { cropped });
+    assert.equal(bend.state, 'BENDING');
+    assert.equal(bend.trackingMode, 'partial');
+    assert.equal(run(classifier, 2440, 3440, 0, { cropped }).state, 'STANDING');
+  });
+}
+
+test('default range requires a fresh standing pose if ankles disappear mid-bend', () => {
+  const classifier = new PoseClassifier();
+  classifier.setMotionRange(manualMotionRange());
+  run(classifier, 0, 1000, 0);
+  const interrupted = run(classifier, 1040, 1800, .03, { cropped: true });
+  assert.equal(interrupted.trackingTransition, true);
+  assert.equal(interrupted.state, 'TRANSITION');
+  assert.equal(run(classifier, 1840, 2600, 0, { cropped: true }).state, 'STANDING');
 });

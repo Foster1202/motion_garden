@@ -26,6 +26,11 @@ export class CameraCountdown {
     return false;
   }
 
+  finish() {
+    this.elapsed = 3000;
+    this.hide();
+  }
+
   hide() { this.badge.hidden = true; }
 
   reset() {

@@ -47,7 +47,7 @@ export class BerryKickScene extends Phaser.Scene {
   private debug!: Phaser.GameObjects.Graphics;
   private shadow!: Phaser.GameObjects.Image;
   private request?: AbortController;
-  private phase: 'intro' | 'opening' | 'standing' | 'playing' | 'error' | 'ended' = 'intro';
+  private phase: 'intro' | 'opening' | 'standing' | 'playing' | 'ended' = 'intro';
   private tracking!: OrchardTracking;
   private get active() { return this.phase === 'playing'; }
   private get canPause() { return this.active || this.phase === 'opening' || this.phase === 'standing'; }
@@ -108,6 +108,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.debug = this.add.graphics().setDepth(20);
     this.debugEnabled = new URLSearchParams(location.search).has('berryDebug');
     this.ui = new Overlay(); this.renderHud();
+    this.ui.root.classList.add('orchard-intro');
     const query = new URLSearchParams(location.search);
     this.trackingHud = undefined;
     this.trackingLog = import.meta.env.DEV && query.get('berryTrackingLog') === '1';
@@ -136,12 +137,11 @@ export class BerryKickScene extends Phaser.Scene {
         <h2 id="dialog-title">準備好啦！</h2>
         <p>${this.round.practice ? '先試一次，唔計時。' : ''}跟箭嘴行去發光嘅樹，伸腳掂下腳印，再收返隻腳。</p>
         <p class="game-intro-note">${this.round.untimed ? '不限時，按「完成」結算' : this.round.durationMs / 1000 + ' 秒挑戰'} · 每次收集 3 顆。輕輕伸腳就得喇，唔使踢任何物件。可扶穩固椅子。</p>
+        <p class="game-intro-detail">開始時會開啟鏡頭，亦可用 A／D 移動、Q／E 伸腳。</p>
         <div class="game-intro-actions">
-          <button class="button primary" data-action="camera">開啟攝像頭</button>
-          <button class="button secondary" data-action="keyboard">鍵盤試玩</button>
+          <button class="button primary" data-action="camera">開始遊戲</button>
           <button class="button quiet" data-action="home">返回主頁</button>
         </div>`));
-      this.ui.on('keyboard', () => { this.inputSource.useKeyboard(); this.begin(); });
       this.ui.on('camera', () => void this.startCamera());
       this.ui.on('home', () => { this.ui.closeModal(); this.home(); });
     } catch { if (!this.dead && !signal.aborted) this.modelFailure(); }
@@ -160,6 +160,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.ui.on('home', () => this.home());
   }
   private async startCamera() {
+    this.ui.root.classList.remove('orchard-intro');
     this.safetyVoicePending = false;
     this.ui.closeModal();
     this.tracking.reset();
@@ -169,7 +170,6 @@ export class BerryKickScene extends Phaser.Scene {
     this.targetBadge.hidden = true;
     delete this.targetBadge.dataset.side;
     this.ui.text('[data-berry-hint]', '正在開啟鏡頭…');
-    this.ui.text('[data-berry-controls]', '攝像頭體感 · 左右小幅移動，再輕輕伸腳');
     const source = this.inputSource;
     await source.startCamera(this.ui.root);
     if (source !== this.inputSource || this.phase !== 'opening') return;
@@ -178,30 +178,16 @@ export class BerryKickScene extends Phaser.Scene {
   }
   private cameraFailed(message: string) {
     if (this.dead || this.failed || this.completeShown) return;
-    this.phase = 'error';
-    this.resetHints();
-    this.guide.hide();
-    this.targetBadge.hidden = true;
-    delete this.targetBadge.dataset.side;
-    this.refreshMode();
     this.tracking.reset();
-    this.round.paused = true;
-    this.audio.pause();
-    tryVoiceCue(this.audio, 'cameraFailed', { allowWhilePaused: true });
-    ++this.restVoiceRequest;
-    this.ui.dialog(`<h2 id="dialog-title">相機暫停咗</h2><p data-camera-error></p>
-      <button class="button primary" data-action="keyboard">使用鍵盤</button>
-      <button class="button quiet" data-action="camera-home">返回主頁</button>`);
-    this.ui.text('[data-camera-error]', message);
-    this.ui.on('keyboard', () => {
-      this.inputSource.useKeyboard();
-      this.inputSource.resume();
-      this.updateTrackingDiagnostics();
-      this.audio.stopVoice('cameraFailed');
-      this.audio.resume();
-      this.begin();
-    });
-    this.ui.on('camera-home', () => this.home());
+    this.resetHints();
+    if (this.trackingStatus) {
+      this.trackingStatus.hidden = false;
+      this.trackingStatus.title = message;
+      this.trackingStatus.textContent = '鏡頭未開啟 · 可用按鍵';
+    }
+    if (this.paused) return;
+    tryVoiceCue(this.audio, 'cameraFailed', { interrupt: true });
+    if (!this.active) this.begin();
   }
   private begin() {
     this.safetyVoicePending = false;
@@ -341,7 +327,10 @@ export class BerryKickScene extends Phaser.Scene {
     const legs = sample.legTracking;
     const missingLeg = legs?.[this.round.target].mode === 'lost';
     const legHint = `請畀鏡頭睇清楚${TARGET_LABEL[this.round.target]}邊膝頭。`;
-    if (this.inputSource.mode === 'camera') {
+    if (this.inputSource.assisted) {
+      this.tracking.reset();
+      if (!this.active) this.begin();
+    } else {
       this.updateTrackingDiagnostics();
       const reliable = sample.lateralReliable && !missingLeg;
       if (!this.active) {
@@ -416,7 +405,6 @@ export class BerryKickScene extends Phaser.Scene {
       this.showCountdown(seconds);
       if (seconds === 10) tryVoiceCue(this.audio, 'tenSeconds', { interrupt: true });
     }
-    this.ui.text('[data-berry-controls]', this.inputSource.mode === 'camera' ? '攝像頭體感 · 左右小幅移動，再輕輕伸腳' : 'A / D 左右移動 · Q / E 伸腳 · 放開收腳 · Esc 暫停');
     const feedback = this.feedback && this.round.animationMs < this.feedback.until ? this.feedback.kind : undefined;
     const near = Math.abs(this.view.rootX - C.tree[this.round.target]) <= C.gentleReach;
     if (sample.reliable && !missingLeg) {
@@ -579,6 +567,7 @@ export class BerryKickScene extends Phaser.Scene {
     tracking: this.inputSource.mode === 'camera' ? this.trackingSnapshot() : null,
     audio: this.audio.snapshot(), fps: this.view?.fps ?? 0, mode: this.inputSource.mode, maxTravel: this.view?.maxTravel, effectCount: this.effects.size }; }
   private cleanup() {
+    this.ui.root.classList.remove('orchard-intro');
     this.dead = true; this.phase = 'ended'; this.request?.abort(); this.request = undefined;
     this.inputSource.destroy(); this.view?.destroy(); this.view = undefined;
     this.audio.destroy();

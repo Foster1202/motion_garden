@@ -64,6 +64,26 @@ test('whole-body translation produces no extension; translation and extension ca
   assert.ok(sample.lateralOffset > .6);
 });
 
+test('a shift of 0.43 shoulder widths reaches either tree without triggering a kick', () => {
+  for (const side of [-1, 1]) for (const cropped of [false, true]) for (const width of [.08, .14]) {
+    const detector = new LegExtensionDetector();
+    const pose = (time: number, shift: number) => {
+      const value = frame(time, 0, 0, shift);
+      value.landmarks![11].x = .5 + shift + width / 2;
+      value.landmarks![12].x = .5 + shift - width / 2;
+      return cropped ? hide(value, 27, 28) : value;
+    };
+    for (let t = 0; t <= 400; t += 40) detector.update(pose(t, 0));
+    for (let t = 440; t <= 600; t += 40) assert.equal(detector.update(pose(t, .003 * side)).lateralOffset, 0);
+    let sample;
+    for (let t = 640; t <= 1320; t += 40) sample = detector.update(pose(t, .43 * width * side));
+    assert.ok(sample!.lateralReliable);
+    assert.ok(-side * sample!.lateralOffset >= .945);
+    assert.equal(sample!.leftLegExtensionAmount, 0);
+    assert.equal(sample!.rightLegExtensionAmount, 0);
+  }
+});
+
 test('loss and pause suppress commands immediately and recover away from the original center', () => {
   for (const interruption of ['missing-pose', 'frame-gap', 'paused'] as const) {
     const detector = new LegExtensionDetector(); establish(detector);

@@ -6,7 +6,7 @@ const url = process.env.QA_URL ?? 'http://127.0.0.1:5179/';
 const output = process.env.QA_OUTPUT ?? '/tmp/motion-garden-dialog-buttons';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 }, permissions: [] });
 const report = { status: 'RUNNING', url, browser: browser.version(),
   input: 'Real scene buttons and Overlay DOM. Completion dialogs use bounded completed-round fixtures. Gameplay scoring is covered separately.',
   checks: [], errors: [], diagnostics: [] };
@@ -23,10 +23,13 @@ const enter = async game => {
   await page.locator('[data-action=start]').click();
   await page.locator(`[data-action=${game}]`).click();
 };
-const berry = async () => { await enter('berry'); await dialog().locator('[data-action=keyboard]').waitFor(); };
-const berryPlay = async () => { await berry(); await dialog().locator('[data-action=keyboard]').click(); };
-const carrotPlay = async () => { await enter('carrot'); await page.locator('[data-input-action=keyboard]').click(); };
+const berry = async () => { await enter('berry'); await dialog().locator('[data-action=camera]').waitFor(); };
+const berryPlay = async () => { await berry(); await dialog().locator('[data-action=camera]').click(); };
+const carrotPlay = async () => { await enter('carrot'); await page.locator('[data-input-action=camera]').click(); };
 const complete = async game => {
+  if (game === 'berry') {
+    await page.waitForFunction(async () => (await import('/src/main.ts')).game.scene.getScene('BerryKick').snapshot().active);
+  }
   await page.evaluate(async game => {
     const scene = (await import('/src/main.ts')).game.scene.getScene(game === 'berry' ? 'BerryKick' : 'CarrotPull');
     if (game === 'berry') {
@@ -75,8 +78,8 @@ try {
   await page.locator('.berry-hud [data-action=pause]').click();
   await page.screenshot({ path: `${output}/berry-pause.png` });
   await dialog().locator('[data-action=restart]').click();
-  await dialog().locator('[data-action=keyboard]').waitFor();
-  await dialog().locator('[data-action=keyboard]').click();
+  await dialog().locator('[data-action=camera]').waitFor();
+  await dialog().locator('[data-action=camera]').click();
   await page.locator('.berry-hud [data-action=pause]').click();
   await dialog().locator('[data-action=home]').click();
   await home();
@@ -109,7 +112,7 @@ try {
   }
   await page.setViewportSize({ width: 1440, height: 900 });
   await dialog().locator('[data-action=restart]').click();
-  await dialog().locator('[data-action=keyboard]').click();
+  await dialog().locator('[data-action=camera]').click();
   await complete('berry');
   await dialog().locator('[data-action=home]').click();
   await home();
@@ -121,7 +124,7 @@ try {
   assert.equal(await dialog().count(), 0);
   await page.locator('[data-action=pause]').click();
   await dialog().locator('[data-action=restart]').click();
-  await page.locator('[data-input-action=keyboard]').click();
+  await page.locator('[data-input-action=camera]').click();
   await page.locator('[data-action=pause]').click();
   await dialog().locator('[data-action=home]').click();
   await home();
@@ -130,7 +133,7 @@ try {
   await carrotPlay();
   await complete('carrot');
   await dialog().locator('[data-action=again]').click();
-  await page.locator('[data-input-action=keyboard]').click();
+  await page.locator('[data-input-action=camera]').click();
   await complete('carrot');
   await dialog().locator('[data-action=home]').click();
   await home();

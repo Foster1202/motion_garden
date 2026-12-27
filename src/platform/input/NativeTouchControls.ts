@@ -19,7 +19,6 @@ export class NativeTouchControls {
   private readonly panel = document.createElement('nav');
   private readonly held = new Map<number, TouchAction>();
   private readonly observer: MutationObserver;
-  private keyboard = false;
   private game = '';
   private pending = false;
   private destroyed = false;
@@ -31,20 +30,11 @@ export class NativeTouchControls {
     this.panel.hidden = true;
     frame.append(this.panel);
     document.documentElement.classList.add('native-mobile');
-    document.addEventListener('click', this.chooseInput, true);
     this.disconnectLifecycle = getPlatformAdapter().onLifecycle(() => { this.releaseAll(); this.schedule(); });
     this.observer = new MutationObserver(() => this.schedule());
-    this.observer.observe(ui, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'class'] });
+    this.observer.observe(ui, { childList: true, subtree: true, attributes: true, attributeFilter: ['open', 'class', 'data-home-phase'] });
     this.schedule();
   }
-
-  private readonly chooseInput = (event: MouseEvent) => {
-    const button = (event.target as Element | null)?.closest<HTMLElement>('[data-action],[data-input-action]');
-    const action = button?.dataset.action ?? button?.dataset.inputAction;
-    if (action === 'keyboard') this.keyboard = true;
-    else if (['camera', 'start', 'home', 'carrot', 'berry', 'apple', 'home-game'].includes(action ?? '')) this.keyboard = false;
-    this.schedule();
-  };
 
   private schedule() {
     if (this.pending || this.destroyed) return;
@@ -53,14 +43,14 @@ export class NativeTouchControls {
   }
 
   private update() {
-    for (const button of this.ui.querySelectorAll<HTMLElement>('[data-action=keyboard],[data-input-action=keyboard]')) {
-      if (button.textContent !== '觸屏／鍵盤試玩') button.textContent = '觸屏／鍵盤試玩';
-    }
     const game = this.ui.classList.contains('carrot-pull-ui') ? 'carrot'
       : this.ui.querySelector('[data-apple-time]') ? 'apple'
       : this.ui.querySelector('[data-berry-time]') ? 'berry'
       : this.ui.querySelector('[data-home-distance]') ? 'home' : '';
-    const visible = Boolean(game && this.keyboard && !this.ui.querySelector('dialog[open]') && !document.hidden);
+    const homePhase = this.ui.dataset.homePhase;
+    const visible = Boolean(game && !document.hidden && !this.ui.matches('.input-selecting, .orchard-intro')
+      && !this.ui.querySelector('dialog[open]')
+      && (game !== 'home' || homePhase === 'playing' || homePhase === 'camera-starting' || homePhase === 'camera-ready'));
     if (!visible || game !== this.game) this.releaseAll();
     this.panel.hidden = !visible;
     document.documentElement.classList.toggle('native-touch-active', visible);
@@ -115,7 +105,6 @@ export class NativeTouchControls {
     this.destroyed = true;
     this.releaseAll();
     this.observer.disconnect();
-    document.removeEventListener('click', this.chooseInput, true);
     this.disconnectLifecycle();
     document.documentElement.classList.remove('native-mobile', 'native-touch-active');
     this.panel.remove();

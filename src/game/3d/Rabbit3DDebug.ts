@@ -10,7 +10,7 @@ export class Rabbit3DDebug {
   constructor(host: HTMLElement, rig: RabbitRigController) {
     this.root.className = 'rabbit-3d-debug';
     this.root.open = true;
-    this.root.innerHTML = `<summary>骨骼測試 · ${rig.version.toUpperCase()}</summary><p>控制來源 · 手動滑桿。完成鏡頭動作設定後會自動交由體感控制。</p>`;
+    this.root.innerHTML = `<summary>骨骼測試 · ${rig.version.toUpperCase()}</summary><p>控制來源 · 手動滑桿。鏡頭偵測到人物後會自動交由體感控制。</p>`;
     const slider = (name: string, bone: string, min: number, max: number, step: number, apply: (value: number) => void) => {
       const label = document.createElement('label');
       label.innerHTML = `<span>${name} <output>0</output></span><small>${bone}</small>`;

@@ -1,5 +1,5 @@
 import type { PoseFrame, PoseSnapshot } from './poseTypes';
-import { copyCalibrationProfile, type CalibrationProfile } from '../calibration/calibrationTypes';
+import type { CalibrationProfile } from '../calibration/calibrationTypes';
 import { TRACKING_MODE_LABEL } from './trackingMode';
 import { PersonOnlyRenderer } from './PersonOnlyRenderer';
 import { getGameSettings } from '../settings/gameSettings';
@@ -13,7 +13,6 @@ export class PoseDebugOverlay {
   private readonly personRenderer: PersonOnlyRenderer;
   private readonly metrics: HTMLElement;
   private readonly debug: boolean;
-  private calibration?: CalibrationProfile;
   private readonly settings = getGameSettings();
   private hasFrame = false;
 
@@ -50,9 +49,7 @@ export class PoseDebugOverlay {
     this.metrics.textContent = '';
   }
 
-  setCalibration(profile?: CalibrationProfile) { this.calibration = profile ? copyCalibrationProfile(profile) : undefined; }
-
-  update(frame: PoseFrame, pose: PoseSnapshot) {
+  update(frame: PoseFrame, pose: PoseSnapshot, profile: CalibrationProfile) {
     if (this.root.hidden) return;
     this.personRenderer.render(frame, {
       background: this.settings.lowPerformanceMode || !this.settings.backgroundProcessing ? 'none' : this.settings.backgroundMode,
@@ -72,15 +69,14 @@ export class PoseDebugOverlay {
     const rows = [measurement, `${mode} · ${pose.state} · 信心 ${(pose.confidence * 100).toFixed(0)}%`,
       `${frame.inferenceMs.toFixed(1)} ms · 平均 ${(frame.averageInferenceMs ?? frame.inferenceMs).toFixed(1)} ms · ${frame.poseFps.toFixed(1)} FPS`];
     if (pose.reason) rows.push(pose.reason);
-    const profile = this.calibration;
-    if (profile && profile.metric !== 'partial') rows.push(
+    if (profile.metric !== 'partial') rows.push(
       `膝角基準 ${angle(profile.standingAngle)} / ${angle(profile.bendingAngle)}`,
       `膝角閾值 ${angle(profile.standingThreshold)} / ${angle(profile.bendingThreshold)}`);
-    if (profile?.partial) rows.push(
+    if (profile.partial) rows.push(
       `特徵基準 ${number(profile.partial.standing)} / ${number(profile.partial.bending)}`,
       `特徵閾值 ${number(profile.partial.standingThreshold)} / ${number(profile.partial.bendingThreshold)}`);
     this.metrics.textContent = rows.join('\n');
   }
 
-  destroy() { this.calibration = undefined; this.clear(); this.root.remove(); }
+  destroy() { this.clear(); this.root.remove(); }
 }

@@ -314,12 +314,17 @@ h1,h2,p {
   border-radius:12px;
 }
 
+.using-camera .game-footer>p,
 .keyboard-hints[hidden] {
   display:none;
 }
 
 .keyboard-hints>span:first-child {
   font-weight:750;
+}
+
+@container (max-width:760px) {
+  .keyboard-hints>span:last-child { display:none; }
 }
 
 .keyboard-hints span {
@@ -426,9 +431,7 @@ kbd {
   .game-footer>p {
     display:none;
   }
-  .game-footer {
-    justify-content:center;
-  }
+  .keyboard-hints>span:first-child { display:none; }
   .score-panel {
     padding:.6cqw 1.2cqw;
   }
@@ -675,10 +678,6 @@ kbd {
   font-size:clamp(15px,1.1cqw,21px);
 }
 
-.motion-mode-label {
-  font-weight:750;
-}
-
 .motion-status {
   line-height:1.5;
   margin-top:.3em;
@@ -749,7 +748,7 @@ kbd {
   border-radius:8px;
 }
 
-.using-camera:not(.calibrating) .pose-preview { max-width:calc(12cqw * var(--pose-preview-aspect, 1.7778)); }
+.using-camera .pose-preview { max-width:calc(12cqw * var(--pose-preview-aspect, 1.7778)); }
 .pose-preview-label { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }
 
 .pose-video,
@@ -785,53 +784,6 @@ kbd {
   visibility:hidden;
 }
 
-
-.calibration-panel {
-  pointer-events:auto;
-  position:absolute;
-  top:27%;
-  left:3%;
-  width:33%;
-  max-height:68%;
-  overflow:auto;
-  padding:1.5cqw;
-  border:2px solid #d7dfc2;
-  border-radius:22px;
-  background:rgba(255,251,237,.98);
-  box-shadow:0 8px 30px #294d3a20;
-}
-
-.calibration-label { font-size:clamp(11px,1.2cqw,24px); color:var(--muted); }
-.calibration-panel h2 { font-size:clamp(16px,1.8cqw,32px); margin-top:.3em; }
-.calibration-message { font-size:clamp(12px,1.3cqw,25px); line-height:1.5; margin-top:.7em; }
-.calibration-framing { font-size:clamp(11px,1cqw,18px); line-height:1.5; color:var(--muted); margin-top:.7em; }
-.calibration-progress { height:12px; margin-top:1em; border-radius:10px; background:#dce3cd; overflow:hidden; }
-.calibration-progress>div { height:100%; background:var(--green); border-radius:inherit; }
-.calibration-actions { display:flex; gap:12px; flex-wrap:wrap; margin-top:1em; }
-.calibration-panel .button { font-size:clamp(12px,1.3cqw,25px); min-height:clamp(32px,3.2cqw,48px); padding:.7em 1em; }
-.calibration-keyboard { font-size:clamp(11px,1.1cqw,21px); margin-top:1em; border:0; background:transparent; text-decoration:underline; min-height:clamp(30px,3cqw,44px); }
-.calibrating .motion-controls,.calibrating .game-footer { display:none; }
-.calibrating .pose-preview { right:3%; bottom:15%; width:min(25%,320px); }
-.calibration-progress[hidden],[data-input-action="recalibrate"][hidden] { display:none; }
-
-
-.rabbit-render-mode {
-  position:absolute;
-  top:29%;
-  right:3%;
-  max-width:45%;
-  display:flex;
-  gap:8px;
-  align-items:center;
-  padding:8px 12px;
-  border-radius:12px;
-  background:#fffbeded;
-  border:1px solid #d7dfc2;
-  font-size:clamp(11px,1cqw,18px);
-  pointer-events:auto;
-}
-.rabbit-render-mode select { max-width:180px; font:inherit; padding:5px; color:var(--ink); }
-.rabbit-render-mode[hidden] { display:none; }
 .rabbit-3d-debug {
   position:absolute;
   right:2%;
@@ -893,18 +845,17 @@ kbd {
 .carrot-3d-game .game-name, .carrot-3d-game .steps { display:none; }
 .carrot-3d-game .instruction { top:3%; left:21%; right:21%; }
 .carrot-3d-game .game-hud .button { font-size:clamp(12px,1.7cqw,34px); min-height:clamp(30px,3.5cqw,56px); }
-.calibrating .instruction,.calibrating .steps,.calibrating .hold-indicator { visibility:hidden; }
-.using-camera:not(.calibrating) .rabbit-tools { left:2%; right:auto; }
-.using-camera:not(.calibrating):has(.rabbit-tools) .motion-controls { left:auto; right:3%; top:40%; max-height:24%; overflow:auto; }
+.using-camera .rabbit-tools { left:2%; right:auto; }
+.using-camera:has(.rabbit-tools) .motion-controls { left:auto; right:3%; top:40%; max-height:24%; overflow:auto; }
 @media (max-width:1000px) {
-  .using-camera:not(.calibrating):has(.rabbit-tools) .motion-controls { width:40%; font-size:12px; padding:6px; }
-  .using-camera:not(.calibrating):has(.rabbit-tools) .motion-switch { min-height:32px; padding:.3em; }
-  .using-camera:not(.calibrating):has(.rabbit-tools) .person-status { right:29%; max-width:34%; }
-  .using-camera:not(.calibrating):has(.rabbit-tools) .pose-preview {
+  .using-camera:has(.rabbit-tools) .motion-controls { width:40%; font-size:12px; padding:6px; }
+  .using-camera:has(.rabbit-tools) .motion-switch { min-height:32px; padding:.3em; }
+  .using-camera:has(.rabbit-tools) .person-status { right:2%; bottom:3%; max-width:26%; font-size:1.4cqw; padding:.6cqw; }
+  .using-camera:has(.rabbit-tools) .pose-preview {
     left:auto;
     right:2%;
     top:auto;
-    bottom:4%;
+    bottom:14%;
     width:24%;
   }
 }

@@ -15,7 +15,7 @@ const page = await browser.newPage({ viewport: { width: 1512, height: 982 } });
 const report = {
   status: 'RUNNING', browser: browser.version(), url: base,
   browserPlugin: 'Browser plugin not available; installed Chrome through Playwright',
-  input: 'Virtual camera with deterministic Landmarker output through the existing PoseEstimator scheduler, calibration, classifier, mocap and CarrotRound.',
+  input: 'Virtual camera with deterministic Landmarker output through the existing PoseEstimator scheduler, classifier, mocap and CarrotRound.',
   humanWebcamQA: 'NOT VERIFIED',
   lowPerformance, checks: [], screenshots: [], rounds: [], resources: [], errors: [], expectedDiagnostics: [], warnings: [], requests: [],
 };
@@ -66,6 +66,11 @@ async function enter(search = '?carrotGameDebug=1', count) {
   await page.locator('[data-action=carrot]').click();
 }
 
+async function denyCamera() {
+  await page.evaluate(() => {
+    navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Denied', 'NotAllowedError'); };
+  });
+}
 async function installFixture(compiled = false) {
   await page.evaluate(async compiled => {
     const PoseEstimator = compiled ? undefined : (await import('/src/game/vision/PoseEstimator.ts')).PoseEstimator;
@@ -160,7 +165,7 @@ async function waitForCountdown(interrupt = false) {
     assert.equal(await page.locator('#game-ui').getAttribute('data-round-state'), 'READY');
     if (interrupt && digit === '3') {
       await capture('countdown-restarted');
-      await fixture({ knee: 150 });
+      await fixture({ knee: 149 });
     }
   }
   if (interrupt) {
@@ -182,17 +187,15 @@ async function calibrationProfile() {
   return page.evaluate(async () =>
     (await import('/src/main.ts')).game.scene.getScene('CarrotPull').motion.active.getCalibration());
 }
-async function calibrate() {
+async function startStanding() {
   await fixture({ lost: false, knee: 170 });
-  await waitSnapshot(value => ['BEND_INSTRUCTIONS', 'BEND_SAMPLING'].includes(value.input.calibrationState));
-  await fixture({ knee: 150 });
-  await waitSnapshot(value => value.input.calibrationReady === true);
-  const profile = await calibrationProfile();
-  assert.ok(Math.abs(profile.standingAngle - 170) < 1);
-  assert.ok(Math.abs(profile.bendingAngle - 150) < 1);
-  await fixture({ knee: 170 });
+  assert.equal(await page.locator('[data-input-action=keyboard],[data-input-action=recalibrate],.calibration-panel').count(), 0);
   await waitSnapshot(value => value.rabbit3d.mocap?.trackingState === 'tracking' && value.input.ready);
   await waitForCountdown();
+  const profile = await calibrationProfile();
+  assert.equal(profile.standingThreshold, 160);
+  assert.equal(profile.bendingThreshold, 150);
+  assert.equal(profile.timestamp, 0);
   return profile;
 }
 async function resourceSnapshot() {
@@ -203,9 +206,9 @@ async function resourceSnapshot() {
     let carrotModels = 0;
     preview.overlay?.scene.traverse(object => { if (object.name === 'Carrot3D') carrotModels++; });
     return { stats: { ...window.__carrotGameStats, timestamps: undefined },
-      carrotModels, spriteRabbitVisible: scene.rabbit.root.visible, spriteCarrotVisible: scene.carrot.root.visible,
-      phaserCarrotAlpha: scene.carrot.root.alpha, soilVisible: scene.soil.visible,
-      platformVisible: scene.garden.layers.find(layer => layer.name === 'platform')?.visible,
+      carrotModels, legacyCharacter: 'rabbit' in scene, legacyPlant: 'carrot' in scene,
+      platformLoaded: scene.textures.exists('carrot-pull-platform'),
+      oldAtlases: game.textures.getTextureKeys().filter(key => ['rabbit_pull', 'rabbit_grab', 'rabbit_return'].includes(key)),
       textures: game.textures.getTextureKeys().filter(key => key.startsWith('rabbit-three-')),
       geometries: preview.overlay?.renderer.info.memory.geometries,
       gpuTextures: preview.overlay?.renderer.info.memory.textures,
@@ -299,7 +302,7 @@ async function saveRoundCapture() {
     observedPullSeconds: firstPull && fullyPulled ? (fullyPulled.atMs - firstPull.atMs) / 1000 : null,
     states: [...new Set(frames.map(frame => frame.state))],
     phases: [...new Set(frames.map(frame => frame.phase))],
-    kind: 'Actual Phaser postrender frames during a calibrated synthetic-camera round, observational state caption',
+    kind: 'Actual Phaser postrender frames during a synthetic-camera round, observational state caption',
     path: 'full-round.gif' };
   check('A continuous camera-driven full-round GIF records actual rendering', report.visualSequence);
 }
@@ -458,7 +461,7 @@ async function visualFacts() {
       }
     });
     return { soilRow, orangePixels, orangeBelowSoil, localClipping: overlay.renderer.localClippingEnabled,
-      materials, gameplay, soilSpriteVisible: scene.soil.visible,
+      materials, gameplay,
       environment: preview.snapshot().environment,
       dataRenderMode: document.querySelector('#game-ui').dataset.carrotRender };
   });
@@ -473,7 +476,6 @@ async function waitDom(predicate, timeoutMs = 20000) {
       state: document.querySelector('#game-ui')?.dataset.roundState,
       score: document.querySelector('#score')?.textContent,
       progress: document.querySelector('#progress-label')?.textContent,
-      calibration: document.querySelector('[data-calibration-state]')?.dataset.calibrationState,
       status: document.querySelector('.motion-status')?.textContent,
     }));
     if (predicate(last)) return last;
@@ -483,7 +485,7 @@ async function waitDom(predicate, timeoutMs = 20000) {
 }
 
 async function productionGame() {
-  report.input = 'Built production player with virtual camera. Only the dynamically loaded MediaPipe module is replaced by deterministic inference output; the camera, existing scheduler, calibration, classifier and game execute normally.';
+  report.input = 'Built production player with virtual camera. Only the dynamically loaded MediaPipe module is replaced by deterministic inference output; the camera, existing scheduler, classifier and game execute normally.';
   await page.route('**/assets/vision_bundle-*.js', route => route.fulfill({
     contentType: 'application/javascript',
     body: `export const FilesetResolver = { forVisionTasks: async () => ({}) };
@@ -500,17 +502,14 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   assert.ok(!(await page.locator('body').innerText()).includes('開發預覽'));
   check('Built camera player enters real 3D gameplay and all developer query flags retain player-only controls');
   await fixture({ lost: false, knee: 170 });
-  await waitDom(value => ['BEND_INSTRUCTIONS', 'BEND_SAMPLING'].includes(value.calibration));
-  await fixture({ knee: 150 });
-  await waitDom(value => value.calibration === undefined);
-  await fixture({ knee: 170 });
+  assert.equal(await page.locator('.calibration-panel,[data-input-action=keyboard]').count(), 0);
   await waitDom(value => /即時動作同步中/.test(value.status ?? ''));
   await waitForCountdown();
   await capture('production-ready');
-  check('Production camera uses the automatic comfortable calibration and standing reference');
+  check('Production camera uses the default thresholds and standing reference');
   await productionShoulderVisuals();
   for (let round = 1; round <= 5; round++) {
-    await fixture({ knee: 150 });
+    await fixture({ knee: 149 });
     await waitDom(value => value.state === 'GRABBED');
     await fixture({ knee: 170 });
     const value = await waitDom(value => value.score === `分數：${round}`);
@@ -521,7 +520,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await checkCameraReleased();
   await capture('production-complete');
   const inferences = await page.evaluate(() => window.__carrotGameStats.inferences);
-  await fixture({ knee: 150 });
+  await fixture({ knee: 149 });
   await page.waitForTimeout(1000);
   assert.equal((await waitDom(() => true)).score, '分數：5');
   assert.equal(await page.evaluate(() => window.__carrotGameStats.inferences), inferences);
@@ -529,7 +528,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   assert.equal(await page.evaluate(() => window.__carrotGameStats.models), 1);
   assert.equal(report.requests.filter(url => /rabbit_rounded\.glb/.test(url)).length, 1);
   assert.equal(report.requests.filter(url => /carrot_realtime\.glb/.test(url)).length, 1);
-  check('Built production player completes five calibrated camera rounds and stops at 5/5 with one stream and one model load', completed);
+  check('Built production player completes five camera rounds and stops at 5/5 with one stream and one model load', completed);
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
@@ -537,17 +536,21 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   check('Returning Home leaves the stream stopped and model closed exactly once');
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
-  await page.locator('[data-input-action=keyboard]').click();
-  await waitDom(value => value.renderMode === 'sprite');
+  await fixture({ knee: 170 });
+  await page.locator('[data-input-action=camera]').click();
+  await waitDom(value => value.renderMode === '3d-game');
+  await waitForCountdown();
   assert.equal(await page.locator('.rabbit-tools,[data-carrot-grab-action]').count(), 0);
   await page.keyboard.down('ArrowDown');
-  await page.waitForTimeout(1250);
+  await waitDom(value => value.state === 'GRABBED');
   await page.keyboard.up('ArrowDown');
+  await page.waitForTimeout(800);
+  assert.equal((await waitDom(() => true)).state, 'GRABBED');
   await page.keyboard.down('ArrowUp');
-  await page.waitForTimeout(1000);
+  await waitDom(value => value.state === 'SUCCESS');
   await page.keyboard.up('ArrowUp');
   await waitDom(value => value.score === '分數：1');
-  check('Production keyboard keeps the Sprite game even when simulation and debug queries are present');
+  check('Keyboard completes one 3D pull while a live camera stays standing');
   assert.deepEqual(report.errors, []);
   check('Production page and console errors remain clear');
 
@@ -559,21 +562,24 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await enter('?rabbit3dDebug=1&mocapDebug=1&carrotGrabDebug=1&carrotGameDebug=1&carrotGameSim=1');
   await installFixture(true);
   await page.locator('[data-input-action=camera]').click();
-  await page.locator('.rabbit-render-mode').filter({ hasText: '暫時未能顯示立體阿兔' }).waitFor({ state: 'visible' });
-  await waitDom(value => value.renderMode === 'sprite');
-  assert.equal(await page.locator('.rabbit-tools,[data-carrot-grab-action]').count(), 0);
-  await capture('production-fallback');
-  await page.locator('[data-input-action=change-mode]').click();
-  await page.locator('[data-input-action=keyboard]').click();
+  await page.getByRole('heading', { name: '暫時未能顯示立體阿兔' }).waitFor();
+  await waitDom(value => value.renderMode === 'error');
+  assert.equal(await page.locator('.rabbit-tools,[data-carrot-grab-action],.rabbit-render-mode').count(), 0);
+  await capture('production-render-error');
+  await page.unroute('**/assets/carrot3d/carrot_realtime.glb', failCarrot);
+  await page.locator('[data-action=retry]').click();
+  await page.locator('[data-input-action=camera]').click();
+  await waitDom(value => value.renderMode === '3d-game');
   await page.keyboard.down('ArrowDown');
-  await page.waitForTimeout(1250);
+  await waitDom(value => value.state === 'GRABBED');
   await page.keyboard.up('ArrowDown');
+  await page.waitForTimeout(800);
+  assert.equal((await waitDom(() => true)).state, 'GRABBED');
   await page.keyboard.down('ArrowUp');
-  await page.waitForTimeout(1000);
+  await waitDom(value => value.state === 'SUCCESS');
   await page.keyboard.up('ArrowUp');
   await waitDom(value => value.score === '分數：1');
-  await page.unroute('**/assets/carrot3d/carrot_realtime.glb', failCarrot);
-  check('Production model failure shows a visible Hong Kong Chinese fallback notice and the Sprite game remains playable');
+  check('Production model failure offers a fresh 3D start and the retried game scores normally');
   assert.deepEqual(report.errors, []);
 }
 
@@ -618,7 +624,7 @@ async function berryRestVisual() {
   await page.goto(base);
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=berry]').click();
-  await page.locator('[data-action=keyboard]').click();
+  await page.locator('[data-action=camera]').click();
   await page.waitForFunction(async () => (await import('/src/main.ts')).game.scene.getScene('BerryKick')?.view?.fps > 0);
   const result = await page.evaluate(async () => {
     const scene = (await import('/src/main.ts')).game.scene.getScene('BerryKick');
@@ -643,8 +649,8 @@ async function developmentLifecycle() {
     window.__retiredCarrotPreview = scene.rabbit3d;
   });
   await page.locator('[data-action=again]').click();
-  await page.locator('[data-input-action=keyboard]').click();
-  await waitSnapshot(value => value.rabbit3d.mode === 'sprite' && value.score === 0);
+  await page.locator('[data-input-action=camera]').waitFor();
+  await waitSnapshot(value => value.input.mode === null && value.score === 0);
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.closed), 1);
   const retired = await page.evaluate(() => {
@@ -653,14 +659,17 @@ async function developmentLifecycle() {
   });
   assert.equal(retired.destroyed, true);
   assert.equal(retired.textureExists, false);
-  check('Restart clears completed 3D resources and begins a fresh keyboard Sprite round', retired);
+  await page.locator('[data-input-action=camera]').click();
+  await waitSnapshot(value => value.rabbit3d.renderMode === '3d-game' && value.score === 0);
+  check('Restart clears completed 3D resources and starts a fresh shared round', retired);
   await page.locator('[data-action=pause]').click();
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.locator('.rabbit-tools,.carrot-game-debug').count(), 0);
 
   await enter('?carrotGameDebug=1&carrotGameSim=1');
-  await page.locator('[data-input-action=keyboard]').click();
+  await denyCamera();
+  await page.locator('[data-input-action=camera]').click();
   await waitSnapshot(value => value.rabbit3d.renderMode === '3d-game' && value.rabbit3d.gameplayReady);
   assert.equal(await page.getByRole('slider').count(), 0);
   await page.keyboard.down('ArrowDown');
@@ -674,15 +683,13 @@ async function developmentLifecycle() {
     window.__failedCarrotCoordinator = preview.coordinator;
     preview.overlay.renderer.forceContextLoss();
   });
-  let value = await waitSnapshot(value => value.rabbit3d.mode === 'sprite' && value.rabbit3d.status.includes('WebGL context lost'));
-  assert.equal(value.rabbit3d.spriteVisible, true);
-  assert.equal(value.rabbit3d.textureExists, false);
-  await waitSnapshot(value => value.score === 1);
+  const failed = await waitSnapshot(value => value.rabbit3d.mode === 'error' && value.rabbit3d.status.includes('WebGL context lost'));
+  assert.equal(failed.rabbit3d.textureExists, false);
+  await page.locator('dialog[open] [data-action=retry]').waitFor();
   await page.waitForTimeout(1200);
-  assert.equal((await snapshot()).score, 1);
+  assert.equal((await snapshot()).score, 0);
   assert.equal(await page.evaluate(() => window.__failedCarrotCoordinator.snapshot().disposed), true);
-  check('A real WebGL failure during transfer returns to Sprite and the cancelled 3D callback cannot award a second score');
-  await page.locator('[data-action=pause]').click();
+  check('WebGL loss during transfer stops play and prevents a cancelled delivery from scoring');
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
 
@@ -694,17 +701,16 @@ async function developmentLifecycle() {
   };
   await page.route('**/assets/carrot3d/carrot_realtime.glb', failCarrot);
   await enter('?carrotGameDebug=1&carrotGameSim=1');
-  await page.locator('[data-input-action=keyboard]').click();
-  value = await waitSnapshot(value => value.rabbit3d.mode === 'sprite' && value.rabbit3d.status.startsWith('fallback:'));
-  assert.equal(value.rabbit3d.spriteVisible, true);
-  assert.equal(value.rabbit3d.textureExists, false);
+  await denyCamera();
+  await page.locator('[data-input-action=camera]').click();
+  const unavailable = await waitSnapshot(value => value.rabbit3d.mode === 'error' && value.rabbit3d.status.startsWith('error:'));
+  assert.equal(unavailable.rabbit3d.textureExists, false);
   assert.equal(await page.locator('.carrot-game-debug').count(), 0);
   assert.equal(failureRequests.length, 1);
   await page.waitForTimeout(700);
-  assert.equal((await snapshot()).rabbit3d.mode, 'sprite');
+  assert.equal((await snapshot()).rabbit3d.mode, 'error');
   await page.unroute('**/assets/carrot3d/carrot_realtime.glb', failCarrot);
-  check('Failed Carrot GLB loading disposes partial resources and retains the playable Sprite fallback');
-  await page.locator('[data-action=pause]').click();
+  check('Failed Carrot GLB loading disposes partial resources and offers Home');
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
 
@@ -715,7 +721,8 @@ async function developmentLifecycle() {
   await page.route('**/assets/carrot3d/carrot_realtime.glb', delayCarrot);
   await enter('?carrotGameDebug=1&carrotGameSim=1');
   const pending = page.waitForRequest('**/assets/carrot3d/carrot_realtime.glb');
-  await page.locator('[data-input-action=keyboard]').click();
+  await denyCamera();
+  await page.locator('[data-input-action=camera]').click();
   await pending;
   await page.locator('[data-action=pause]').click();
   await page.locator('[data-action=home]').click();
@@ -734,39 +741,35 @@ async function developmentLifecycle() {
 async function partialBodyGameplay() {
   const ready = item => item.rabbit3d?.gameplayReady && !item.input.suspended;
   const grabbed = item => item.state === 'GRABBED' && item.rabbit3d.gameplay.phase === 'ATTACHED';
-  async function calibrateWithVisibleThighs(anklesCropped) {
+  async function startWithVisibleThighs(anklesCropped) {
     await enter();
     await installFixture();
     await fixture({ lost: false, partialHipMotion: true, headCropped: true, armsCropped: true,
       anklesCropped, frontFacing: frontal, knee: 170 });
     await page.locator('[data-input-action=camera]').click();
-    await waitSnapshot(value => ['BEND_INSTRUCTIONS', 'BEND_SAMPLING'].includes(value.input.calibrationState));
-    await fixture({ knee: 150 });
-    await waitSnapshot(value => value.input.calibrationReady);
+    const initial = await waitSnapshot(ready);
     const profile = await calibrationProfile();
     assert.ok(profile.partial.range > .04);
-    assert.equal(profile.metric === 'partial', anklesCropped || frontal);
-    if (anklesCropped || frontal) assert.equal(profile.standingAngle, undefined);
-    else assert.ok(Math.abs(profile.standingAngle - 170) < .1);
-    await fixture({ knee: 170 });
-    const initial = await waitSnapshot(ready);
+    assert.equal(profile.timestamp, 0);
+    assert.equal(profile.standingAngle, 160);
+    assert.equal(await page.locator('.calibration-panel').count(), 0);
     await waitForCountdown(frontal);
-    assert.equal(initial.input.trackingMode, anklesCropped || frontal ? 'partial' : 'full');
+    assert.equal(initial.input.trackingMode, anklesCropped ? 'partial' : 'full');
     assert.equal(initial.rabbit3d.mocap.raw.headYaw, undefined);
     assert.equal(initial.rabbit3d.mocap.raw.leftArmElevation, undefined);
     return profile;
   }
 
-  const profile = await calibrateWithVisibleThighs(!frontal);
-  assert.match(await page.locator('.person-status').innerText(), /Partial Tracking/);
+  const profile = await startWithVisibleThighs(!frontal);
+  assert.match(await page.locator('.person-status').innerText(), frontal ? /Full Tracking/ : /Partial Tracking/);
   if (lowPerformance) {
     await measurePerformance();
     const view = await snapshot();
     assert.deepEqual(view.rabbit3d.renderSize, { width: 650, height: 360 });
     assert.match(await page.locator('.performance-panel').innerText(), /相機 320×240/);
   }
-  await capture('partial-calibrated-ready');
-  check('Cropped head, arms and ankles permit automatic personal calibration and real 3D control', profile);
+  await capture('partial-ready');
+  check('Cropped head, arms and ankles permit automatic standing reference and real 3D control', profile);
   await fixture({ shift: .018 });
   await page.waitForTimeout(800);
   assert.equal((await snapshot()).state, 'READY');
@@ -783,7 +786,7 @@ async function partialBodyGameplay() {
 
   for (let score = 1; score <= 5; score++) {
     await waitSnapshot(value => value.state === 'READY');
-    await fixture({ knee: 150 });
+    await fixture({ knee: 149 });
     const bend = await waitSnapshot(grabbed);
     assert.equal(bend.score, score - 1);
     assert.equal(bend.input.trackingMode, 'partial');
@@ -807,7 +810,7 @@ async function partialBodyGameplay() {
   await waitSnapshot(value => value.state === 'COMPLETE');
   await checkCameraReleased();
   await capture('partial-complete');
-  check('Partial-only calibration retains its metric when ankles appear and completes five normal 3D harvests');
+  check('Thigh tracking retains its metric when ankles appear and completes five normal 3D harvests');
   if (frontal) {
     await page.locator('[data-action=again]').click();
     await page.locator('[data-input-action=camera]').waitFor();
@@ -823,11 +826,11 @@ async function partialBodyGameplay() {
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
 
   if (frontal) {
-    check('Visible ankles with an unchanged 170-degree projected knee angle calibrate via thigh projection and complete five 3D harvests');
+    check('Visible ankles with an unchanged 170-degree projected knee angle use thigh projection and complete five 3D harvests');
     return;
   }
-  const paired = await calibrateWithVisibleThighs(false);
-  await fixture({ knee: 150, anklesCropped: true });
+  const paired = await startWithVisibleThighs(false);
+  await fixture({ knee: 149, anklesCropped: true });
   await waitSnapshot(value => value.input.trackingMode === 'partial' && value.input.suspended);
   await page.waitForTimeout(400);
   const unconfirmed = await snapshot();
@@ -835,7 +838,7 @@ async function partialBodyGameplay() {
   assert.equal(unconfirmed.score, 0);
   await fixture({ knee: 170 });
   await waitSnapshot(ready);
-  await fixture({ knee: 150 });
+  await fixture({ knee: 149 });
   await waitSnapshot(grabbed);
   await fixture({ anklesCropped: false });
   await page.waitForTimeout(350);
@@ -847,9 +850,14 @@ async function partialBodyGameplay() {
   assert.deepEqual(await calibrationProfile(), paired);
   check('Paired metric switches wait for stable standing and retain the same profile and one score');
   await page.evaluate(() => window.__carrotGameStream.getTracks()[0].dispatchEvent(new Event('ended')));
-  await page.getByRole('heading', { name: '未能開啟鏡頭' }).waitFor();
+  await page.locator('[data-input-action=retry]').waitFor();
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
-  check('Cropped camera disconnect uses ordinary setup and releases the video track');
+  check('Cropped camera disconnect offers a retry and releases the video track');
+  await page.locator('[data-input-action=retry]').click();
+  await waitSnapshot(ready);
+  assert.equal((await snapshot()).score, 1);
+  assert.equal(await page.evaluate(() => window.__carrotGameStats.streams), 2);
+  check('Reopening the camera retains the harvest and establishes a fresh standing reference');
 }
 
 async function maximumScaleLayout() {
@@ -861,7 +869,8 @@ async function maximumScaleLayout() {
   await page.reload();
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
-  await page.locator('[data-input-action=keyboard]').click();
+  await denyCamera();
+  await page.locator('[data-input-action=camera]').click();
   await waitSnapshot(value => value.rabbit3d.renderMode === '3d-game');
   report.layoutCases = [];
   for (const viewport of [{ width: 1512, height: 982 }, { width: 950, height: 500 }]) {
@@ -919,29 +928,31 @@ async function harvestFeedback(renderer, count) {
   const prefix = renderer + '-' + count;
   await enter('', count);
   if (camera) await installFixture();
-  await page.locator('[data-input-action=' + renderer + ']').click();
-  if (camera) await calibrate();
-  assert.equal(await page.locator('#game-ui').getAttribute('data-carrot-render'), camera ? '3d-game' : 'sprite');
+  else await denyCamera();
+  await page.locator('[data-input-action=camera]').click();
+  await waitSnapshot(value => value.rabbit3d.renderMode === '3d-game');
+  if (camera) await startStanding();
+  assert.equal(await page.locator('#game-ui').getAttribute('data-carrot-render'), '3d-game');
   assert.equal(await page.locator('#progress-label').innerText(), '進度：0 / ' + count);
   const faces = new Set();
   const scales = new Set();
   for (let score = 0; score < count; score++) {
     await waitSnapshot(value => value.state === 'READY' && value.input.ready);
-    const plant = await page.evaluate(async camera => {
+    const plant = await page.evaluate(async () => {
       const scene = (await import('/src/main.ts')).game.scene.getScene('CarrotPull');
-      return { texture: scene.carrot.vegetable.texture.key, scale: camera ? scene.rabbit3d.carrot.root.scale.x : scene.carrot.root.scaleX };
-    }, camera);
-    faces.add(plant.texture);
+      return { face: scene.variety.face, portrait: document.querySelector('.score-panel canvas').toDataURL(), scale: scene.rabbit3d.carrot.root.scale.x };
+    });
+    faces.add(plant.portrait);
     scales.add(plant.scale);
     const last = score === count - 1;
-    assert.equal(plant.texture === 'carrot-star', last);
+    assert.equal(plant.face === 'star', last);
     if (last) assert.match(await page.locator('#helper').innerText(), /金蘿蔔/);
     if (last || score === 0) await capture(prefix + '-ready-' + score);
-    if (camera) await fixture({ knee: 150 });
+    if (camera) await fixture({ knee: 149 });
     else await page.keyboard.down('ArrowDown');
     await waitSnapshot(value => value.state === 'BENDING' && value.progress > .35);
     if (score === 0) await capture(prefix + '-hold');
-    await waitSnapshot(value => value.state === 'GRABBED' && (!camera || value.rabbit3d.gameplay.phase === 'ATTACHED'));
+    await waitSnapshot(value => value.state === 'GRABBED' && value.rabbit3d.gameplay.phase === 'ATTACHED');
     if (camera) await fixture({ knee: 170 });
     else {
       await page.keyboard.up('ArrowDown');
@@ -952,7 +963,7 @@ async function harvestFeedback(renderer, count) {
       assert.equal((await snapshot()).score, score);
       await capture(prefix + '-burst-' + score);
     }
-    await waitSnapshot(value => value.state === 'SUCCESS' && (camera ? value.rabbit3d.gameplay.phase === 'TRANSFERRING' : value.phase === 'celebrate'));
+    await waitSnapshot(value => value.state === 'SUCCESS' && value.rabbit3d.gameplay.phase === 'TRANSFERRING');
     if (!camera) await page.keyboard.up('ArrowUp');
     if (score < 2 || last) await capture(prefix + '-carry-' + score);
     const finished = await waitSnapshot(value => value.score === score + 1);
@@ -982,7 +993,8 @@ try {
     assert.equal(production, false);
     report.input = 'Explicit development keyboard simulation for Carrot and existing keyboard Berry rest screenshots; no webcam.';
     await enter('?carrotGameSim=1');
-    await page.locator('[data-input-action=keyboard]').click();
+    await denyCamera();
+    await page.locator('[data-input-action=camera]').click();
     await waitSnapshot(value => value.rabbit3d.renderMode === '3d-game' && value.rabbit3d.armControl === 'shoulder');
     await page.waitForTimeout(300);
     await capture('carrot-rest-game');
@@ -993,7 +1005,7 @@ try {
     await installFixture();
     await page.locator('[data-input-action=camera]').click();
     await waitSnapshot(value => value.rabbit3d.renderMode === '3d-game' && value.rabbit3d.armControl === 'shoulder');
-    await calibrate();
+    await startStanding();
     await shoulderArmChecks();
     await berryRestVisual();
   } else if (production) {
@@ -1015,12 +1027,12 @@ try {
     assert.equal(await page.locator('dialog[open]').count(), 0);
     await capture('waiting-for-person');
     check('Empty camera waits without progress or a blocking rest dialog');
-    let profile = await calibrate();
+    const profile = await startStanding();
     value = await waitSnapshot(item => item.state === 'READY');
     report.calibration = profile;
     await capture('01-ready');
     await page.locator('.carrot-game-debug').evaluate(details => { details.open = false; });
-    check('Existing personal comfortable calibration and standing reference enable READY', profile);
+    check('Default thresholds and standing reference enable READY', profile);
 
     const planted = await visualFacts();
     const environment = (await snapshot()).rabbit3d.environment;
@@ -1032,11 +1044,13 @@ try {
     assert.equal(planted.orangeBelowSoil, 0);
     report.plantedVisual = planted;
     report.resources.push(await resourceSnapshot());
-    assert.equal(report.resources[0].platformVisible, false);
+    assert.equal(report.resources[0].platformLoaded, false);
     check('Only the ground patch is visible and actual carrot material hides roots below the soil', planted);
     assert.equal(report.resources[0].carrotModels, 1);
-    assert.equal(report.resources[0].spriteCarrotVisible, false);
-    assert.equal(report.resources[0].spriteRabbitVisible, false);
+    assert.equal(report.resources[0].legacyPlant, false);
+    assert.equal(report.resources[0].legacyCharacter, false);
+    assert.deepEqual(report.resources[0].oldAtlases, []);
+    assert.equal(await page.locator('.rabbit-render-mode, [aria-label="阿兔渲染模式"]').count(), 0);
 
     await shoulderArmChecks();
     const rest = await snapshot();
@@ -1063,7 +1077,7 @@ try {
     await page.waitForTimeout(350);
     check('Responsive FIT layout preserves the 3D game and player controls at 950 by 500');
 
-    await fixture({ knee: 150 });
+    await fixture({ knee: 149 });
     await waitSnapshot(item => item.state === 'BENDING' && item.progress > .12 && item.progress < .6);
     await fixture({ knee: 170 });
     value = await waitSnapshot(item => item.state === 'READY');
@@ -1071,7 +1085,7 @@ try {
     assert.equal(value.score, 0);
     check('Standing before the existing bend hold completes cancels the attempt and preserves the planted carrot');
 
-    await fixture({ knee: 150 });
+    await fixture({ knee: 149 });
     await waitSnapshot(item => item.state === 'BENDING' && item.progress > .1);
     await capture('02-bending');
     await lossAndRecovery('bend hold');
@@ -1088,15 +1102,15 @@ try {
     assert.ok(report.firstGrab.maximumAttachStep < .06, 'Attachment grip remains continuous at the scene clock');
     report.assistedGrabActiveSeconds = report.firstGrab.reachElapsed + report.firstGrab.attachment.transitionElapsed;
     await capture('03-grabbed');
-    check('Comfortable calibrated bend automatically reaches and attaches through bounded shoulder-only assistance without placement or grab buttons', report.firstGrab);
+    check('Comfortable bend automatically reaches and attaches through bounded shoulder-only assistance without placement or grab buttons', report.firstGrab);
 
-    await fixture({ knee: 162, right: 35, lean: 4, shift: -.015 });
+    await fixture({ knee: 156, right: 35, lean: 4, shift: -.015 });
     value = await waitSnapshot(item => item.rabbit3d.gameplay.pullProgress > .1 && item.rabbit3d.gameplay.pullProgress < .9);
     const partialPull = value.rabbit3d.gameplay;
     assert.ok(partialPull.extractionHeight > 0);
     assert.equal(value.score, 0);
     await capture('partial-pull');
-    await fixture({ knee: 150 });
+    await fixture({ knee: 149 });
     await page.waitForTimeout(500);
     value = await snapshot();
     assert.equal(value.state, 'GRABBED');
@@ -1108,7 +1122,7 @@ try {
     await fixture({ knee: 170, right: 0, lean: 0, shift: 0 });
     await waitSnapshot(item => item.state === 'RETURNING' && item.progress > .1 && item.progress < .65);
     await capture('04-returning');
-    await fixture({ knee: 150 });
+    await fixture({ knee: 149 });
     value = await waitSnapshot(item => item.state === 'GRABBED');
     assert.equal(value.score, 0);
     assert.equal(value.rabbit3d.gameplay.attachment.state, 'ATTACHED');
@@ -1139,21 +1153,19 @@ try {
     await waitSnapshot(item => item.state === 'READY');
     assert.deepEqual(await calibrationProfile(), profile);
     report.resources.push(await resourceSnapshot());
-    check('First basket arrival calls the original celebration scoring path once and preserves calibration');
-    await page.locator('[data-input-action=recalibrate]').click();
-    profile = await calibrate();
-    value = await snapshot();
+    check('First basket arrival calls the original celebration scoring path once and preserves thresholds');
+    assert.equal(await page.locator('[data-input-action=recalibrate],[data-input-action=change-mode]').count(), 0);
+    value = await waitSnapshot(item => item.state === 'READY');
     assert.equal(value.score, 1);
     assert.equal(value.state, 'READY');
     assert.equal(value.rabbit3d.gameplay.phase, 'PLANTED');
     assert.equal(await page.evaluate(() => window.__carrotGameStats.models), 1);
     assert.equal(await page.evaluate(() => window.__carrotGameStats.streams), 1);
-    report.recalibration = profile;
-    check('Explicit recalibration preserves score and reuses the existing camera, model and 3D resources');
+    check('Next round preserves score and reuses the existing camera, model and 3D resources');
 
     for (let round = 2; round <= 5; round++) {
       if (round === 2) await beginRoundCapture(round);
-      await fixture({ knee: 150, left: 15, right: 25, lean: round % 2 ? -4 : 4, shift: round % 2 ? .01 : -.01 });
+      await fixture({ knee: 149, left: 15, right: 25, lean: round % 2 ? -4 : 4, shift: round % 2 ? .01 : -.01 });
       await waitSnapshot(item => item.state === 'GRABBED' && item.rabbit3d.gameplay.phase === 'ATTACHED');
       const grab = (await snapshot()).rabbit3d.gameplay;
       assert.ok(grab.attachmentError < .01);
@@ -1161,7 +1173,7 @@ try {
       const grabbedPose = await snapshot();
       for (const side of ['L', 'R']) assert.ok(quaternionDegrees(report.armRestQuaternions[side],
         grabbedPose.rabbit3d.quaternions[`forearm.${side}`]) < 1e-4, `Round ${round} forearm.${side} remains at Rest`);
-      await fixture({ knee: 162 });
+      await fixture({ knee: 156 });
       await page.waitForTimeout(250);
       await fixture({ knee: 170 });
       if (round === 3) {
@@ -1190,7 +1202,7 @@ try {
     await checkCameraReleased();
     await capture('07-complete');
     const completeFrames = value.rabbit3d.renderedFrames;
-    await fixture({ knee: 150 });
+    await fixture({ knee: 149 });
     await page.waitForTimeout(1200);
     assert.equal((await snapshot()).score, 5);
     assert.equal((await snapshot()).state, 'COMPLETE');

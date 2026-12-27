@@ -246,8 +246,10 @@ export class MocapController {
       }
     }
     this.raw = human;
-    this.movementStanding = pose.trackingMode !== 'partial' && human.activeKneeAngle !== undefined
-      && profile.standingThreshold !== undefined && human.activeKneeAngle >= profile.standingThreshold;
+    // Torso shortening precedes the smoothed knee signal at the start of a bend.
+    this.movementStanding = human.rawKneeAngle !== undefined && human.activeKneeAngle !== undefined
+      && profile.standingThreshold !== undefined
+      && Math.min(human.rawKneeAngle, human.activeKneeAngle) >= profile.standingThreshold;
     const anatomical = this.retargeter.update(human, profile);
     let mapped = anatomical;
     if (anatomical && this.gardenMovement) {

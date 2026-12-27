@@ -53,6 +53,9 @@ async function enterGame() {
   }
   await action('home-game').click();
   await modal().getByRole('heading', { name: '阿兔回家', exact: true }).waitFor();
+  assert.equal(await modalAction('camera').innerText(), '開始遊戲');
+  assert.match(await modal().innerText(), /鏡頭.*Q.*E/);
+  assert.equal(await modalAction('keyboard').count(), 0);
 }
 
 async function waitForPhase(phase) {
@@ -137,11 +140,14 @@ async function verifyCompactIntro() {
   assert.ok(media.x + media.width < copy.x);
   assertInside(media, frame);
   assertInside(copy, frame);
-  for (const name of ['camera', 'keyboard', 'home']) assertInside(await bounds(modalAction(name)), frame);
+  for (const name of ['camera', 'home']) assertInside(await bounds(modalAction(name)), frame);
 }
 
 async function keyboardRun() {
   const context = await browser.newContext({ viewport: desktop });
+  await context.addInitScript(() => {
+    navigator.mediaDevices.getUserMedia = () => new Promise(() => {});
+  });
   await openPage(context);
   assert.equal(new URL(page.url()).origin, new URL(url).origin);
   assert.match(await page.title(), /動態花園/);
@@ -157,16 +163,22 @@ async function keyboardRun() {
   const video = await modal().locator('.game-intro-video').elementHandle();
   assert.ok(await video.evaluate(element => element.loop && element.muted && !element.paused));
   await capture('intro');
-  await modalAction('keyboard').click();
-  await waitForPhase('playing');
+  await modalAction('camera').click();
+  await waitForPhase('camera-starting');
+  await action('pause').click();
+  await waitForPhase('paused');
+  await page.keyboard.press('q');
+  await modalAction('resume').click();
+  await waitForPhase('camera-starting');
   assert.ok(await video.evaluate(element => !element.isConnected && element.paused && !element.hasAttribute('src')));
   await video.dispose();
   await assertDistance(0);
   assert.equal(await hud('stage').innerText(), '森林小徑');
-  assert.match(await hud('tracking').innerText(), /鍵盤/);
-  check('All four tiles are enabled. Home plays its recording and releases it before keyboard gameplay');
+  assert.match(await hud('controls').innerText(), /Q.*E/);
+  check('One start button releases the intro video. Keys remain available while camera permission is pending');
 
   await page.keyboard.down('q');
+  await waitForPhase('playing');
   await waitForDistance(1);
   await page.waitForTimeout(stepGapMs);
   await assertDistance(1);
@@ -196,6 +208,7 @@ async function keyboardRun() {
   assert.equal(await modal().count(), 0);
   await page.keyboard.press('Escape');
   await modalAction('resume').waitFor();
+  assert.equal(await modalAction('keyboard').count(), 0);
   await step('q');
   await page.waitForTimeout(stepGapMs);
   await assertDistance(8);
@@ -212,12 +225,12 @@ async function keyboardRun() {
   await modalAction('restart').click();
   await modalAction('confirm-restart').click();
   await modal().getByRole('heading', { name: '阿兔回家', exact: true }).waitFor();
-  await modalAction('keyboard').click();
-  await waitForPhase('playing');
+  await modalAction('camera').click();
+  await waitForPhase('camera-starting');
   await assertDistance(0);
   assert.equal(await hud('lanterns').innerText(), '0');
   assert.equal(await page.locator(root).getAttribute('data-home-lane'), '0');
-  check('Pause button and confirmed restart return to input selection and reset route, progress and lanterns');
+  check('Pause button and confirmed restart return to the intro and reset route, progress and lanterns');
 
   await walk(0, 30);
   await page.locator('.home-praise').filter({ hasText: '30 步' }).waitFor();
@@ -256,8 +269,8 @@ async function keyboardRun() {
   check('Journey narration includes halfway, final approach and arrival once', voices);
   await modalAction('restart').click();
   await modal().getByRole('heading', { name: '阿兔回家', exact: true }).waitFor();
-  await modalAction('keyboard').click();
-  await waitForPhase('playing');
+  await modalAction('camera').click();
+  await waitForPhase('camera-starting');
   await assertDistance(0);
   await walk(0, 1);
   await action('home').click();
@@ -294,13 +307,12 @@ async function cameraFallbackRun() {
   assert.equal(await modal().locator('.game-intro-video').count(), 0);
   await capture('intro-640x360');
   await modalAction('camera').click();
-  await modalAction('keyboard').waitFor();
-  assert.match(await modal().innerText(), /未獲相機權限/);
-  await capture('camera-denied');
-  await modalAction('keyboard').click();
   await waitForPhase('playing');
+  assert.equal(await modal().count(), 0);
+  assert.match(await hud('tracking').getAttribute('title'), /未獲相機權限/);
+  await capture('camera-denied');
   await walk(0, 2);
-  assert.match(await hud('tracking').innerText(), /鍵盤/);
+  assert.match(await hud('controls').innerText(), /Q.*E/);
   assert.equal(await page.locator('.home-camera, .home-camera-source').count(), 0);
   const frame = await bounds(page.locator('#game-frame'));
   for (const target of [hud('stage'), hud('hint'), hud('tracking'), action('pause'), action('home')]) {
@@ -419,6 +431,41 @@ async function cameraRun() {
   await modalAction('home').click();
   await action('start').waitFor();
   check('Synthetic camera completes 60 steps. Both bridges allow one direct body shift and a retry with the rejected foot');
+  await pose({ lost: true, lift: 0, shift: 0 });
+  await enterGame();
+  await modalAction('camera').click();
+  await waitForPhase('camera-ready');
+  await walk(0, 1);
+  await waitForPhase('playing');
+  await pose({ lost: false });
+  await hud('tracking').filter({ hasText: '鏡頭追蹤正常' }).waitFor();
+  await page.waitForTimeout(350);
+  await pose({ lift: .03 });
+  await page.waitForTimeout(400);
+  await assertDistance(1);
+  await pose({ lift: -.03 });
+  await waitForDistance(2);
+  await pose({ lift: 0 });
+  await page.waitForTimeout(400);
+  await walk(2, 3);
+  await page.waitForTimeout(stepGapMs);
+  await pose({ lift: -.03 });
+  await waitForDistance(4);
+  await pose({ lost: true });
+  await hud('tracking').filter({ hasText: '正在尋找動作' }).waitFor();
+  await move('ArrowLeft', -1);
+  await walk(4, 5);
+  assert.ok(await page.locator('.home-camera-source').evaluate(video => video.srcObject.active));
+  await action('pause').click();
+  await page.locator('.home-camera-source').evaluate(video =>
+    video.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended')));
+  await waitForPhase('paused');
+  await modalAction('resume').click();
+  await walk(5, 6);
+  assert.equal(await page.locator('.home-camera-source').count(), 0);
+  await action('home').click();
+  await action('start').waitFor();
+  check('Keys, lost tracking and camera alternate in one round without double steps or replacing the pause dialog');
   await context.close();
 }
 

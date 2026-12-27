@@ -1,3 +1,4 @@
+import { OrchardControls } from '../input/OrchardControls';
 import { HumanPoseExtractor, type ArmReachPose } from '../mocap/HumanPoseExtractor';
 import { MotionRetargeter } from '../mocap/MotionRetargeter';
 import { neutralRabbitPose, type RabbitPose } from '../mocap/RabbitPose';
@@ -17,7 +18,6 @@ export interface AppleHarvestSample extends AppleHarvestRoundInput {
 
 type Reference = Pick<ArmReachPose, 'centerX' | 'shoulderWidth' | 'torsoLean' | 'orientation'>;
 type TrackingStatus = 'waiting-for-frames' | 'waiting-for-pose' | 'acquiring-reference' | 'recovering' | 'tracking';
-const MOVEMENT_KEYS = ['KeyA', 'KeyD', 'ArrowLeft', 'ArrowRight', 'KeyQ', 'KeyE'];
 const REFERENCE_MS = 420;
 const RECOVERY_FRAMES = 3;
 const clampTravel = (x: number) => Math.max(-C.maxTravel, Math.min(C.maxTravel, x));
@@ -25,8 +25,9 @@ const unavailable = (x = 0): AppleHarvestSample => ({ x, lateralReliable: false,
   left: null, right: null, pose: neutralRabbitPose() });
 
 export class AppleHarvestInput {
-  mode: 'keyboard' | 'camera' = 'keyboard';
-  private readonly keys = new Set<string>();
+  private readonly controls: OrchardControls;
+  get mode() { return this.camera ? 'camera' : 'keyboard'; }
+  get assisted() { return !this.camera || this.controls.active; }
   private readonly extractor = new HumanPoseExtractor();
   private readonly retargeter = new MotionRetargeter();
   private camera?: PoseCamera;
@@ -45,17 +46,15 @@ export class AppleHarvestInput {
   private status: TrackingStatus = 'waiting-for-frames';
   private sample = unavailable();
 
-  constructor(private readonly onPause: () => void, private readonly onError: (message: string) => void) {
-    window.addEventListener('keydown', this.down);
-    window.addEventListener('keyup', this.up);
+  constructor(onPause: () => void, private readonly onError: (message: string) => void) {
+    this.controls = new OrchardControls(onPause);
   }
 
   async startCamera(host: HTMLElement): Promise<boolean> {
     if (this.destroyed) return false;
+    this.controls.resume();
     const generation = ++this.generation;
     this.releaseCamera();
-    this.mode = 'camera';
-    this.keys.clear();
     const settings = getGameSettings();
     const isCurrent = () => !this.destroyed && generation === this.generation;
     const fail = (message: string) => {
@@ -95,36 +94,22 @@ export class AppleHarvestInput {
     }
   }
 
-  useKeyboard(): void {
-    if (this.destroyed) return;
-    ++this.generation;
-    this.releaseCamera();
-    this.mode = 'keyboard';
-    this.keys.clear();
-  }
-
   update(deltaMs: number): AppleHarvestSample {
     if (this.paused || this.destroyed) return unavailable(this.x);
     const dt = Number.isFinite(deltaMs) ? Math.max(0, Math.min(deltaMs, 100)) : 0;
-    if (this.mode === 'camera') {
-      const age = this.frameAgeMs;
-      if (this.status !== 'waiting-for-frames' && (age === null || age >= C.maximumFrameGapMs)) {
-        this.interrupt('waiting-for-frames');
-        this.preview?.clear();
-      }
-      if (this.sample.lateralReliable) {
-        const difference = this.sample.x - this.x;
-        this.x = Math.abs(difference) < .001 ? this.sample.x : this.x + difference * (1 - Math.exp(-dt / 75));
-      }
-      return { ...this.sample, x: this.x };
+    const age = this.frameAgeMs;
+    if (this.status !== 'waiting-for-frames' && (age === null || age >= C.maximumFrameGapMs)) {
+      this.interrupt('waiting-for-frames');
+      this.preview?.clear();
     }
+    const tracked = this.trackingMode !== 'lost';
+    this.x = clampTravel(this.controls.move(this.x, this.sample.lateralReliable ? this.sample.x : undefined,
+      tracked, dt * C.keyboardSpeedPerMs, 1 - Math.exp(-dt / 75)));
+    if (!this.controls.action && (tracked || !this.assisted)) return { ...this.sample, x: this.x };
 
-    const movement = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight'))
-      - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
-    this.x = clampTravel(this.x + movement * dt * C.keyboardSpeedPerMs);
-    const left = Number(this.keys.has('KeyQ'));
-    const right = Number(this.keys.has('KeyE'));
-    return { x: this.x, left, right, lateralReliable: true, pose: {
+    const left = Number(this.controls.left);
+    const right = Number(this.controls.right);
+    return { x: this.x, left, right, lateralReliable: true, timestampMs: performance.now(), pose: {
       ...neutralRabbitPose(performance.now()), leftArmElevation: left * 90, rightArmElevation: right * 90,
       trackingConfidence: 1,
     } };
@@ -154,7 +139,7 @@ export class AppleHarvestInput {
 
   pause(): void {
     this.paused = true;
-    this.keys.clear();
+    this.controls.pause();
     this.estimator?.pause();
     this.preview?.clear();
     clearPosePerformance(this);
@@ -163,6 +148,7 @@ export class AppleHarvestInput {
 
   resume(): void {
     this.paused = false;
+    this.controls.resume();
     this.preview?.clear();
     this.estimator?.resume();
   }
@@ -172,25 +158,8 @@ export class AppleHarvestInput {
     this.destroyed = true;
     ++this.generation;
     this.releaseCamera();
-    this.keys.clear();
-    window.removeEventListener('keydown', this.down);
-    window.removeEventListener('keyup', this.up);
+    this.controls.destroy();
   }
-
-  private readonly down = (event: KeyboardEvent) => {
-    if (event.repeat || event.altKey || event.metaKey || event.ctrlKey) return;
-    if (event.code === 'Escape') {
-      event.preventDefault();
-      this.onPause();
-      return;
-    }
-    if (this.paused || this.mode !== 'keyboard' || !MOVEMENT_KEYS.includes(event.code)
-      || (event.target instanceof HTMLElement && event.target.matches('input, select, textarea, [contenteditable="true"]'))) return;
-    event.preventDefault();
-    this.keys.add(event.code);
-  };
-
-  private readonly up = (event: KeyboardEvent) => { this.keys.delete(event.code); };
 
   private get frameAgeMs(): number | null {
     return this.lastFrame === undefined ? null : performance.now() - this.lastFrame;

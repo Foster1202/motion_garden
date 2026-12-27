@@ -7,7 +7,7 @@ import { RabbitHandTracker, type HandGripSample } from '../3d/interaction/Rabbit
 import { GAME_HEIGHT, GAME_WIDTH } from '../layout';
 import { neutralRabbitPose, type RabbitPose } from '../mocap/RabbitPose';
 import { APPLE_CONFIG, isInAppleZone } from './appleConfig';
-import { AppleOrchardEnvironment, ORCHARD_PIXELS_PER_UNIT as P, ORCHARD_X_TRAVEL } from './AppleOrchardEnvironment';
+import { AppleOrchardEnvironment, ORCHARD_PIXELS_PER_UNIT as P, ORCHARD_X_TRAVEL, TREE_PICTURE } from './AppleOrchardEnvironment';
 import { getGameSettings } from '../settings/gameSettings';
 import { recordThreeFrame } from '../performance/performanceMetrics';
 
@@ -54,6 +54,7 @@ export class AppleOrchardView {
   private readonly textureKey = 'apple-orchard-frame';
   private readonly lowPerformance = getGameSettings().lowPerformanceMode;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  private readonly treeArrow: Phaser.GameObjects.Graphics;
   private readonly reaches: Partial<Record<Side, ReachSample>> = {};
   private overlay?: ThreeOverlay;
   private orchard?: AppleOrchardEnvironment;
@@ -75,7 +76,16 @@ export class AppleOrchardView {
   private rabbitScale = 1;
   private destroyed = false;
 
-  constructor(private readonly scene: Phaser.Scene, private readonly onFailure: () => void) {}
+  constructor(private readonly scene: Phaser.Scene, private readonly onFailure: () => void) {
+    const points = [
+      { x: 0, y: -116 }, { x: 24, y: -116 }, { x: 24, y: -63 },
+      { x: 62, y: -63 }, { x: 0, y: 0 }, { x: -62, y: -63 }, { x: -24, y: -63 }, { x: -24, y: -116 },
+    ];
+    this.treeArrow = scene.add.graphics().setDepth(2).setVisible(false)
+      .lineStyle(21, 0xfffbed).strokePoints(points, true, true)
+      .lineStyle(13, 0x764310).strokePoints(points, true, true)
+      .fillStyle(0xffda20).fillPoints(points, true);
+  }
 
   static preload(scene: Phaser.Scene) {
     for (const name of ILLUSTRATIONS) {
@@ -149,6 +159,12 @@ export class AppleOrchardView {
     const { rabbit } = this.overlay;
     this.time += dt;
     this.target = target;
+    this.treeArrow.setVisible(target === 'left' || target === 'right');
+    if (this.treeArrow.visible) {
+      const center = TREE_PICTURE.x + TREE_PICTURE.width / 2;
+      const bob = this.reducedMotion ? 0 : 13 * Math.sin(this.time * Math.PI);
+      this.treeArrow.setPosition(target === 'left' ? center : GAME_WIDTH - center, TREE_PICTURE.y - 42 + bob);
+    }
     const dx = (x - this.x) * ORCHARD_X_TRAVEL * P;
     const step = this.reducedMotion ? 0 : this.stride.update(dx, dt);
     this.x = x;
@@ -308,6 +324,7 @@ export class AppleOrchardView {
     if (this.bounce) this.bounce.fruit.position.y = this.bounce.y;
     this.bounce = undefined;
     this.target = null;
+    this.treeArrow.setVisible(false);
     this.orchard?.highlight(null, this.time, 0, this.reducedMotion);
     if (this.overlay && !this.overlay.renderer.getContext().isContextLost()) {
       this.overlay.renderer.render(this.overlay.scene, this.overlay.camera);
@@ -342,6 +359,7 @@ export class AppleOrchardView {
     };
     return {
       renderedFrames: this.frames, renderSize: overlay.renderSize, x: this.x, target: this.target,
+      treeArrow: this.treeArrow.visible ? { x: this.treeArrow.x, y: this.treeArrow.y } : null,
       root: this.project(new Vector3(overlay.rabbit.pivot.position.x, 0, 0)),
       hands: { left: this.project(this.hands.leftGripPosition), right: this.project(this.hands.rightGripPosition) },
       glow: { left: orchard.trees.left.zoneMarker.material.opacity, right: orchard.trees.right.zoneMarker.material.opacity,
@@ -366,6 +384,7 @@ export class AppleOrchardView {
     this.destroyed = true;
     this.abort.abort();
     this.tracker?.dispose();
+    this.treeArrow.destroy();
     this.backdrop?.destroy();
     this.image?.destroy();
     this.foreground?.destroy();

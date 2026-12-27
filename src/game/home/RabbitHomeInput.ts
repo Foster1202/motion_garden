@@ -18,8 +18,9 @@ export interface RabbitHomeSample {
   lane: HomeLane | null;
 }
 
+const emptySample = (): RabbitHomeSample => ({ steps: [], lane: null });
+
 export class RabbitHomeInput {
-  mode: 'keyboard' | 'camera' = 'keyboard';
   private detector = new HomeStepDetector();
   private camera?: PoseCamera;
   private estimator?: PoseEstimator;
@@ -31,21 +32,23 @@ export class RabbitHomeInput {
   private paused = false;
   private destroyed = false;
   private lastFrame?: number;
-  private pendingLane: HomeLane | null = null;
-  private steps: TimedStep[] = [];
+  private keys = emptySample();
+  private motion = emptySample();
 
   constructor(private readonly onPause: () => void, private readonly onError: (message: string) => void) {
     window.addEventListener('keydown', this.onKey);
   }
 
-  get trackingMode(): TrackingMode { return this.phase; }
+  get trackingMode() {
+    if (!this.camera) return 'unavailable';
+    return this.estimatorReady ? this.phase : 'opening';
+  }
   get cameraReadyForSteps() { return this.stanceReady; }
 
   async startCamera(host: HTMLElement): Promise<boolean> {
     if (this.destroyed) return false;
     const generation = ++this.generation;
     this.releaseCamera();
-    this.mode = 'camera';
     const settings = getGameSettings();
     const current = () => generation === this.generation && !this.destroyed;
     const fail = (message: string) => {
@@ -56,7 +59,7 @@ export class RabbitHomeInput {
     };
     const low = settings.lowPerformanceMode;
     const camera = new PoseCamera({ lowPerformanceMode: low,
-      onEnded: () => fail('相機已中斷，可以重試或者改用鍵盤。'),
+      onEnded: () => fail('相機已中斷。'),
     });
     this.camera = camera;
     try {
@@ -82,7 +85,7 @@ export class RabbitHomeInput {
       if (this.paused) estimator.pause();
       return true;
     } catch (error) {
-      fail(error instanceof Error ? error.message : '未能開啟相機，可以重試或者改用鍵盤。');
+      fail(error instanceof Error ? error.message : '未能開啟相機。');
       return false;
     }
   }
@@ -91,23 +94,27 @@ export class RabbitHomeInput {
     this.detector.beginWalking();
   }
 
-  useKeyboard(): void {
-    if (this.destroyed) return;
-    ++this.generation;
-    this.releaseCamera();
-    this.mode = 'keyboard';
-  }
-
-  update(): RabbitHomeSample {
-    if (this.mode === 'camera' && this.lastFrame !== undefined
-      && performance.now() - this.lastFrame >= HOME_MAXIMUM_FRAME_GAP_MS) this.clearTracking();
-    const sample = { steps: this.steps, lane: this.pendingLane };
-    this.clearPending();
-    return sample;
+  update(acceptMotion: boolean) {
+    if (this.lastFrame !== undefined && performance.now() - this.lastFrame >= HOME_MAXIMUM_FRAME_GAP_MS) {
+      this.clearTracking();
+    }
+    const keys = this.keys;
+    const motion = this.motion;
+    this.keys = emptySample();
+    this.motion = emptySample();
+    // Prefer a deliberate button press over a camera event for the same action.
+    const keyStep = keys.steps.length > 0;
+    return {
+      keyStep,
+      manual: keyStep || keys.lane !== null,
+      steps: keyStep || !acceptMotion ? keys.steps : motion.steps,
+      lane: keys.lane ?? (acceptMotion ? motion.lane : null),
+    };
   }
 
   pause(): void {
     this.paused = true;
+    this.keys = emptySample();
     if (this.estimatorReady) this.estimator?.pause();
     this.clearTracking();
   }
@@ -132,13 +139,13 @@ export class RabbitHomeInput {
       this.onPause();
       return;
     }
-    if (this.paused || this.mode !== 'keyboard'
+    if (this.paused
       || (event.target instanceof HTMLElement && event.target.closest('input, select, textarea, [contenteditable]'))) return;
     switch (event.code) {
-      case 'KeyQ': this.steps.push({ foot: 'left', timeMs: event.timeStamp }); break;
-      case 'KeyE': this.steps.push({ foot: 'right', timeMs: event.timeStamp }); break;
-      case 'ArrowLeft': this.pendingLane = -1; break;
-      case 'ArrowRight': this.pendingLane = 1; break;
+      case 'KeyQ': this.keys.steps.push({ foot: 'left', timeMs: event.timeStamp }); break;
+      case 'KeyE': this.keys.steps.push({ foot: 'right', timeMs: event.timeStamp }); break;
+      case 'ArrowLeft': this.keys.lane = -1; break;
+      case 'ArrowRight': this.keys.lane = 1; break;
       default: return;
     }
     event.preventDefault();
@@ -161,16 +168,11 @@ export class RabbitHomeInput {
     this.phase = sample.trackingMode;
     this.stanceReady = sample.ready;
     if (!sample.ready) {
-      this.clearPending();
+      this.motion = emptySample();
       return;
     }
-    if (sample.step) this.steps.push({ foot: sample.step, timeMs: frame.timestampMs });
-    if (sample.shift) this.pendingLane = sample.shift;
-  }
-
-  private clearPending(): void {
-    this.steps = [];
-    this.pendingLane = null;
+    if (sample.step) this.motion.steps.push({ foot: sample.step, timeMs: frame.timestampMs });
+    if (sample.shift) this.motion.lane = sample.shift;
   }
 
   private clearTracking(): void {
@@ -178,7 +180,7 @@ export class RabbitHomeInput {
     this.phase = 'lost';
     this.stanceReady = false;
     this.detector.interrupt();
-    this.clearPending();
+    this.motion = emptySample();
     this.preview?.clear();
     clearPosePerformance(this);
   }

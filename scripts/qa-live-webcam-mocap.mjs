@@ -9,7 +9,7 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true,
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
 const page = await browser.newPage({ viewport: { width: 1512, height: 982 } });
 const report = { status: 'RUNNING', url, browser: browser.version(), humanWebcamQA: 'NOT VERIFIED',
-  input: 'Synthetic monocular-depth/jitter/occlusion landmarks through one actual camera scheduler, calibration, production 3D game and final GLB bones.',
+  input: 'Synthetic monocular-depth/jitter/occlusion landmarks through one actual camera scheduler, default motion range, production 3D game and final GLB bones.',
   checks: [], rounds: [], errors: [] };
 page.on('pageerror', error => report.errors.push(String(error)));
 page.on('console', message => { if (message.type() === 'error') report.errors.push(message.text()); });
@@ -97,15 +97,16 @@ try {
   await page.locator('[data-action=carrot]').click();
   await installFixture();
   await page.locator('[data-input-action=camera]').click();
-  await wait(value => ['BEND_INSTRUCTIONS', 'BEND_SAMPLING'].includes(value.input.calibrationState));
-  await fixture({ knee: 150 });
-  await wait(value => value.input.calibrationReady);
-  const profile = await calibration();
-  await fixture({ knee: 170 });
   await wait(value => value.rabbit3d.mocap?.humanPosesExtracted > 15);
+  assert.equal(await page.locator('.calibration-panel').count(), 0);
+  const profile = await calibration();
+  assert.equal(profile.timestamp, 0);
+  assert.equal(profile.standingThreshold, 160);
+  assert.equal(profile.bendingThreshold, 150);
   await page.waitForTimeout(800);
   let value = await snapshot();
   assert.equal(value.rabbit3d.renderMode, '3d-game');
+  assert.equal(await page.locator('.rabbit-render-mode, [aria-label="阿兔渲染模式"]').count(), 0);
   assert.equal(value.rabbit3d.mocap.enabled, true);
   assert.equal(value.rabbit3d.mocap.referenceReady, false);
   assert.equal(value.rabbit3d.mocap.mappedPoses, 0);
@@ -129,12 +130,12 @@ try {
   await page.waitForTimeout(500);
   const rest = await snapshot();
   const gestures = [
-    { name: 'human-left-mirrored', motion: { left: 80 }, bone: 'upper_arm.R', target: 'rightArmElevation' },
-    { name: 'human-right-mirrored', motion: { right: 80 }, bone: 'upper_arm.L', target: 'leftArmElevation' },
+    { name: 'human-left', motion: { left: 80 }, bone: 'upper_arm.L', target: 'leftArmElevation' },
+    { name: 'human-right', motion: { right: 80 }, bone: 'upper_arm.R', target: 'rightArmElevation' },
     { name: 'both', motion: { left: 80, right: 80 }, bone: 'upper_arm.L', target: 'leftArmElevation' },
     { name: 'lean-left', motion: { lean: 8 }, bone: 'body', target: 'torsoLean' },
     { name: 'lean-right', motion: { lean: -8 }, bone: 'body', target: 'torsoLean' },
-    { name: 'shallow-bend', motion: { knee: 160 }, bone: 'shin.L', target: 'bendAmount' },
+    { name: 'shallow-bend', motion: { knee: 155 }, bone: 'shin.L', target: 'bendAmount' },
   ];
   for (const gesture of gestures) {
     await fixture({ left: 8, right: 8, knee: 170, lean: 0, shift: 0, ...gesture.motion });
@@ -223,7 +224,7 @@ try {
   }
   await fixture({ shift: .16 });
   await wait(value => Math.abs(value.rabbit3d.worldMovement.offset.x) > 2);
-  await fixture({ knee: 150 });
+  await fixture({ knee: 149 });
   await page.waitForTimeout(1100);
   value = await snapshot();
   assert.equal(value.state, 'READY');
@@ -241,7 +242,7 @@ try {
   const lostState = await snapshot();
   const lostMappedPoses = lostState.rabbit3d.mocap.mappedPoses;
   const lostArm = lostState.rabbit3d.quaternions['upper_arm.R'];
-  await fixture({ lost: false, left: 80, right: 8 });
+  await fixture({ lost: false, left: 8, right: 80 });
   let recoveringMotion;
   const recoveryDeadline = Date.now() + 900;
   while (Date.now() < recoveryDeadline) {
@@ -264,12 +265,12 @@ try {
   await wait(value => value.rabbit3d.gameplayReady && value.rabbit3d.mocap.trackingState === 'tracking');
   assert.deepEqual(await calibration(), profile);
   check('Leaving the camera and returning preserves calibration/reference and resumes final-bone driving');
-  check('Fresh reliable pose frames change mapped poses and final mirrored arm bones during action debounce while score and round progress remain held', recoveringMotion);
+  check('Fresh reliable pose frames change mapped poses and the matching arm bone during action debounce while score and round progress remain held', recoveringMotion);
   await fixture({ left: 8, right: 8 });
   await page.waitForTimeout(650);
 
   for (let round = 1; round <= 5; round++) {
-    await fixture({ knee: 150, left: 55, right: 8, shift: 0, factor: 1,
+    await fixture({ knee: 149, left: 8, right: 55, shift: 0, factor: 1,
       torsoFactor: round === 1 ? .65 : 1, widthFactor: round === 1 ? .8 : 1 });
     if (round === 1) {
       const shortening = await wait(value => value.state === 'BENDING' && value.progress > .05);

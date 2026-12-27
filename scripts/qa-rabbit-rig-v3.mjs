@@ -7,6 +7,9 @@ const output = process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-rig-v3-brows
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1512, height: 982 } });
+await page.addInitScript(() => {
+  navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Camera denied', 'NotAllowedError'); };
+});
 const report = { status: 'RUNNING', browser: browser.version(), url: base,
   browserPlugin: 'Browser plugin not available, using installed Chrome through Playwright',
   input: 'Manual and scripted FK through the running Three.js preview. Human webcam not tested.',
@@ -19,7 +22,7 @@ const enter = async version => {
   await page.goto(`${base}?rabbit3dDebug=1&mocapDebug=1&rabbitRig=${version}&rabbitIK=0`);
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
-  await page.locator('[data-input-action=keyboard]').click();
+  await page.locator('[data-input-action=camera]').click();
   const deadline = Date.now() + 15000;
   while (Date.now() < deadline) {
     if ((await snapshot()).rabbit3d.status === 'ready') return;
@@ -74,6 +77,7 @@ try {
   assert.equal(current.rabbit3d.rigVersion, 'v3');
   assert.equal(current.rabbit3d.bones.length, 19);
   assert.equal(await page.getByRole('slider', { name: '左臂', exact: true }).getAttribute('max'), '150');
+  assert.equal(await page.locator('.rabbit-render-mode').count(), 0);
   check('V3 loads through the normal development preview with 19 bones and versioned controls');
   const rest = await pose(cases[0]);
   for (const value of cases) {

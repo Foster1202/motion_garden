@@ -2,7 +2,7 @@
 
 ## 遊戲與操作
 
-主頁 → 開始遊戲 → 莓果大豐收。鏡頭模式等候模型載入、穩定站立及 3、2、1 倒數。鍵盤可直接開始。首次試玩跟住箭嘴去發光的樹旁，輕輕伸腳掂下腳印，見到莓果落下就收腳。試玩不計時、不加分，可按「跳過教學」。完成或跳過後，瀏覽器會以 `motion-garden-berry-practised` 記住選擇。這個標記只記錄是否已試玩。
+主頁 → 開始遊戲 → 莓果大豐收。按「開始遊戲」後開啟鏡頭，企穩後倒數 3、2、1。按鍵也可直接操作。橫移以起始肩寬為準，移動 0.45 個肩寬即可到達最遠位置。首次試玩跟住箭嘴去發光的樹旁，輕輕伸腳掂下腳印，見到莓果落下就收腳。試玩不計時、不加分，可按「跳過教學」。完成或跳過後，瀏覽器會以 `motion-garden-berry-practised` 記住選擇。這個標記只記錄是否已試玩。
 
 正式開始後每次碰中目標樹幹收集三顆莓果，收腳後再跟下一個目標。首頁「設置」及選遊戲畫面「遊戲設置」可選 60／90／120 秒，預設 120 秒。選「莓果不限時」可按自己的節奏收集，按「完成」再確認便可結算。切回計時模式時保留之前選擇的時長。
 
@@ -15,7 +15,7 @@
 - `berry/BerryGuide.ts` 在樹幹底部標出與碰撞區等寬的腳印，箭嘴指向當前目標。
 - `berry/TreeTrunk.ts`：每棵樹的莓果、搖晃、掉落動畫及目標輪廓。
 - `settings/gameSettings.ts`／`SettingsPanel.ts` 保存及選擇挑戰時長，舊設定自動補上120秒並保留既有值。
-- `berry/BerryKickInput.ts`：鍵盤或 PoseCamera / PoseEstimator。
+- `berry/BerryKickInput.ts`：鍵盤與 PoseCamera / PoseEstimator 共用輸入。
 - `mocap/LegExtensionDetector.ts`：無校準、身體尺寸歸一化動作偵測。
 - `mocap/HumanPoseExtractor.ts` 的 `extractLegMotion` → `MotionRetargeter.retargetLegMotion`：沿用動作管線，Berry 路徑不接受 CalibrationProfile。
 - `3d/RabbitRigController.ts`：連續腿部 FK。
@@ -79,7 +79,7 @@ Chrome 使用虛擬攝像頭及合成高置信度關鍵點。舊版在髖中心�
 
 ## 暫停、失敗及資源
 
-回合時鐘使用Phaser遊戲幀的delta及scene timeScale，動作平滑另限制單次步長。肩髖或目標側腿部追蹤中斷時，首 1.5 秒照常計時，之後凍結進度、計時和動畫。鏡頭持續偵測，恢復後倒數 3 秒繼續。中斷達 10 秒可選擇重開鏡頭並保留本局進度，或返回主頁。到達截止時間的同一幀先鎖定COMPLETE，停止計分、釋放鏡頭及推論模型，並立即顯示一次結算。鏡頭錯誤時只可改用鍵盤或返回主頁，Esc 不會關閉錯誤提示。
+回合時鐘使用Phaser遊戲幀的delta及scene timeScale，動作平滑另限制單次步長。肩髖或目標側腿部追蹤中斷時，首 1.5 秒照常計時，之後凍結進度、計時和動畫。鏡頭持續偵測，恢復後倒數 3 秒繼續。中斷達 10 秒可選擇重開鏡頭並保留本局進度，或返回主頁。到達截止時間的同一幀先鎖定COMPLETE，停止計分、釋放鏡頭及推論模型，並立即顯示一次結算。鏡頭未開啟時，按鍵可直接繼續。
 
 暫停停止計分、規則時間、Three更新、推論、樹木／莓果Tweens及UI提示動畫。Berry場景的TweenManager停用自動牆鐘更新，逐幀以同一遊戲delta推進各Tween。UI使用暫停的Web Animations，currentTime 由 animationMs 驅動，教學期間 elapsedMs 保持為零。失去視窗焦點或頁面隱藏自動暫停，須按「繼續玩」恢復，恢復首幀跳過舊delta。返回主頁／重玩會中止載入、停止camera tracks、關閉PoseEstimator、移除影片與事件監聽、銷毀renderer及GPU資源／CanvasTexture。到期、載入失敗及離場都清除動態提示、掉落果實及Tween回調。
 

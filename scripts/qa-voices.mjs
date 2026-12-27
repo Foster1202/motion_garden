@@ -7,6 +7,7 @@ const output = process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-voices';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+await page.context().grantPermissions([]);
 const report = {
   status: 'RUNNING', url, browser: browser.version(),
   browserRoute: 'Browser plugin not available; existing Playwright and installed Chrome',
@@ -153,8 +154,8 @@ const homeReady = async () => {
 const enter = async name => {
   await page.locator('[data-action=start]').click();
   await page.locator(`[data-action=${name === 'CarrotPull' ? 'carrot' : 'berry'}]`).click();
-  if (name === 'CarrotPull') await page.locator('[data-input-action=keyboard]').first().waitFor();
-  else await dialog().locator('[data-action=keyboard]').waitFor();
+  if (name === 'CarrotPull') await page.locator('[data-input-action=camera]').first().waitFor();
+  else await dialog().locator('[data-action=camera]').waitFor();
 };
 const waitVoiceEnded = id => poll(audio, value => {
   const event = value.starts.filter(event => event.id === id).at(-1);
@@ -269,7 +270,7 @@ try {
     manager.unlock = async () => { await new Promise(resolve => setTimeout(resolve, 300)); await unlock(); };
     window.__qaRestoreVoiceUnlock = () => { manager.unlock = unlock; };
   });
-  await page.locator('[data-input-action=keyboard]').first().click();
+  await page.locator('[data-input-action=camera]').first().click();
   await page.waitForTimeout(100);
   assert.equal(await count('carrot-ready'), 0);
   await poll(audio, value => value.active.some(event => event.id === 'carrot-ready'));
@@ -280,7 +281,7 @@ try {
   await waitVoiceEnded('carrot-ready');
   assert.equal(await count('carrot-ready'), 1);
   assert.equal((await sceneAudio('CarrotPull')).voiceEnabled, true);
-  check('Carrot instructions wait for keyboard readiness and delayed audio activation, then produce real nonzero PCM once', { voicePeak });
+  check('Carrot instructions wait for input readiness and delayed audio activation, then produce real nonzero PCM once', { voicePeak });
 
   for (let carrot = 1; carrot <= 5; carrot++) {
     await page.keyboard.down('ArrowDown');
@@ -316,12 +317,12 @@ try {
 
   await page.evaluate(async () => { window.__qaOldVoiceAudio = (await import('/src/main.ts')).game.scene.getScene('CarrotPull').audio; });
   await dialog().locator('[data-action=again]').click();
-  await page.locator('[data-input-action=keyboard]').first().waitFor();
+  await page.locator('[data-input-action=camera]').first().waitFor();
   assert.equal((await page.evaluate(() => window.__qaOldVoiceAudio.snapshot())).destroyed, true);
   const beforeReplay = await count('carrot-ready');
   await page.waitForTimeout(180);
   assert.equal(await count('carrot-ready'), beforeReplay);
-  await page.locator('[data-input-action=keyboard]').first().click();
+  await page.locator('[data-input-action=camera]').first().click();
   await poll(() => count('carrot-ready'), value => value === beforeReplay + 1);
   await page.locator('[data-action=pause]').click();
   await page.waitForTimeout(80);
@@ -336,7 +337,7 @@ try {
   await homeReady();
   assert.equal((await page.evaluate(() => window.__qaOldVoiceAudio.snapshot())).destroyed, true);
   assert.equal((await audio()).active.filter(isVoice).length, 0);
-  check('Carrot replay waits for input selection; explicit pause stops voice, resume replays the current instruction, and Home destroys old audio');
+  check('Carrot replay waits for Start; explicit pause stops voice, resume replays the current instruction, and Home destroys old audio');
 
   await enter('BerryKick');
   await page.waitForTimeout(180);
@@ -349,7 +350,7 @@ try {
     // Seed real targets to keep movement inside the existing reward cooldown assertions.
     scene.round = new BerryKickRound(scene.round.zones, scene.round.durationMs / 1000, () => draws[index++] ?? .25);
   });
-  await dialog().locator('[data-action=keyboard]').click();
+  await dialog().locator('[data-action=camera]').click();
   await poll(() => sceneSnapshot('BerryKick'), value => value.active);
   await poll(audio, value => value.active.some(event => event.id === 'berry-ready'));
   await berryHit(3);
@@ -397,17 +398,17 @@ try {
 
   await page.evaluate(async () => { window.__qaOldVoiceAudio = (await import('/src/main.ts')).game.scene.getScene('BerryKick').audio; });
   await dialog().locator('[data-action=restart]').click();
-  await dialog().locator('[data-action=keyboard]').waitFor();
+  await dialog().locator('[data-action=camera]').waitFor();
   assert.equal((await page.evaluate(() => window.__qaOldVoiceAudio.snapshot())).destroyed, true);
   const beforeBerryReplay = await count('berry-ready');
   await page.waitForTimeout(120);
   assert.equal(await count('berry-ready'), beforeBerryReplay);
-  await dialog().locator('[data-action=keyboard]').click();
+  await dialog().locator('[data-action=camera]').click();
   await poll(() => count('berry-ready'), value => value === beforeBerryReplay + 1);
   await page.locator('.berry-hud [data-action=home]').click();
   await homeReady();
   assert.equal((await audio()).active.filter(isVoice).length, 0);
-  check('Berry replay waits for input selection and Home stops the new instruction');
+  check('Berry replay waits for Start and Home stops the new instruction');
 
   await page.evaluate(async () => {
     const { getGameSettings, saveGameSettings } = await import('/src/game/settings/gameSettings.ts');
@@ -415,7 +416,7 @@ try {
   });
   const beforeDisabledStart = await count('carrot-ready');
   await enter('CarrotPull');
-  await page.locator('[data-input-action=keyboard]').first().click();
+  await page.locator('[data-input-action=camera]').first().click();
   await poll(() => sceneSnapshot('CarrotPull'), value => value.input.ready);
   await page.waitForTimeout(150);
   assert.equal(await count('carrot-ready'), beforeDisabledStart);

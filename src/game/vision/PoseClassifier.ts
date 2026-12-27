@@ -3,9 +3,9 @@ import { imagePoint, calculateAngle, landmarkConfidence, torsoLean } from './pos
 import { PoseSmoother, poseSmoothingAlpha } from './PoseSmoother';
 import type { PoseCandidateState, PoseFrame, PoseLandmark, PoseSnapshot } from './poseTypes';
 import { copyCalibrationProfile, type CalibrationProfile } from '../calibration/calibrationTypes';
-import { observePartialBend } from './partialBend';
+import { observePartialBend, PARTIAL_BEND_CONFIG } from './partialBend';
 import { validateMotionRange } from '../settings/motionRange';
-import { validateCalibration } from '../calibration/calibrationMath';
+import { partialMotionRange, validateCalibration } from '../calibration/calibrationMath';
 
 export class PoseClassifier {
   private readonly leftSmoother = new PoseSmoother();
@@ -20,6 +20,7 @@ export class PoseClassifier {
   private requireStanding = false;
   private fullStandingSince?: number;
   private partialSignal?: number;
+  private neutralThigh?: { signal: number; since: number };
 
   constructor(private readonly requireTorsoPair = false, private readonly lowPerformanceMode = false) {}
 
@@ -74,7 +75,6 @@ export class PoseClassifier {
     const angle = fullAvailable
       ? selectedLegs.reduce((sum, leg) => sum + leg.angle, 0) / selectedLegs.length : undefined;
     const partial = observePartialBend(landmarks, width, height);
-    const partialRange = this.calibration?.partial;
     const standingThreshold = this.calibration?.standingThreshold ?? POSE_CONFIG.standingAngle;
     const bendingThreshold = this.calibration?.bendingThreshold ?? POSE_CONFIG.bendingAngle;
     let metric = fullAvailable && this.calibration?.metric !== 'partial' ? 'knee-angle' as const : 'partial' as const;
@@ -87,6 +87,23 @@ export class PoseClassifier {
       this.partialSignal = signal + (partial.signal - signal) * poseSmoothingAlpha(POSE_CONFIG.smoothingAlpha, elapsedMs);
     }
 
+    // Learn the resting projection during ordinary standing, without asking for a trial bend.
+    const defaults = this.calibration?.timestamp === 0;
+    if (defaults && this.calibration && !this.calibration.partial) {
+      if (!partial || (angle !== undefined && angle < standingThreshold)) this.neutralThigh = undefined;
+      else if (!this.neutralThigh || Math.abs(partial.signal - this.neutralThigh.signal) > PARTIAL_BEND_CONFIG.readySpread) {
+        this.neutralThigh = { signal: partial.signal, since: frame.timestampMs };
+      } else if (frame.timestampMs - this.neutralThigh.since >= 200) {
+        const standing = this.partialSignal!;
+        this.calibration.partial = partialMotionRange(standing, standing + .10);
+      }
+    }
+    const partialRange = this.calibration?.partial;
+    // Front-facing knees can project as straight even while both thighs shorten.
+    const frontalBend = defaults && angle !== undefined && angle >= standingThreshold
+      && this.partialSignal !== undefined && partialRange !== undefined && this.partialSignal >= partialRange.bendingThreshold;
+    if (frontalBend) metric = 'partial';
+
     // Return to exact angles only at a stable standing pose in both calibrated metrics.
     if (metric === 'knee-angle' && this.metric === 'partial' && partial && partialRange) {
       const standing = angle! >= standingThreshold && partial.signal <= partialRange.standingThreshold;
@@ -95,7 +112,7 @@ export class PoseClassifier {
       if (!standing || frame.timestampMs - this.fullStandingSince! < POSE_CONFIG.debounceMs) metric = 'partial';
     } else this.fullStandingSince = undefined;
     if (this.metric !== metric) {
-      this.requireStanding = this.metric !== undefined && Boolean(partialRange);
+      this.requireStanding = this.metric !== undefined && Boolean(partialRange) && !frontalBend;
       this.metric = metric;
       this.candidate = undefined;
       this.candidateSince = frame.timestampMs;
@@ -210,6 +227,7 @@ export class PoseClassifier {
     this.lastValidTimestamp = undefined;
     this.fullStandingSince = undefined;
     this.partialSignal = undefined;
+    this.neutralThigh = undefined;
   }
 
   private emptySnapshot(): PoseSnapshot {

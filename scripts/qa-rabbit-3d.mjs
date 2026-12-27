@@ -10,6 +10,9 @@ const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const report = { browser: browser.version(), browserPlugin: 'Browser plugin not available; Playwright with installed Google Chrome', url: base, checks: [], errors: [], viewports: [], fps: [] };
 const check = (name, detail) => report.checks.push({ name, result: 'PASS', detail });
 const page = await browser.newPage({ viewport: { width: 1512, height: 982 } });
+await page.addInitScript(() => {
+  navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Camera denied', 'NotAllowedError'); };
+});
 page.on('pageerror', error => report.errors.push(String(error)));
 page.on('console', message => { if (message.type() === 'error') report.errors.push(message.text()); });
 const snapshot = () => page.evaluate(async () => (await import('/src/main.ts')).game.scene.getScene('CarrotPull').getDebugSnapshot());
@@ -22,7 +25,7 @@ const enter = async (url = `${base}?rabbitRig=v3&rabbit3dDebug=1`) => {
   await page.goto(url);
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
-  await page.locator('[data-input-action=keyboard]').first().click();
+  await page.locator('[data-input-action=camera]').click();
 };
 const slider = async (name, value) => {
   await page.getByRole('slider', { name, exact: true }).evaluate((input, value) => {
@@ -36,7 +39,9 @@ try {
   assert.ok((await page.locator('body').innerText()).includes('3D 阿兔'));
   assert.equal(await page.locator('vite-error-overlay').count(), 0);
   let rest = await snapshot();
-  assert.equal(rest.rabbit3d.bones.length, 19); assert.equal(rest.rabbit3d.spriteVisible, false);
+  assert.equal(rest.rabbit3d.bones.length, 19);
+  assert.equal(rest.rabbit3d.renderMode, '3d-debug');
+  assert.equal(await page.locator('.rabbit-render-mode, [aria-label="阿兔渲染模式"]').count(), 0);
   check('Page identity, nonblank, no framework overlay, GLB load, 19 bones, single rabbit', rest.rabbit3d.status);
   await page.screenshot({ path: `${output}standing-1512.png` });
   const track=await page.getByRole('slider',{name:'左臂',exact:true}).boundingBox();
@@ -79,53 +84,84 @@ try {
   await page.waitForTimeout(350); assert.equal((await snapshot()).rabbit3d.renderedFrames, pause.rabbit3d.renderedFrames);
   await page.locator('[data-action=resume]').click(); await page.waitForTimeout(300);
   assert.ok((await snapshot()).rabbit3d.renderedFrames > beforePause.rabbit3d.renderedFrames);
-  assert.equal((await snapshot()).animationPaused, true);
-  check('Pause freezes Three frames, resume keeps hidden sprite paused');
+  assert.equal((await snapshot()).score, 0);
+  check('Pause freezes Three frames and resume restores the 3D preview');
   for (const viewport of [{width:1920,height:1080},{width:1440,height:900},{width:1512,height:982},{width:900,height:700},{width:600,height:800}]) {
     await page.setViewportSize(viewport); await page.waitForTimeout(1100);
-    const value = await snapshot(); const geometry = await page.evaluate(() => {
+    const value = await snapshot(); const geometry = await page.evaluate(async () => {
+      const scene = (await import('/src/main.ts')).game.scene.getScene('CarrotPull');
+      const image = scene.rabbit3d.image;
+      const origin = scene.rabbit3d.overlay.rabbit.pivot.position.clone().set(0, 0, 0).project(scene.rabbit3d.overlay.camera);
+      const footX = image.x + (1 + origin.x) * image.displayWidth / 2;
+      const footY = image.y + (1 - origin.y) * image.displayHeight / 2;
       const canvas = document.querySelector('#phaser-stage canvas'); const rect = canvas.getBoundingClientRect();
-      return { x: rect.x, y: rect.y, width: rect.width, height: rect.height, logicalWidth: canvas.width, logicalHeight: canvas.height };
+      return { footX, footY, depth: image.depth, x: rect.x, y: rect.y, width: rect.width, height: rect.height, logicalWidth: canvas.width, logicalHeight: canvas.height };
     });
-    assert.equal(value.rabbit.x, 894); assert.equal(value.rabbit.y, 681); assert.equal(value.rabbit3d.pixelsPerUnit, rest.rabbit3d.pixelsPerUnit);
+    assert.ok(Math.abs(geometry.footX - 894) < .001 && Math.abs(geometry.footY - 681) < .001);
+    assert.equal(value.rabbit3d.pixelsPerUnit, rest.rabbit3d.pixelsPerUnit);
     assert.ok(Math.abs(geometry.width / geometry.height - 1600 / 900) < .002);
     assert.ok(value.layers.find(layer => layer.name === 'foreground').depth > 40);
-    assert.ok(value.carrot.depth > 40);
+    assert.equal(geometry.depth, 40);
     report.viewports.push({ ...viewport, geometry, footCSS: {x:geometry.x+894*geometry.width/1600,y:geometry.y+681*geometry.height/900} });
     report.fps.push({ ...viewport, fps: value.rabbit3d.fps });
     await page.screenshot({ path: `${output}resize-${viewport.width}x${viewport.height}.png` });
   }
   check('FIT alignment, uniform scale, native depth across five viewports');
   await page.setViewportSize({width:1512,height:982});
-  await page.getByRole('combobox',{name:'阿兔渲染模式'}).selectOption('sprite');
-  const sprite = await waitSnapshot(s => s.rabbit3d.mode === 'sprite');
-  assert.equal(sprite.rabbit3d.spriteVisible,true); assert.equal(sprite.rabbit3d.textureExists,false); assert.equal(await page.locator('.rabbit-3d-debug').count(),0);
+  await page.locator('[data-action=pause]').click();
+  await page.locator('dialog[open] [data-action=home]').click();
+  await page.locator('[data-action=start]').waitFor();
+  await enter(`${base}?rabbitRender=sprite`);
+  const game = await waitSnapshot(s => s.rabbit3d.status === 'ready');
+  assert.equal(game.rabbit3d.renderMode, '3d-game');
+  assert.equal(game.rabbit3d.textureExists, true);
+  assert.equal(await page.locator('.rabbit-render-mode, .rabbit-3d-debug').count(), 0);
   for (let carrot=1;carrot<=5;carrot++) {
-    await page.keyboard.down('ArrowDown'); await waitSnapshot(s=>s.state==='GRABBED'); await page.keyboard.up('ArrowDown');
-    await page.keyboard.down('ArrowUp'); await waitSnapshot(s=>s.state==='SUCCESS'); await page.keyboard.up('ArrowUp');
+    await page.keyboard.down('ArrowDown'); await waitSnapshot(s=>s.state==='GRABBED' && s.rabbit3d.gameplay.phase==='ATTACHED'); await page.keyboard.up('ArrowDown');
+    await page.keyboard.down('ArrowUp'); await waitSnapshot(s=>s.state==='SUCCESS' && s.rabbit3d.gameplay.phase==='TRANSFERRING'); await page.keyboard.up('ArrowUp');
     await waitSnapshot(s=>s.score===carrot);
   }
   assert.equal((await snapshot()).state,'COMPLETE');
-  await page.screenshot({path:`${output}sprite-complete.png`});
-  check('Sprite fallback full five-carrot keyboard game, attachment and celebration');
+  await page.screenshot({path:`${output}3d-complete.png`});
+  check('Legacy query still runs the full five-carrot 3D keyboard game with attachment and basket transfer');
   await page.locator('[data-action=home]').click();
   await page.waitForTimeout(150);
   assert.equal(await page.locator('.rabbit-render-mode,.rabbit-3d-debug').count(),0);
   const resources = await page.evaluate(async()=>{const {game}=await import('/src/main.ts');return {textures:game.textures.getTextureKeys().filter(key=>key.startsWith('rabbit-three-')),canvases:document.querySelectorAll('#phaser-stage canvas').length};});
   assert.equal(resources.textures.length,0);assert.equal(resources.canvases,1);
   check('Scene shutdown removes debug UI, dynamic textures and extra canvases',resources);
-  await page.route('**/assets/rabbit3d/rabbit_realtime*.glb', route=>route.fulfill({status:404,body:'not found'}));
-  await enter(); const failed=await waitSnapshot(s=>s.rabbit3d.status.startsWith('fallback:'));
-  assert.equal(failed.rabbit3d.mode,'sprite');assert.equal(failed.rabbit3d.spriteVisible,true);assert.equal(failed.rabbit3d.textureExists,false);
-  check('Actual GLB HTTP failure returns to playable sprite',failed.rabbit3d.status);
-  await page.unroute('**/assets/rabbit3d/rabbit_realtime*.glb');
-  await page.getByRole('combobox',{name:'阿兔渲染模式'}).selectOption('3d');await waitSnapshot(s=>s.rabbit3d.status==='ready');
-  for(let i=0;i<3;i++){await page.getByRole('combobox',{name:'阿兔渲染模式'}).selectOption('sprite');await page.getByRole('combobox',{name:'阿兔渲染模式'}).selectOption('3d');await waitSnapshot(s=>s.rabbit3d.status==='ready');}
-  await page.evaluate(async()=>{const {game}=await import('/src/main.ts');game.scene.getScene('CarrotPull').rabbit3d.overlay.renderer.forceContextLoss();});
-  await waitSnapshot(s=>s.rabbit3d.status.includes('WebGL context lost'));
-  assert.equal((await snapshot()).rabbit3d.spriteVisible,true);
-  check('Actual WebGL context loss returns to sprite');
-  await page.getByRole('combobox',{name:'阿兔渲染模式'}).selectOption('3d');await waitSnapshot(s=>s.rabbit3d.status==='ready');
+  const retry = async () => {
+    await page.locator('dialog[open] [data-action=retry]').click();
+    await page.locator('[data-input-action=camera]').click();
+    await waitSnapshot(s => s.rabbit3d.status === 'ready');
+  };
+  const model = '**/assets/rabbit3d/rabbit_realtime*.glb';
+  await page.route(model, route => route.fulfill({ status: 404, body: 'not found' }));
+  await page.goto(`${base}?rabbitRig=v3&rabbit3dDebug=1`);
+  await page.locator('[data-action=start]').click();
+  await page.locator('[data-action=carrot]').click();
+  const failed = await waitSnapshot(s => s.rabbit3d.status.startsWith('error:'));
+  assert.equal(failed.rabbit3d.mode, 'error');
+  assert.equal(failed.rabbit3d.textureExists, false);
+  assert.equal(await page.locator('#game-ui').getAttribute('data-carrot-render'), 'error');
+  assert.equal(await page.locator('dialog[open] [data-action=home]').count(), 1);
+  check('Actual GLB failure stops rendering and offers retry and Home', failed.rabbit3d.status);
+  await page.unroute(model);
+  await retry();
+  for (let i = 0; i < 3; i++) {
+    await page.evaluate(async () => {
+      const { game } = await import('/src/main.ts');
+      game.scene.getScene('CarrotPull').rabbit3d.overlay.renderer.forceContextLoss();
+    });
+    const lost = await waitSnapshot(s => s.rabbit3d.status.includes('WebGL context lost'));
+    assert.equal(lost.rabbit3d.mode, 'error');
+    assert.equal(lost.rabbit3d.textureExists, false);
+    assert.equal(await page.locator('.rabbit-3d-debug').count(), 0);
+    await retry();
+    assert.equal(await page.locator('.rabbit-3d-debug').count(), 1);
+    assert.equal((await snapshot()).rabbit3d.renderMode, '3d-debug');
+  }
+  check('Repeated WebGL context losses release textures and retry restores exactly one 3D preview');
   await page.evaluate(async()=>{const {game}=await import('/src/main.ts');window.__qaOverlay=game.scene.getScene('CarrotPull').rabbit3d.overlay;});
   await page.locator('[data-action=pause]').click();await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
@@ -134,7 +170,7 @@ try {
   assert.deepEqual(disposed,{geometries:0,textures:1,programs:0,children:0,canvasConnected:false,contextLost:true});
   report.disposedRenderer=disposed;
   assert.equal(await page.locator('.rabbit-render-mode,.rabbit-3d-debug').count(),0);
-  check('Repeated 3D/sprite switching and shutdown while 3D active');
+  check('Shutting down after repeated retries releases the active 3D renderer');
   await page.route('**/assets/rabbit3d/rabbit_realtime*.glb',async route=>{await new Promise(resolve=>setTimeout(resolve,1500));await route.fulfill({status:404,body:'delayed failure'}).catch(()=>{});});
   await enter();await page.locator('[data-action=pause]').click();await page.locator('[data-action=home]').click();await page.waitForTimeout(1700);
   assert.equal(await page.locator('.rabbit-render-mode,.rabbit-3d-debug').count(),0);

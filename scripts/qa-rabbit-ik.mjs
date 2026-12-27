@@ -8,6 +8,9 @@ const output = process.env.QA_OUTPUT ?? '/private/tmp/motion-garden-4c2-ik';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
 const page = await browser.newPage({ viewport: { width: 1512, height: 982 } });
+await page.addInitScript(() => {
+  navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Camera denied', 'NotAllowedError'); };
+});
 const report = {
   status: 'RUNNING', browser: browser.version(), url: base,
   browserPlugin: 'Browser plugin not available; installed Chrome through Playwright',
@@ -49,7 +52,7 @@ async function enter() {
   await page.goto(`${base}?rabbitRig=v3&rabbit3dDebug=1&mocapDebug=1`);
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
-  await page.locator('[data-input-action=keyboard]').click();
+  await page.locator('[data-input-action=camera]').click();
   await waitForIKReady();
 }
 
@@ -232,14 +235,20 @@ try {
   await page.screenshot({ path: `${output}/ik-resize-600.png` });
   await page.setViewportSize({ width: 1512, height: 982 });
   check('Resize preserves rendering and finite debug metrics');
-  await page.getByRole('combobox', { name: '阿兔渲染模式' }).selectOption('sprite');
-  const sprite = await snap();
-  assert.equal(sprite.rabbit3d.mode, 'sprite');
-  assert.equal(sprite.rabbit3d.spriteVisible, true);
-  assert.equal(sprite.rabbit3d.textureExists, false);
-  assert.equal(await page.getByRole('button', { name: '啟用 IK', exact: true }).count(), 0);
-  check('Sprite switch releases IK UI, Three texture and model');
-  await page.getByRole('combobox', { name: '阿兔渲染模式' }).selectOption('3d');
+  assert.equal(await page.locator('.rabbit-render-mode').count(), 0);
+  await page.evaluate(async () => {
+    window.__retiredIK = (await import('/src/main.ts')).game.scene.getScene('CarrotPull').rabbit3d;
+  });
+  await page.locator('[data-action=pause]').click();
+  await page.locator('dialog[open] [data-action=home]').click();
+  await page.locator('[data-action=start]').waitFor();
+  assert.equal(await page.evaluate(() => window.__retiredIK.snapshot().textureExists), false);
+  assert.equal(await page.evaluate(() => window.__retiredIK.destroyed), true);
+  assert.equal(await page.locator('.rabbit-ik-debug').count(), 0);
+  check('Leaving the scene releases IK UI, Three texture and model');
+  await page.locator('[data-action=start]').click();
+  await page.locator('[data-action=carrot]').click();
+  await page.locator('[data-input-action=camera]').click();
   await waitForIKReady();
   assert.equal((await snap()).rabbit3d.ik.enabled, true);
   await page.locator('[data-action=pause]').click();

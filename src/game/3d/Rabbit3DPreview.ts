@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { MathUtils, Quaternion, Vector3 } from 'three';
-import type { RabbitCharacter } from '../characters/RabbitCharacter';
+import { rabbitShadow } from '../art/RabbitShadow';
 import { CARROT_LEAF_HEIGHT } from '../assets/carrotPullAssets';
 import { CARROT_PULL_DEPTHS, CARROT_SCALE, PLANTED_CARROT, getBasketCarrotPlacement } from '../assets/carrotPullLayout';
 import { Rabbit3D } from './Rabbit3D';
@@ -28,11 +28,10 @@ import type { RoundState } from '../systems/CarrotRound';
 import { getGameSettings } from '../settings/gameSettings';
 import { recordThreeFrame } from '../performance/performanceMetrics';
 
-export type RabbitRenderMode = '3d' | 'sprite';
 export class Rabbit3DPreview {
-  mode: RabbitRenderMode = 'sprite';
-  status = 'sprite';
-  purpose: 'debug' | 'game' = 'debug';
+  mode: 'idle' | 'loading' | '3d' | 'error' = 'idle';
+  status = 'idle';
+  private shadow?: Phaser.GameObjects.Image;
   private overlay?: ThreeOverlay;
   private image?: Phaser.GameObjects.Image;
   private texture?: Phaser.Textures.CanvasTexture;
@@ -42,7 +41,7 @@ export class Rabbit3DPreview {
   private mocapDebug?: MocapDebug;
   private carrot?: Carrot3D;
   private appearance?: CarrotAppearance3D;
-  private spriteToWorldScale!: number;
+  private imageToWorldScale!: number;
   private handTracker?: RabbitHandTracker;
   private grabController?: CarrotAttachmentController;
   private grabDebug?: CarrotGrabDebug;
@@ -51,11 +50,8 @@ export class Rabbit3DPreview {
   private worldMotion?: RabbitWorldMotion;
   private gameDebug?: CarrotGameDebug;
   private gameUpdateMs = 0;
-  private target: 'sprite' | 'debug' | 'game' = 'sprite';
-  private manualRenderOverride = false;
-  private cameraFallback = false;
   private gameWasReady = false;
-  private pendingFallback?: string;
+  private pendingError?: string;
   private roundState: RoundState = 'READY';
   private roundProgress = 0;
   private score = 0;
@@ -73,9 +69,7 @@ export class Rabbit3DPreview {
   private request?: AbortController;
   private generation = 0;
   private destroyed = false;
-  private readonly bar = document.createElement('aside');
-  private readonly label = document.createElement('span');
-  private readonly select = document.createElement('select');
+  readonly purpose = this.rigDebug ? 'debug' : 'game';
   private readonly textureKey = `rabbit-three-${crypto.randomUUID()}`;
   private readonly lowPerformance = getGameSettings().lowPerformanceMode;
 
@@ -87,10 +81,8 @@ export class Rabbit3DPreview {
     }
     return this.mocap?.statusMessage;
   }
-  get hasGrabPrototype() { return this.mode === '3d' && !!this.carrot; }
   get isGameplay() { return this.mode === '3d' && this.purpose === 'game'; }
-  get isDebugPreview() { return this.mode === '3d' && this.purpose === 'debug'; }
-  get gameplaySelected() { return this.target === 'game'; }
+  get renderMode() { return this.mode === '3d' ? this.isGameplay ? '3d-game' : '3d-debug' : this.mode; }
   get canAdvanceGameRound() {
     if ((this.roundState === 'READY' && !this.nearGardenBed)
       || (this.roundState === 'BENDING' && !this.atGardenBed)) return false;
@@ -107,42 +99,22 @@ export class Rabbit3DPreview {
   }
   get gameplayReady() {
     if (this.paused || !this.isGameplay || !this.inputStatus?.ready || this.inputStatus.suspended) return false;
-    if (this.inputStatus.mode === 'keyboard') return true;
+    if (this.inputStatus.keyboardActive) return true;
     return this.mocap?.gameplayReady ?? false;
   }
 
-  constructor(private readonly scene: Phaser.Scene, private readonly sprite: RabbitCharacter,
-    private readonly host: HTMLElement, private readonly changed: (preview: boolean) => void,
-    private readonly onHarvestComplete: () => void, private readonly carrotCount: number,
-    private readonly onUproot: (plant: { x: number; y: number }) => void) {
-    this.bar.className = 'rabbit-render-mode';
-    this.bar.append(this.label);
-    if (import.meta.env.DEV) {
-      this.select.setAttribute('aria-label', '阿兔渲染模式');
-      this.select.innerHTML = `<option value="3d">${this.rigDebug ? '3D 開發預覽' : '3D 即時遊戲'}</option><option value="sprite">Sprite 完整遊戲</option>`;
-      this.select.addEventListener('change', () => {
-        this.manualRenderOverride = true;
-        void this.setMode(this.select.value as RabbitRenderMode, this.rigDebug ? 'debug' : 'game');
-      });
-      this.bar.append(this.select);
-    }
-    host.append(this.bar);
-    const requested = new URLSearchParams(location.search).get('rabbitRender');
-    void this.setMode(this.rigDebug && requested !== 'sprite' ? '3d' : 'sprite');
+  constructor(private readonly scene: Phaser.Scene, private readonly host: HTMLElement,
+    private readonly onError: () => void, private readonly onHarvestComplete: () => void,
+    private readonly carrotCount: number, private readonly onUproot: (plant: { x: number; y: number }) => void) {
+    if (this.rigDebug) void this.load();
   }
 
-  async setMode(mode: RabbitRenderMode, purpose: 'debug' | 'game' = 'debug') {
-    if (this.destroyed) return;
+  private async load() {
+    const purpose = this.purpose;
     const generation = ++this.generation;
-    this.release();
-    this.purpose = purpose;
-    this.target = mode === 'sprite' ? 'sprite' : purpose;
-    if (mode === '3d') this.cameraFallback = false;
-    this.mode = 'sprite'; this.sprite.root.setVisible(true); this.restoreSpritePlayback();
-    this.select.value = mode; this.changed(false);
-    if (mode === 'sprite') { this.status = 'sprite'; this.label.textContent = 'Sprite · 完整拔蘿蔔'; this.bar.hidden = !import.meta.env.DEV; return; }
-    this.bar.hidden = false;
-    this.status = 'loading'; this.label.textContent = purpose === 'game' ? '正在準備阿兔…' : '正在載入 3D 阿兔…';
+    this.mode = 'loading';
+    this.status = 'loading';
+    this.host.dataset.carrotRender = this.renderMode;
     this.request = new AbortController();
     try {
       const rabbit = await Rabbit3D.load(rabbitPreviewModelUrl(import.meta.env.BASE_URL, purpose === 'game' ? '' : location.search), this.request.signal);
@@ -157,7 +129,7 @@ export class Rabbit3DPreview {
       this.carrot = carrot;
       const viewport = purpose === 'game' ? CARROT_GAME_VIEWPORT : DEV_CARROT_GRAB_DEBUG ? CARROT_GRAB_VIEWPORT : RABBIT_VIEWPORT;
       try { this.overlay = new ThreeOverlay(rabbit, () => {
-        if (generation === this.generation && !this.destroyed) this.fallback('WebGL context lost');
+        if (generation === this.generation && !this.destroyed) this.fail('WebGL context lost');
       }, viewport, {
         lowPerformance: this.lowPerformance,
         reducedMotion: purpose !== 'game' || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
@@ -168,7 +140,10 @@ export class Rabbit3DPreview {
       if (!this.texture) throw new Error('Unable to allocate rabbit texture');
       this.image = this.scene.add.image(viewport.x, viewport.y, this.textureKey).setOrigin(0)
         .setDisplaySize(viewport.width, viewport.height).setDepth(CARROT_PULL_DEPTHS.rabbit);
-      this.mode = '3d'; this.status = 'ready'; this.sprite.root.setVisible(false); this.sprite.pause();
+      this.mode = '3d';
+      this.status = 'ready';
+      this.host.dataset.carrotRender = this.renderMode;
+      this.shadow = rabbitShadow(this.scene, 0, 0, 1).setDepth(CARROT_PULL_DEPTHS.shadow).setVisible(false);
       rabbit.rig.setIKEnabled(rabbit.rig.version === 'v3' && (purpose === 'game' || new URLSearchParams(location.search).get('rabbitIK') !== '0'));
       rabbit.rig.setArmInwardEnabled(purpose === 'game' || DEV_CARROT_GRAB_DEBUG);
       if (this.carrot) {
@@ -176,7 +151,7 @@ export class Rabbit3DPreview {
         this.handTracker = new RabbitHandTracker(rabbit);
         if (purpose === 'game') {
           const leafHeight = this.carrot.bounds.max.y - this.carrot.gripWorld().y;
-          this.spriteToWorldScale = CARROT_LEAF_HEIGHT / (leafHeight * rabbit.pixelsPerUnit);
+          this.imageToWorldScale = CARROT_LEAF_HEIGHT / (leafHeight * rabbit.pixelsPerUnit);
           this.appearance = new CarrotAppearance3D(this.carrot.model);
           this.coordinator = new CarrotPull3DCoordinator(rabbit, this.carrot, this.handTracker, {
             onUproot: plant => this.onUproot(rabbitWorldToPhaser(plant.x, plant.y, rabbit.pixelsPerUnit)),
@@ -186,13 +161,13 @@ export class Rabbit3DPreview {
               return {
                 position: new Vector3(basket.x, basket.y, 1),
                 rotation: new Quaternion().setFromAxisAngle(new Vector3(0, 0, 1), MathUtils.degToRad(-slot.angle)),
-                scale: slot.scale * this.spriteToWorldScale,
+                scale: slot.scale * this.imageToWorldScale,
               };
             },
             onHarvestComplete: () => {
               if (generation === this.generation && !this.destroyed) this.onHarvestComplete();
             },
-            onAssistanceUnavailable: reason => { this.pendingFallback = reason; },
+            onAssistanceUnavailable: reason => { this.pendingError = reason; },
           });
           this.updateVariety(this.score);
           this.environment = new CarrotPull3DEnvironment(this.scene, {
@@ -212,9 +187,6 @@ export class Rabbit3DPreview {
       }
       this.mocap = new MocapController(rabbit.rig, undefined, purpose === 'game' || DEV_CARROT_GRAB_DEBUG, purpose === 'game');
       if (purpose === 'game') this.worldMotion = new RabbitWorldMotion(rabbit.pivot);
-      this.label.textContent = purpose === 'game' ? '阿兔即時跟隨你 · 自動輔助抓握' : `3D ${rabbit.rig.version.toUpperCase()} 開發預覽 · 骨骼測試，拔蘿蔔請切回 Sprite`;
-      this.bar.hidden = !import.meta.env.DEV;
-      this.changed(true);
       if (purpose === 'game' && DEV_CARROT_GAME_DEBUG) {
         this.tools = document.createElement('aside'); this.tools.className = 'rabbit-tools'; this.host.append(this.tools);
         this.gameDebug = new CarrotGameDebug(this.tools, () => this.gameDebugSnapshot());
@@ -249,18 +221,18 @@ export class Rabbit3DPreview {
       this.update(0);
     } catch (error) {
       if (generation !== this.generation || this.destroyed) return;
-      this.fallback(error instanceof Error ? error.message : String(error));
+      this.fail(error instanceof Error ? error.message : String(error));
     }
   }
 
-  private fallback(reason: string) {
-    this.cameraFallback = this.purpose === 'game';
-    this.target = 'sprite';
-    this.release(); this.mode = 'sprite'; this.status = `fallback: ${reason}`;
-    this.select.value = 'sprite'; this.sprite.root.setVisible(true); this.restoreSpritePlayback(); this.changed(false);
-    this.bar.hidden = false;
-    this.label.textContent = this.purpose === 'game' ? '暫時未能顯示立體阿兔，已轉用原有遊戲畫面。' : '3D 載入失敗，已使用 Sprite 完整遊戲';
-    console.warn('Rabbit 3D preview fell back to sprite:', reason);
+  private fail(reason: string) {
+    ++this.generation;
+    this.mode = 'error';
+    this.status = 'error: ' + reason;
+    this.host.dataset.carrotRender = this.renderMode;
+    this.release();
+    console.warn('Carrot 3D renderer unavailable:', reason);
+    this.onError();
   }
 
   update(deltaSeconds: number) {
@@ -275,8 +247,9 @@ export class Rabbit3DPreview {
       return;
     }
     if (gameReady) this.gameWasReady = true;
-    this.mocap?.update(deltaSeconds);
-    if (this.worldMotion) {
+    const manual = this.isGameplay && this.inputStatus?.keyboardActive;
+    this.mocap?.update(deltaSeconds, performance.now(), !manual);
+    if (this.worldMotion && !manual) {
       const movement = this.mocap?.movementFrame;
       const idle = this.roundState === 'READY' || this.roundState === 'NEXT_ROUND' || this.roundState === 'COMPLETE';
       // The existing assisted grab starts from its measured anchor; approach only within the nearby zone.
@@ -288,7 +261,7 @@ export class Rabbit3DPreview {
     let preparationMs = 0;
     if (this.coordinator) {
       const started = performance.now();
-      const pose = this.mocapEnabled ? this.mocap!.pose : this.updateSimulation(deltaSeconds);
+      const pose = this.mocapEnabled && !manual ? this.mocap!.pose : this.updateSimulation(deltaSeconds);
       this.coordinator.preparePose(deltaSeconds, pose.bendAmount, pose, this.roundProgress);
       preparationMs = performance.now() - started;
     }
@@ -307,13 +280,13 @@ export class Rabbit3DPreview {
         this.grabUpdateMs = performance.now() - started;
       }
     });
-    if (this.pendingFallback) { this.fallback(this.pendingFallback); return; }
+    if (this.pendingError) { this.fail(this.pendingError); return; }
     if (!rendered) return;
-    if (this.isGameplay && this.sprite.shadow) {
+    if (this.shadow) {
       const { pivot, bounds, pixelsPerUnit } = overlay.rabbit;
       const foot = rabbitWorldToPhaser(pivot.position.x, pivot.position.y + bounds.min.y * pivot.scale.y, pixelsPerUnit);
       const unit = pixelsPerUnit * pivot.scale.y;
-      this.sprite.shadow.setPosition(foot.x, foot.y + 2).setDisplaySize(1.95 * unit, .4 * unit);
+      this.shadow.setVisible(true).setPosition(foot.x, foot.y + 2).setDisplaySize(1.95 * unit, .4 * unit);
     }
     const context = texture.context;
     context.clearRect(0, 0, texture.width, texture.height);
@@ -352,11 +325,12 @@ export class Rabbit3DPreview {
   }
 
   setInputStatus(status: MotionInputStatus) {
+    if (status.keyboardActive && !this.inputStatus?.keyboardActive) {
+      this.worldMotion?.reset();
+      this.simulation.bendAmount = this.mocap?.pose.bendAmount ?? 0;
+    }
     this.inputStatus = status;
-    if (this.rigDebug || this.manualRenderOverride || this.cameraFallback || this.destroyed) return;
-    const game = status.mode === 'camera' || (status.mode === 'keyboard' && DEV_CARROT_GAME_SIM);
-    const desired = game ? 'game' : 'sprite';
-    if (desired !== this.target) void this.setMode(game ? '3d' : 'sprite', 'game');
+    if (this.mode === 'idle' && status.mode === 'camera' && !this.destroyed) void this.load();
   }
 
   get carrotGrip() {
@@ -373,7 +347,7 @@ export class Rabbit3DPreview {
     if (score >= this.carrotCount) return;
     const variety = carrotVariety(score, this.carrotCount);
     this.appearance!.setVariety(variety);
-    this.coordinator!.setPlantScale(CARROT_SCALE * variety.scale * this.spriteToWorldScale);
+    this.coordinator!.setPlantScale(CARROT_SCALE * variety.scale * this.imageToWorldScale);
   }
 
   setRoundState(state: RoundState, progress: number, score: number) {
@@ -396,19 +370,7 @@ export class Rabbit3DPreview {
     this.overlay?.rabbit.rig.applyPose(this.simulation);
     return this.simulation;
   }
-  resetMotionInput() {
-    this.gameWasReady = false;
-    this.cameraFallback = false;
-    this.manualRenderOverride = false;
-    this.manualOverride = false;
-    this.mocap?.stop();
-    this.mocap?.resetReference();
-    this.mocapEnabled = false;
-    if (this.mode === '3d') this.label.textContent = this.isGameplay ? '等待鏡頭動作設定，準備好先開始。' : '3D 開發預覽 · 等待鏡頭動作設定';
-    this.overlay?.rabbit.rig.resetPose();
-    this.worldMotion?.reset();
-    this.restoreManualDebug();
-  }
+
   resetMotionReference() { this.mocap?.resetReference(); this.worldMotion?.reset(); }
   pause() {
     this.paused = true; this.mocap?.pause(); this.grabController?.pause(); this.grabDebug?.setPaused(true); this.coordinator?.pause();
@@ -419,7 +381,7 @@ export class Rabbit3DPreview {
   }
 
   private grabTrackingReliable() {
-    if (!this.mocapEnabled) return this.inputStatus?.mode !== 'camera' || this.manualOverride;
+    if (!this.mocapEnabled) return this.inputStatus?.mode !== 'camera' || this.inputStatus.keyboardActive || this.manualOverride;
     const motion = this.mocap?.snapshot();
     const raw = motion?.raw;
     return !!motion && motion.trackingState === 'tracking' && !motion.lastRejection && !!raw
@@ -442,8 +404,6 @@ export class Rabbit3DPreview {
     this.manualOverride = !enabled;
     if (this.mocapEnabled === enabled) return;
     this.mocapEnabled = enabled;
-    this.label.textContent = this.isGameplay ? '阿兔即時跟隨你 · 自動輔助抓握'
-      : enabled ? '3D 即時動作同步 · 開發預覽，完整遊戲請切回 Sprite' : '3D 開發預覽 · 骨骼測試，拔蘿蔔請切回 Sprite';
     this.debug?.destroy(); this.debug = undefined;
     if (!this.isGameplay) this.overlay.rabbit.rig.resetPose();
     if (enabled) this.mocap.enable();
@@ -461,21 +421,14 @@ export class Rabbit3DPreview {
     }
   }
 
-  private restoreSpritePlayback() {
-    this.sprite.resetShadow();
-    const waitingForCamera = this.inputStatus?.mode === 'camera' && (!this.inputStatus.ready || this.inputStatus.suspended);
-    if (waitingForCamera || this.scene.scene.isPaused()) this.sprite.pause();
-    else this.sprite.resume();
-  }
-
   snapshot() {
     return { mode: this.mode, status: this.status, fps: this.overlay?.fps ?? 0, renderedFrames: this.overlay?.renderedFrames ?? 0,
       renderSize: this.overlay?.renderSize,
-      renderMode: this.mode === 'sprite' ? 'sprite' : this.isGameplay ? '3d-game' : '3d-debug',
-      purpose: this.purpose, gameplayReady: this.gameplayReady, gameplaySelected: this.gameplaySelected,
+      renderMode: this.renderMode,
+      purpose: this.purpose, gameplayReady: this.gameplayReady,
       bones: this.overlay ? [...this.overlay.rabbit.rig.bones.keys()] : [],
       quaternions: this.overlay ? Object.fromEntries([...this.overlay.rabbit.rig.bones].map(([name, bone]) => [name, bone.quaternion.toArray()])) : {},
-      pixelsPerUnit: this.overlay?.rabbit.pixelsPerUnit, viewport: this.overlay?.viewport ?? RABBIT_VIEWPORT, spriteVisible: this.sprite.root.visible,
+      pixelsPerUnit: this.overlay?.rabbit.pixelsPerUnit, viewport: this.overlay?.viewport ?? RABBIT_VIEWPORT,
       rootPosition: this.overlay?.rabbit.rig.bones.get('root')?.position.toArray(),
       worldMovement: this.worldMotion?.snapshot(),
       nearGardenBed: this.nearGardenBed,
@@ -484,7 +437,7 @@ export class Rabbit3DPreview {
       camera: this.overlay ? { type: 'OrthographicCamera', position: this.overlay.camera.position.toArray(), direction: [0, 0, -1] } : null,
       textureExists: this.scene.textures.exists(this.textureKey),
       rootClamped: this.overlay?.rabbit.rig.ikSnapshot().feet?.rootClamped, debug: !!this.debug,
-      controlSource: this.mode === 'sprite' ? 'sprite' : this.mocapEnabled ? 'mocap' : 'manual',
+      controlSource: this.inputStatus?.keyboardActive && this.isGameplay ? 'keyboard' : this.mocapEnabled ? 'mocap' : 'manual',
       rigVersion: this.overlay?.rabbit.rig.version, limits: this.overlay?.rabbit.rig.limits,
       armControl: this.overlay?.rabbit.rig.armControl,
       elbowLimitsByRaise: this.overlay?.rabbit.rig.elbowLimitsByRaise,
@@ -500,7 +453,7 @@ export class Rabbit3DPreview {
 
   private release() {
     this.request?.abort(); this.request = undefined;
-    this.pendingFallback = undefined;
+    this.pendingError = undefined;
     this.gameDebug?.destroy(); this.gameDebug = undefined;
     this.coordinator?.dispose(); this.coordinator = undefined;
     this.environment?.destroy(); this.environment = undefined;
@@ -518,6 +471,7 @@ export class Rabbit3DPreview {
     this.lastMocapDiagnosticsMs = -Infinity;
     this.tools?.remove(); this.tools = undefined;
     this.host.classList.remove('mocap-debug-visible');
+    this.shadow?.destroy(); this.shadow = undefined;
     this.image?.destroy(); this.image = undefined;
     if (this.texture) this.scene.textures.remove(this.textureKey);
     this.texture = undefined;
@@ -526,7 +480,7 @@ export class Rabbit3DPreview {
 
   destroy() {
     if (this.destroyed) return;
-    this.destroyed = true; ++this.generation; this.release(); this.bar.remove();
+    this.destroyed = true; ++this.generation; this.release();
   }
 
   private gameDebugSnapshot() {

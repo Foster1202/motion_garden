@@ -5,13 +5,13 @@ export type PoseCameraErrorCode =
   | 'unsupported' | 'cancelled' | 'camera-error';
 
 const CAMERA_MESSAGES: Record<PoseCameraErrorCode, string> = {
-  'permission-denied': '未獲相機權限，請允許使用相機，或改用鍵盤模式。',
-  'no-camera': '找不到相機，請連接相機，或改用鍵盤模式。',
+  'permission-denied': '未獲相機權限，請允許使用相機，或使用按鍵操作。',
+  'no-camera': '找不到相機，請連接相機，或使用按鍵操作。',
   'camera-busy': '相機可能正被其他程式使用，請關閉該程式後重試。',
-  'insecure-context': '相機模式需要 HTTPS 或 localhost，請改用鍵盤模式。',
-  unsupported: '這個瀏覽器不支援相機模式，請改用鍵盤模式。',
+  'insecure-context': '相機模式需要 HTTPS 或 localhost，請使用按鍵操作。',
+  unsupported: '這個瀏覽器不支援相機模式，請使用按鍵操作。',
   cancelled: '相機啟動已取消。',
-  'camera-error': '未能啟動相機，請重試，或改用鍵盤模式。',
+  'camera-error': '未能啟動相機，請重試，或使用按鍵操作。',
 };
 
 export class PoseCameraError extends Error {

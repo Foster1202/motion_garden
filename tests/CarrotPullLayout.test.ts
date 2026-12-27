@@ -5,13 +5,13 @@ import { CARROT_PULL_DEPTHS, FULL_SCENE_LAYERS, fullSceneTransform, DESIGN_WIDTH
 test('full scene layers share one centered transform at the design resolution', () => {
   assert.deepEqual(fullSceneTransform(DESIGN_WIDTH, DESIGN_HEIGHT), { x: 960, y: 540, scale: 1, originX: .5, originY: .5 });
   assert.deepEqual(fullSceneTransform(1600, 900), { x: 800, y: 450, scale: 5 / 6, originX: .5, originY: .5 });
-  assert.deepEqual(FULL_SCENE_LAYERS, ['backgroundFar', 'backgroundMid', 'platform', 'foreground']);
-  assert.ok(CARROT_PULL_DEPTHS.platform < CARROT_PULL_DEPTHS.rabbit);
-  assert.ok(CARROT_PULL_DEPTHS.plantedCarrot < CARROT_PULL_DEPTHS.soilFront);
-  assert.ok(CARROT_PULL_DEPTHS.soilFront < CARROT_PULL_DEPTHS.carriedCarrot);
+  assert.deepEqual(FULL_SCENE_LAYERS, ['backgroundFar', 'backgroundMid', 'foreground']);
+  assert.ok(CARROT_PULL_DEPTHS.backgroundMid < CARROT_PULL_DEPTHS.shadow);
+  assert.ok(CARROT_PULL_DEPTHS.shadow < CARROT_PULL_DEPTHS.soilBack);
+  assert.ok(CARROT_PULL_DEPTHS.soilBack < CARROT_PULL_DEPTHS.basketBack);
   assert.ok(CARROT_PULL_DEPTHS.basketBack < CARROT_PULL_DEPTHS.basketContents);
   assert.ok(CARROT_PULL_DEPTHS.basketContents < CARROT_PULL_DEPTHS.rabbit);
-  assert.ok(CARROT_PULL_DEPTHS.carriedCarrot < CARROT_PULL_DEPTHS.basketFront);
+  assert.ok(CARROT_PULL_DEPTHS.rabbit < CARROT_PULL_DEPTHS.basketFront);
   assert.ok(CARROT_PULL_DEPTHS.foreground < CARROT_PULL_DEPTHS.hud);
   const placements = Array.from({ length: 8 }, (_, index) => getBasketCarrotPlacement(index));
   assert.equal(new Set(placements.map(slot => slot.x)).size, 8);

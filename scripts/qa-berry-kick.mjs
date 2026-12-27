@@ -6,12 +6,12 @@ const url = process.env.QA_URL ?? 'http://127.0.0.1:5175/';
 const output = process.env.QA_OUTPUT ?? '/tmp/berry-kick-qa';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
+const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, permissions: [] });
 const report = {
   status: 'RUNNING', url, browser: browser.version(),
   browserRoute: 'Browser plugin not available; existing Playwright and installed Chrome',
   flow: 'Home settings → random target → wrong tree feedback → accepted target harvests → pause/recovery → countdown → results → replay/home',
-  timing: 'The 60-second round uses normal Phaser updates at timeScale 1. A real Round receives a deterministic RNG before input selection; cosmetic overlap fixtures are identified separately.',
+  timing: 'The 60-second round uses normal Phaser updates at timeScale 1. A real Round receives a deterministic RNG before play; cosmetic overlap fixtures are identified separately.',
   checks: [], errors: [], warnings: [], diagnostics: [], fps: [], targetVisuals: [],
 };
 page.on('pageerror', error => report.errors.push(String(error)));
@@ -36,7 +36,15 @@ const dialog = () => page.locator('dialog[open]');
 const enter = async () => {
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=berry]').click();
-  await dialog().locator('[data-action=keyboard]').waitFor();
+  await dialog().locator('[data-action=camera]').waitFor();
+  assert.equal(await dialog().locator('[data-action=keyboard]').count(), 0);
+};
+const start = async () => {
+  await dialog().locator('[data-action=camera]').click();
+  const current = await wait(value => value.active && value.renderMode === '3d');
+  assert.equal(current.mode, 'keyboard');
+  assert.equal(await dialog().count(), 0);
+  return current;
 };
 const hold = async (key, duration) => {
   await page.keyboard.down(key);
@@ -195,13 +203,13 @@ try {
   await page.locator('.game-settings').getByRole('button', { name: '取消', exact: true }).click();
   await page.evaluate(async () => {
     const { DEFAULT_GAME_SETTINGS, SETTINGS_STORAGE_KEY } = await import('/src/game/settings/gameSettings.ts');
-    const legacy = { ...DEFAULT_GAME_SETTINGS, bendingAngle: 155 };
+    const legacy = { ...DEFAULT_GAME_SETTINGS, homeSteps: 180 };
     delete legacy.berryDurationSeconds;
     localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(legacy));
   });
   await page.locator('[data-action=settings]').click();
   assert.equal(await page.locator('[name=berryDurationSeconds]').inputValue(), '120');
-  assert.equal(await page.locator('[name=bendingAngle]').inputValue(), '155');
+  assert.equal(await page.locator('[name=homeSteps]').inputValue(), '180');
   await page.locator('.game-settings').getByRole('button', { name: '取消', exact: true }).click();
   for (const duration of [90, 120]) {
     await settings(duration);
@@ -244,8 +252,8 @@ try {
       return contact;
     };
   });
-  await dialog().locator('[data-action=keyboard]').click();
-  await wait(value => value.active && value.renderMode === '3d');
+  await start();
+  check('The single start action proceeds to keyboard controls without a modal when camera permission is denied');
   await page.evaluate(() => {
     window.__berryCountdownValues = [];
     window.__berryResultDialogs = 0;
@@ -430,7 +438,7 @@ try {
   check('All ten digits appear once in sequence; normal 60-second expiry immediately stops score, clears animations and shows exactly one result');
 
   await dialog().locator('[data-action=restart]').click();
-  await dialog().locator('[data-action=keyboard]').click();
+  await start();
   await page.locator('[data-action=skip-practice]').click();
   const restarted = await snapshot();
   assert.equal(restarted.score, 0);
@@ -449,8 +457,7 @@ try {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.reload();
   await enter();
-  await dialog().locator('[data-action=keyboard]').click();
-  const reduced = await wait(value => value.active && value.renderMode === '3d');
+  const reduced = await start();
   await verifyTarget(reduced.target);
   report.reducedMotion = await measurePulse(reduced.target, 1900);
   assert.ok(report.reducedMotion.min > .9 && report.reducedMotion.max - report.reducedMotion.min < .01,

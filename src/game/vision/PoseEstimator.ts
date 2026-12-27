@@ -26,9 +26,9 @@ export interface PoseEstimatorAssets {
 export class PoseEstimatorError extends Error {
   constructor(readonly code: 'model-load' | 'inference' | 'cancelled', options?: ErrorOptions) {
     super(code === 'model-load'
-      ? '未能載入動作偵測模型，請重試，或改用鍵盤模式。'
+      ? '未能載入動作偵測模型，請重試，或使用按鍵操作。'
       : code === 'inference'
-        ? '動作偵測暫時中斷，請重試，或改用鍵盤模式。'
+        ? '動作偵測暫時中斷，請重試，或使用按鍵操作。'
         : '動作偵測啟動已取消。', options);
     this.name = 'PoseEstimatorError';
   }

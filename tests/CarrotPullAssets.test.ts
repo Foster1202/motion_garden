@@ -13,8 +13,10 @@ const sourceMetadata = JSON.parse(readFileSync(new URL('../model/assets/rendered
 const publicMetadata = JSON.parse(readFileSync(new URL('../public/assets/carrot_pull/carrot_scene_assets.json', import.meta.url), 'utf8'));
 
 test('legacy scene PNGs remain synchronized with their authored dimensions and hashes', () => {
-  assert.equal(new Set(Object.values(CarrotPullAssetKeys)).size, 8);
+  assert.equal(new Set(Object.values(CarrotPullAssetKeys)).size, 7);
   assert.deepEqual(publicMetadata, sourceMetadata);
+  const platform = readFileSync(new URL('../public/assets/carrot_pull/platform.png', import.meta.url));
+  assert.equal(createHash('sha256').update(platform).digest('hex'), sourceMetadata.layers.platform.sha256);
   for (const [name, layer] of Object.entries(CARROT_PULL_LAYERS)) {
     assert.equal(CarrotPullAssetKeys[name as CarrotPullLayer], layer.key);
     if (name === 'basketFront') continue;
@@ -46,7 +48,7 @@ test('carrot origin preserves the authored leaf-root grip pivot', () => {
 
 test('full scene layers share the authored canvas size and centered origin', () => {
   assert.deepEqual(sourceMetadata.canvas, [CARROT_PULL_DESIGN_SIZE.width, CARROT_PULL_DESIGN_SIZE.height]);
-  assert.equal(CARROT_PULL_FULL_SCENE_LAYERS.length, 4);
+  assert.equal(CARROT_PULL_FULL_SCENE_LAYERS.length, 3);
   for (const name of CARROT_PULL_FULL_SCENE_LAYERS) {
     assert.deepEqual(CARROT_PULL_LAYERS[name].size, sourceMetadata.canvas);
     assert.deepEqual(CARROT_PULL_LAYERS[name].origin, { x: 0.5, y: 0.5 });
@@ -69,7 +71,6 @@ test('preload queues the clay scenery and pivoted carrot sprite and removes its 
   assert.deepEqual(queued.map(item => item.url), [
     './assets/clay_garden/carrot/background_far.webp',
     './assets/clay_garden/carrot/background_mid.webp',
-    './assets/clay_garden/carrot/platform.webp',
     './assets/clay_garden/carrot/foreground.webp',
     './assets/clay_garden/carrot/soil_patch.webp',
     './assets/carrot_pull/carrot.png',

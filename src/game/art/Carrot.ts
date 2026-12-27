@@ -2,8 +2,6 @@ import Phaser from 'phaser';
 import { CARROT_ORIGIN, CarrotPullAssetKeys } from '../assets/carrotPullAssets';
 import { drawCarrotFace, type CarrotVariety } from './carrotVarieties';
 
-// Container origin is the grip; the image's pixel pivot comes from Blender metadata.
-export const CARROT_GRIP = { x: 0, y: 0 } as const;
 const crown = 209;
 
 function carrotTexture(scene: Phaser.Scene, variety: CarrotVariety) {
@@ -32,39 +30,19 @@ function carrotTexture(scene: Phaser.Scene, variety: CarrotVariety) {
   return key;
 }
 
+export function drawCarrotPortrait(scene: Phaser.Scene, variety: CarrotVariety, portrait: HTMLCanvasElement) {
+  if (!scene.textures.exists(CarrotPullAssetKeys.carrot)) return;
+  const texture = scene.textures.get(carrotTexture(scene, variety));
+  const ctx = portrait.getContext('2d')!;
+  ctx.clearRect(0, 0, portrait.width, portrait.height);
+  ctx.drawImage(texture.getSourceImage() as HTMLCanvasElement, 168, 76, 174, 334, 0, 0, portrait.width, portrait.height);
+}
+
 export class Carrot {
-  readonly root: Phaser.GameObjects.Container;
-  readonly vegetable: Phaser.GameObjects.Image;
-  readonly leaves: Phaser.GameObjects.Image;
+  readonly root: Phaser.GameObjects.Image;
 
-  constructor(scene: Phaser.Scene, x: number, y: number, scale = 1) {
-    this.root = scene.add.container(x, y).setScale(scale);
-    const key = scene.textures.exists(CarrotPullAssetKeys.carrot) ? CarrotPullAssetKeys.carrot : '__MISSING';
-    this.vegetable = scene.add.image(0, 0, key).setOrigin(CARROT_ORIGIN.x, CARROT_ORIGIN.y);
-    this.leaves = scene.add.image(0, 0, key).setOrigin(CARROT_ORIGIN.x, CARROT_ORIGIN.y);
-    if (key !== '__MISSING') {
-      this.vegetable.setCrop(0, crown, 512, 512 - crown);
-      this.leaves.setCrop(0, 0, 512, crown);
-    }
-    this.root.add([this.vegetable, this.leaves]);
-  }
-
-  setVariety(variety: CarrotVariety, portrait?: HTMLCanvasElement) {
-    const scene = this.root.scene;
-    if (!scene.textures.exists(CarrotPullAssetKeys.carrot)) return;
-    const key = carrotTexture(scene, variety);
-    this.vegetable.setTexture(key).setOrigin(CARROT_ORIGIN.x, CARROT_ORIGIN.y);
-    if (portrait) {
-      const ctx = portrait.getContext('2d')!;
-      ctx.clearRect(0, 0, portrait.width, portrait.height);
-      ctx.drawImage(this.vegetable.texture.getSourceImage() as HTMLCanvasElement, 168, 76, 174, 334, 0, 0, portrait.width, portrait.height);
-    }
-  }
-
-  gripWorld() { return this.root.getWorldTransformMatrix().transformPoint(CARROT_GRIP.x, CARROT_GRIP.y); }
-
-  alignGrip(point: { x: number; y: number }) {
-    const grip = this.gripWorld();
-    this.root.setPosition(this.root.x + point.x - grip.x, this.root.y + point.y - grip.y);
+  constructor(scene: Phaser.Scene, x: number, y: number, scale: number, variety: CarrotVariety) {
+    const key = scene.textures.exists(CarrotPullAssetKeys.carrot) ? carrotTexture(scene, variety) : '__MISSING';
+    this.root = scene.add.image(x, y, key).setOrigin(CARROT_ORIGIN.x, CARROT_ORIGIN.y).setScale(scale);
   }
 }

@@ -24,6 +24,7 @@ async function waitFor(predicate) {
 }
 
 try {
+  await page.context().grantPermissions([]);
   await page.goto(url);
   await action('settings').click();
   assert.ok(await page.locator('#game-settings-title').evaluate(el => el === document.activeElement));
@@ -57,7 +58,7 @@ try {
   }
   await capture('selection');
   await action('berry').click();
-  await action('keyboard').click();
+  await action('camera').click();
   const start = await waitFor(s => s.active && s.armed.left && s.armed.right);
   assert.equal(start.practice, 'reach');
   assert.equal(start.untimed, true);
@@ -107,7 +108,7 @@ try {
   assert.equal((await snapshot()).paused, false);
   await capture('finish');
   await action('restart').click();
-  await action('keyboard').click();
+  await action('camera').click();
   assert.equal((await waitFor(s => s.active)).practice, null);
   await action('home').click();
   await action('settings').click();
@@ -117,7 +118,7 @@ try {
   await page.reload();
   await action('start').click();
   await action('berry').click();
-  await action('keyboard').click();
+  await action('camera').click();
   const timed = await waitFor(s => s.active && s.elapsedMs > 50);
   assert.equal(timed.practice, null);
   assert.equal(timed.durationMs, 60000);

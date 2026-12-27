@@ -17,11 +17,11 @@
   left: 45%;
 }
 
-.carrot-pull-ui.using-camera:not(.calibrating) .pose-preview {
+.carrot-pull-ui.using-camera .pose-preview {
   bottom: 43%;
 }
 
-.carrot-pull-ui.using-camera:not(.calibrating):has(.rabbit-tools) .motion-controls {
+.carrot-pull-ui.using-camera:has(.rabbit-tools) .motion-controls {
   top: 59%;
   left: 2%;
   right: auto;
@@ -29,11 +29,7 @@
   max-height: 30%;
 }
 
-.carrot-pull-ui.using-camera:not(.calibrating) .rabbit-tools {
+.carrot-pull-ui.using-camera .rabbit-tools {
   top: 20%;
   max-height: 36%;
-}
-
-.carrot-pull-ui.carrot-3d-game .rabbit-render-mode {
-  top: 18%;
 }

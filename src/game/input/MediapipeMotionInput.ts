@@ -116,7 +116,7 @@ export class MediapipeMotionInput implements MotionInput {
     const message = this.paused ? '休息緊，準備好先再繼續。'
       : !personDetected ? '未偵測到人物，請慢慢行到鏡頭前。'
       : trackingLost ? '請讓鏡頭睇到肩膊、腰部同膝頭。'
-      : pose.reason === 'partial-calibration-required' ? '而家只睇到部分姿勢，請重新設定動作。'
+      : pose.reason === 'partial-calibration-required' ? '而家只睇到部分姿勢，請讓鏡頭睇到膝頭。'
       : pose.trackingTransition ? '已切換追蹤方式，請自然企穩再繼續。'
       : pose.state === 'STANDING' ? '準備好啦，慢慢屈膝。'
       : pose.state === 'BENDING' ? '見到你啦！慢慢企返起身。'

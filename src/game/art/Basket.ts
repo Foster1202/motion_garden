@@ -25,8 +25,7 @@ export class Basket {
     for (const carrot of this.contents.splice(score)) carrot.root.destroy(true);
     for (let i = this.contents.length; i < score; i++) {
       const { x, y, angle, scale } = getBasketCarrotPlacement(i);
-      const carrot = new Carrot(this.scene, x, y, scale);
-      carrot.setVariety(carrotVariety(i, this.target));
+      const carrot = new Carrot(this.scene, x, y, scale, carrotVariety(i, this.target));
       carrot.root.setAngle(angle).setDepth(CARROT_PULL_DEPTHS.basketContents);
       this.contents.push(carrot);
     }

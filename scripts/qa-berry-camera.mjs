@@ -46,13 +46,14 @@ const enter = async () => {
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=berry]').click();
   await page.locator('[data-action=camera]').waitFor();
+  assert.equal(await page.locator('dialog [data-action=keyboard]').count(), 0);
   await page.evaluate(async practice => {
     const { BerryKickRound } = await import('/src/game/berry/BerryKickRound.ts');
     const scene = (await import('/src/main.ts')).game.scene.getScene('BerryKick');
     const draws = [0, 1, 0];
     window.__cameraTargetDraws = 0;
     window.__cameraContacts = [];
-    // Seed the real rule model before input selection, retaining the camera and collision pipeline.
+    // Seed the real round before play, retaining the camera and collision pipeline.
     scene.round = new BerryKickRound(scene.round.zones, scene.round.durationMs / 1000,
       () => draws[window.__cameraTargetDraws++] ?? .75, practice);
     const update = scene.round.update.bind(scene.round);
@@ -167,8 +168,8 @@ async function lowPerformanceRun() {
   report.performance = { threeFps: neutral.fps, poseFps: neutral.tracking.poseFps, renderSize, panel: performanceText };
   check('Low mode acquires the partial standing reference with a 320×240 native preview, no mask conversion and reduced 3D rendering');
 
-  await fixture({ shift: .13 });
-  await wait(s => s.rootX < 540 && s.tracking.reliable);
+  await fixture({ shift: .063 });
+  await wait(s => s.rootX < 513 && s.tracking.reliable);
   await fixture({ left: .07 });
   const practiceHit = await wait(s => s.practice === 'retract');
   assert.equal(practiceHit.score, 0);
@@ -221,6 +222,16 @@ async function lowPerformanceRun() {
   assert.equal(await page.evaluate(() => window.__berryStats.closed), 1);
   assert.equal(await page.evaluate(() => window.__berryStats.streams[0].getTracks()[0].readyState), 'ended');
   check('Camera restart after long loss preserves the harvest, target and timer');
+  await fixture({ lost: true });
+  const pausedAgain = await wait(s => s.trackingFrozen);
+  await page.keyboard.down('d');
+  const continued = await wait(s => !s.trackingFrozen && s.rootX > 1087);
+  await page.keyboard.up('d');
+  assert.ok(continued.clock > pausedAgain.clock);
+  assert.equal(continued.mode, 'camera');
+  assert.equal(continued.score, 3);
+  assert.equal(await page.evaluate(() => window.__berryStats.streams.at(-1).getVideoTracks()[0].readyState), 'live');
+  check('A movement key resumes play during tracking loss without closing the camera');
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.locator('.berry-camera-source').count(), 0);
@@ -289,16 +300,18 @@ async function standardRun() {
   check('Moving poses cannot establish the initial reference; stable standing establishes it automatically');
 
   const responseStart = Date.now();
-  await fixture({ shift: .10 });
+  await fixture({ shift: .063 });
   await wait(s => s.tracking.reliable && s.rootX < 750);
   report.stepResponseMs = Date.now() - responseStart;
   assert.ok(report.stepResponseMs < 900, `Synthetic movement response took ${report.stepResponseMs}ms`);
-  const earlyLeft = await settled(-1);
-  await fixture({ shift: -.10 });
-  const earlyRight = await settled(1);
+  const earlyLeft = await settled(-1, .98);
+  await fixture({ shift: -.063 });
+  const earlyRight = await settled(1, .98);
   trackingTrace('initial left offset', earlyLeft);
   trackingTrace('initial right offset', earlyRight);
   closeTo(800 - earlyLeft.rootX, earlyRight.rootX - 800, 8, 'Equal initial left and right travel');
+  assert.ok(earlyLeft.rootX < 513 && earlyRight.rootX > 1087);
+  check('A 0.45-shoulder-width shift reaches both gentle kick positions');
   const start = Date.now();
   await fixture({ sweep: { amplitude: .13, period: 4000, varyScale: true },
     motionStart: await page.evaluate(() => performance.now()), jitter: .0015 });
@@ -329,7 +342,7 @@ async function standardRun() {
   }
   check('48 real seconds of alternating motion retain reference, bidirectional travel and reliability across scale changes and jitter');
 
-  await fixture({ sweep: null, jitter: 0, shift: .10, scale: 1 });
+  await fixture({ sweep: null, jitter: 0, shift: .063, scale: 1 });
   const lateLeft = await settled(-1);
   await fixture({ scale: 1.45 });
   await page.waitForTimeout(850);
@@ -345,7 +358,7 @@ async function standardRun() {
     closeTo(sample.rootX, earlyLeft.rootX, 12, `${label} actual position`);
     trackingTrace(label, sample);
   }
-  await fixture({ shift: -.10, scale: 1 });
+  await fixture({ shift: -.063, scale: 1 });
   const lateRight = await settled(1);
   closeTo(lateRight.rootX, earlyRight.rootX, 12, 'Right travel late in the session');
   trackingTrace('late right', lateRight);
@@ -440,7 +453,8 @@ async function standardRun() {
   assert.equal(await page.evaluate(() => window.__cameraTargetDraws), 1);
   await page.screenshot({ path: `${output}/camera-wrong-right.png` });
   check('Camera projected contact on the wrong tree retains the target and RNG state and produces one feedback event while held');
-  await fixture({ right: 0, shift: .0956, cropAnkles: true });
+  // The 0.14-wide shoulder fixture reaches the same distance as Apple's first pickup position.
+  await fixture({ right: 0, shift: .0595, cropAnkles: true });
   await wait(s => s.rootX > 507 && s.rootX < 523 && s.tracking.mode === 'partial' && s.armed.left && s.armed.right);
   assert.equal((await snapshot()).score, 0);
   await fixture({ left: .0325 }); const left = await wait(s => s.score === 3);
@@ -576,17 +590,22 @@ async function standardRun() {
     source.onError = message => { window.__berryEndedErrors++; onError(message); };
     window.__berryStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended'));
   });
-  await page.locator('dialog [data-action=keyboard]').waitFor();
+  await wait(s => s.phase === 'playing' && s.mode === 'keyboard');
   await page.waitForTimeout(1200);
   assert.equal(await page.evaluate(() => window.__berryEndedErrors), 1);
   assert.equal(await page.evaluate(() => window.__berryStats.closed), 3);
   assert.equal(await page.locator('.berry-camera').count(), 0);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  assert.ok((await snapshot()).clock > 0);
   await page.keyboard.press('Escape');
+  await page.locator('dialog [data-action=resume]').waitFor();
+  const interrupted = await snapshot();
+  await page.waitForTimeout(300);
+  assert.equal((await snapshot()).clock, interrupted.clock);
   await page.keyboard.press('Escape');
-  assert.equal((await snapshot()).phase, 'error');
-  assert.equal((await snapshot()).clock, 0);
-  await page.locator('dialog [data-action=camera-home]').click();
-  check('Escape cannot bypass a camera error');
+  await wait(s => s.clock > interrupted.clock);
+  await page.locator('.berry-hud [data-action=home]').click();
+  check('Camera failure proceeds directly to play with normal pause and resume controls');
   check('Camera ending during initialization clears the preview and reports failure once after the late model closes');
 
   await fixture({ delay: 0, mirrored: true, cropAnkles: true, dimensions: { width: 640, height: 480 } });
@@ -599,13 +618,14 @@ async function standardRun() {
   assert.equal(mirroredNeutral.tracking.reference.direction, -reference.direction);
   assert.equal(mirroredNeutral.target, 'left');
   assert.equal(await page.locator('[data-berry-target]').getAttribute('data-side'), 'left');
-  await fixture({ shift: .10 });
+  await fixture({ shift: .063 });
   const mirroredLeft = await settled(-1);
   closeTo(mirroredLeft.rootX, earlyLeft.rootX, 12, 'Mirrored 4:3 left position');
-  await fixture({ shift: -.10 });
+  await fixture({ shift: -.063 });
   const mirroredRight = await settled(1);
   closeTo(mirroredRight.rootX, earlyRight.rootX, 12, 'Mirrored 4:3 right position');
   await fixture({ shift: -.28 });
+  await wait(s => s.tracking.reliable && s.tracking.current.center > .85);
   const edge = await settled(1, .999);
   assert.ok(edge.tracking.current.center > .85);
   assert.deepEqual(edge.tracking.reference, mirroredNeutral.tracking.reference);
@@ -614,14 +634,24 @@ async function standardRun() {
   trackingTrace('mirrored 640x480 right', mirroredRight);
   trackingTrace('mirrored 640x480 near the frame edge', edge);
   check('A fresh 640×480 mirrored camera session starts with both ankles out of view and retains anatomical direction, travel and edge clamp');
+  await fixture({ shift: .063 });
+  await wait(s => s.rootX < 505 && s.armed.left);
+  await page.keyboard.down('q');
+  const assisted = await wait(s => s.score === 3);
+  assert.equal(assisted.mode, 'camera');
+  assert.equal(assisted.target, 'right');
+  assert.equal(await page.evaluate(() => window.__berryStats.streams.at(-1).getVideoTracks()[0].readyState), 'live');
+  await page.waitForTimeout(1100);
+  assert.equal((await snapshot()).score, 3);
+  await page.keyboard.up('q');
+  check('Camera movement and a keyboard kick harvest once with the live camera still running');
   await page.evaluate(() => window.__berryStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')));
-  await page.locator('dialog [data-action=keyboard]').waitFor();
-  await page.keyboard.press('Escape');
-  assert.equal((await snapshot()).phase, 'error');
-  assert.match(await page.locator('dialog').innerText(), /相機暫停/);
-  await page.locator('dialog [data-action=keyboard]').click();
-  await page.keyboard.down('a'); await page.waitForTimeout(1800); await page.keyboard.up('a');
-  await page.keyboard.down('q'); await wait(s => s.score === 3); await page.keyboard.up('q');
+  const ended = await wait(s => s.phase === 'playing' && s.mode === 'keyboard');
+  assert.equal(ended.score, 3);
+  assert.equal(ended.target, assisted.target);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+  await page.keyboard.down('d'); await wait(s => s.rootX > 1095); await page.keyboard.up('d');
+  await page.keyboard.down('e'); await wait(s => s.score === 6); await page.keyboard.up('e');
   assert.equal((await snapshot()).mode, 'keyboard');
   await page.locator('[data-action=home]').click();
   const resources = await page.evaluate(async () => ({
@@ -631,7 +661,7 @@ async function standardRun() {
   }));
   assert.equal(resources.models, resources.closed); assert.ok(resources.tracks.every(state => state === 'ended'));
   assert.deepEqual(resources.textures, []); report.resources = resources;
-  check('Camera can reopen; ended track offers keyboard fallback; keyboard remains playable; all resources released');
+  check('An ended track preserves progress, keyboard control and target without a modal; all resources released');
 }
 
 try {
