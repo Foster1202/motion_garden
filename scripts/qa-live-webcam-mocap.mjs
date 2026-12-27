@@ -160,8 +160,8 @@ try {
   assert.ok(!different(stable.rabbit3d.quaternions['upper_arm.L'], value.rabbit3d.quaternions['upper_arm.L']));
   check('Natural standing remains stable at the actual arm bone');
 
-  assert.equal(await page.locator('[data-input-action=reference]').isVisible(), true);
-  await page.locator('[data-input-action=reference]').click();
+  await page.locator('[data-action=pause]').click();
+  await page.locator('dialog [data-action=reference]').click();
   await fixture({ left: 70, right: 70 });
   await page.waitForTimeout(900);
   value = await snapshot();

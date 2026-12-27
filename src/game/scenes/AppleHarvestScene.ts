@@ -1,5 +1,5 @@
 import { OrchardTracking } from '../ui/OrchardTracking';
-import { TRACKING_MODE_LABEL } from '../vision/trackingMode';
+import { CAMERA_STATUS } from '../vision/trackingMode';
 import Phaser from 'phaser';
 import { AppleHarvestInput, type AppleHarvestSample } from '../apple/AppleHarvestInput';
 import { AppleHarvestRound, type AppleHarvestEvent } from '../apple/AppleHarvestRound';
@@ -224,14 +224,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.freeze();
     this.setPhase('paused');
     if (explicit) tryVoiceCue(this.audio, 'rest', { allowWhilePaused: true });
-    this.ui.dialog(`
-      <h2 id="dialog-title">休息一陣先</h2><p>準備好再繼續，計時會由呢度開始。</p>
-      <div class="dialog-actions">
-        <button class="button primary" data-action="resume">繼續玩</button>
-        <button class="button secondary" data-action="restart">重新開始</button>
-        <button class="button quiet" data-action="home">返回主頁</button>
-      </div>`, () => this.resume());
-    this.ui.on('resume', () => this.resume());
+    this.ui.pauseDialog('準備好再繼續，計時會由呢度開始。', () => this.resume());
     this.bindExitActions();
   }
 
@@ -416,10 +409,10 @@ export class AppleHarvestScene extends Phaser.Scene {
     const badge = this.trackingBadge;
     badge.hidden = this.phase !== 'playing' && this.phase !== 'camera-ready';
     if (badge.hidden) return;
-    const mode = this.source.mode === 'camera' ? this.source.trackingMode : 'offline';
+    const mode = this.source.mode === 'camera' ? this.source.trackingMode : 'unavailable';
     if (badge.dataset.trackingMode === mode) return;
     badge.dataset.trackingMode = mode;
-    badge.textContent = mode === 'offline' ? '鏡頭未開啟 · 可用按鍵' : TRACKING_MODE_LABEL[mode];
+    badge.textContent = CAMERA_STATUS[mode];
   }
 
   private formatTime() {

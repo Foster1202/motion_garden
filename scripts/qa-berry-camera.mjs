@@ -291,7 +291,7 @@ async function standardRun() {
   assert.ok(personPreview.keptAlpha > 0);
   assert.equal(personPreview.backgroundAlpha, 255);
   check('Berry camera keeps the original image with both preview enhancements disabled by default');
-  assert.equal(await page.locator('[data-berry-tracking]').innerText(), 'Full Tracking');
+  assert.equal(await page.locator('[data-berry-tracking]').innerText(), '鏡頭追蹤正常');
   check('Out-of-frame head does not block full leg tracking; pause during delayed initialization retains camera and resumes');
   const initial = await settled(0);
   const reference = initial.tracking.reference;
@@ -393,7 +393,7 @@ async function standardRun() {
   assert.equal(legsHidden.tracking.legTracking.right.mode, 'partial');
   assert.deepEqual(legsHidden.tracking.legAmounts, { left: 0, right: 0 });
   assert.equal(legsHidden.score, 0);
-  assert.equal(await page.locator('[data-berry-tracking]').innerText(), 'Partial Tracking');
+  assert.equal(await page.locator('[data-berry-tracking]').innerText(), '局部追蹤中');
   trackingTrace('both ankles missing, horizontal translation only', legsHidden);
   assert.deepEqual(legsHidden.tracking.reference, reference);
   await fixture({ hidden: [23], cropAnkles: false, shift: -.12 });
@@ -401,7 +401,7 @@ async function standardRun() {
   await page.waitForTimeout(700);
   const hipStillHidden = await snapshot();
   assert.equal(hipStillHidden.tracking.mode, 'lost');
-  assert.equal(await page.locator('[data-berry-tracking]').innerText(), 'Tracking Lost');
+  assert.equal(await page.locator('[data-berry-tracking]').innerText(), '正在尋找動作');
   assert.deepEqual(hipStillHidden.tracking.reference, reference);
   closeTo(hipStillHidden.rootX, hipHidden.rootX, 1, 'Hip obstruction freeze');
   trackingTrace('hip obstruction', hipStillHidden);
@@ -470,7 +470,7 @@ async function standardRun() {
   assert.equal(left.tracking.legTracking.left.mode, 'partial');
   assert.equal(left.tracking.legTracking.right.mode, 'partial');
   assert.ok(left.feet.left.x >= left.zones.left.x && left.feet.left.x <= left.zones.left.x + left.zones.left.width);
-  assert.equal(await page.locator('[data-berry-tracking]').innerText(), 'Partial Tracking');
+  assert.equal(await page.locator('[data-berry-tracking]').innerText(), '局部追蹤中');
   await page.screenshot({ path: `${output}/camera-partial-left-contact.png` });
   await fixture({ cropAnkles: false });
   const handover = await wait(s => s.tracking.mode === 'full');
@@ -604,6 +604,7 @@ async function standardRun() {
   assert.equal((await snapshot()).clock, interrupted.clock);
   await page.keyboard.press('Escape');
   await wait(s => s.clock > interrupted.clock);
+  assert.equal(await page.locator('[data-berry-tracking]:visible').innerText(), '鏡頭未開啟 · 可用按鍵');
   await page.locator('.berry-hud [data-action=home]').click();
   check('Camera failure proceeds directly to play with normal pause and resume controls');
   check('Camera ending during initialization clears the preview and reports failure once after the late model closes');

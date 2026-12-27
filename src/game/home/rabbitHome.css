@@ -245,34 +245,6 @@
 
 .rabbit-home-ui:not([data-home-phase=playing]) .home-footprints { display: none; }
 
-.home-camera,
-.home-camera-source.camera-preview-native {
-  position: absolute;
-  right: 3.6%;
-  bottom: 9.3%;
-  width: 14%;
-  height: auto;
-  border: max(1px, .22cqw) solid #fff9eb;
-  border-radius: .95cqw;
-  transform: scaleX(-1);
-}
-
-.home-camera-source {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  opacity: 0;
-  pointer-events: none;
-}
-
-.home-tracking {
-  right: 3.6%;
-  bottom: 3.1%;
-  font-size: clamp(8px, 1.08cqw, 18px);
-  padding: .36em .62em;
-}
-.home-tracking[data-tracking-mode=partial]::before { background: #527549; }
-
 .home-how-to {
   list-style: none;
   padding: 0;
@@ -347,9 +319,9 @@
 }
 .home-result-stats strong { font-size: clamp(28px, 3.2cqw, 50px); color: #496044; }
 .home-result-stats span { font-size: clamp(13px, 1.3cqw, 20px); }
-.rabbit-home-ui .rest-dialog:not(.game-intro-dialog) { max-height: 52cqw; }
-.rabbit-home-ui .rest-dialog:not(.game-intro-dialog) .dialog-actions { margin-top: clamp(10px, 2cqw, 25px); }
-.rabbit-home-ui .rest-dialog:not(.game-intro-dialog) .button { min-height: clamp(30px, 3.45cqw, 55px); font-size: clamp(13px, 1.7cqw, 24px); }
+.rabbit-home-ui .rest-dialog:not(.game-intro-dialog, .pause-dialog) { max-height: 52cqw; }
+.rabbit-home-ui .rest-dialog:not(.game-intro-dialog, .pause-dialog) .dialog-actions { margin-top: clamp(10px, 2cqw, 25px); }
+.rabbit-home-ui .rest-dialog:not(.game-intro-dialog, .pause-dialog) .button { min-height: clamp(30px, 3.45cqw, 55px); font-size: clamp(13px, 1.7cqw, 24px); }
 
 @media (max-width: 850px) {
   .home-progress-stages { display: none; }

@@ -592,7 +592,7 @@ async function cameraRun() {
   assert.equal(neutral.input.trackingMode, 'partial');
   assert.equal(neutral.input.leftReliable, true);
   assert.equal(neutral.input.rightReliable, false);
-  assert.equal(await hud('tracking').innerText(), 'Partial Tracking');
+  assert.equal(await hud('tracking').innerText(), '局部追蹤中');
   if (lowPerformanceMode) {
     assert.deepEqual(await page.locator('.apple-camera-source').evaluate(video => ({
       dimensions: [video.videoWidth, video.videoHeight], opacity: getComputedStyle(video).opacity,

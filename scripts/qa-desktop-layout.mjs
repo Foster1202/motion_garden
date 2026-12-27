@@ -12,7 +12,7 @@ const report = { status: 'RUNNING', browser: browser.version(), cases: [], selec
 page.on('pageerror', error => report.errors.push(String(error)));
 
 const games = [
-  { key: 'carrot', title: '拔蘿蔔', introTitle: '體感模式', introHome: '[data-input-action=home]', demo: 'carrot-pull' },
+  { key: 'carrot', title: '拔蘿蔔', introTitle: '拔蘿蔔', introHome: '[data-input-action=home]', demo: 'carrot-pull' },
   { key: 'berry', title: '莓果大豐收', introTitle: '準備好啦！', introHome: '[data-action=home]', demo: 'berry-kick' },
   { key: 'apple', title: '摘蘋果', introTitle: '同阿兔摘蘋果', introHome: '[data-action=home]', demo: 'apple-harvest' },
   { key: 'home-game', title: '阿兔回家', introTitle: '阿兔回家', introHome: '[data-action=home]', demo: 'rabbit-home' },

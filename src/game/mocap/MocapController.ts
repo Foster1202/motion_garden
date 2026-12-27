@@ -122,7 +122,10 @@ export class MocapController {
     }
   }
 
-  get statusMessage() { return this.message; }
+  get standingHint() {
+    if (this.retargeter.requiresReferenceReset) return '請返到原位，或按「暫停」重設參考姿勢。';
+    if (!this.gameplayReady) return '請自然企穩，放鬆雙手。';
+  }
   get pose(): RabbitPose { return this.smoother.pose; }
   get movementFrame() {
     return this.gameplayReady && this.raw

@@ -5,7 +5,6 @@ import { PersonOnlyRenderer } from './PersonOnlyRenderer';
 import { getGameSettings } from '../settings/gameSettings';
 
 export const DEV_POSE_DEBUG = false;
-export const DEV_POSE_PREVIEW = true;
 
 export class PoseDebugOverlay {
   readonly root: HTMLElement;
@@ -20,25 +19,17 @@ export class PoseDebugOverlay {
     this.debug = options.debug ?? Boolean(import.meta.env?.DEV && (DEV_POSE_DEBUG || import.meta.env?.VITE_POSE_DEBUG === 'true'));
     this.root = document.createElement('aside');
     this.root.className = 'pose-preview';
-    this.root.setAttribute('aria-label', '鏡頭小畫面');
-    this.root.innerHTML = '<div class="pose-preview-media"></div><p class="pose-preview-label">鏡頭小畫面 · 本機處理</p><p class="pose-metrics"></p>';
-    const media = this.root.querySelector<HTMLElement>('.pose-preview-media')!;
+    this.root.setAttribute('aria-label', '鏡頭小畫面 · 本機處理');
     video.classList.add('pose-video');
-    if (video.videoWidth && video.videoHeight) media.style.aspectRatio = `${video.videoWidth} / ${video.videoHeight}`;
-    media.append(video);
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
-    media.append(this.canvas);
     this.personRenderer = new PersonOnlyRenderer(video, this.canvas, { nativeVideo: this.settings.lowPerformanceMode });
-    this.root.style.setProperty('--pose-preview-aspect', String(this.canvas.width / this.canvas.height));
-    this.metrics = this.root.querySelector<HTMLElement>('.pose-metrics')!;
+    this.metrics = document.createElement('p');
+    this.metrics.className = 'pose-metrics';
+    this.root.append(video, this.canvas, this.metrics);
     this.metrics.hidden = !this.debug;
-    if (!this.settings.lowPerformanceMode && this.settings.backgroundProcessing) {
-      this.root.querySelector('.pose-preview-label')!.textContent = this.settings.backgroundMode === 'gray'
-        ? '鏡頭小畫面 · 灰色背景 · 本機處理' : '鏡頭小畫面 · 背景模糊 · 本機處理';
-    }
     host.append(this.root);
-    this.setVisible(options.preview ?? (Boolean(import.meta.env?.DEV) && DEV_POSE_PREVIEW));
+    this.setVisible(options.preview ?? true);
   }
 
   setVisible(visible: boolean) { this.root.hidden = !visible; if (!visible) this.clear(); }
@@ -57,8 +48,6 @@ export class PoseDebugOverlay {
       confidenceThreshold: this.settings.confidenceThreshold,
     });
     this.hasFrame = true;
-    this.canvas.parentElement!.style.aspectRatio = `${this.canvas.width} / ${this.canvas.height}`;
-    this.root.style.setProperty('--pose-preview-aspect', String(this.canvas.width / this.canvas.height));
     if (!this.debug) return;
     const number = (value: number | undefined) => value === undefined ? '—' : value.toFixed(3);
     const angle = (value: number | undefined) => value === undefined ? '—' : `${value.toFixed(1)}°`;

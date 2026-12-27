@@ -53,6 +53,18 @@ export class Overlay {
       this.intro.startVideo();
     }
   }
+  pauseDialog(message: string, resume: () => void, cameraControls = '') {
+    this.dialog(`<h2 id="dialog-title">休息一陣先</h2><p>${message}</p>
+      <div class="dialog-actions">
+        <button class="button primary" data-action="resume">繼續玩</button>
+        ${cameraControls}
+        <button class="button secondary" data-action="restart">重新開始</button>
+        <button class="button quiet" data-action="home">返回主頁</button>
+      </div>`, resume);
+    this.modal!.classList.add('pause-dialog');
+    this.on('resume', resume);
+    this.focus('resume');
+  }
   closeModal() {
     this.intro?.stopVideo();
     this.intro = undefined;

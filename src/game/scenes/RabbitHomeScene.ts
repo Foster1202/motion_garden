@@ -10,6 +10,7 @@ import { tryVoiceCue } from '../systems/voiceCue';
 import { CameraCountdown } from '../ui/CameraCountdown';
 import { GameIntroLayout } from '../ui/GameIntroLayout';
 import { Overlay, homeIcon } from '../ui/Overlay';
+import { CAMERA_STATUS } from '../vision/trackingMode';
 import '../home/rabbitHome.css';
 
 type HomePhase = 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'paused' | 'restart'
@@ -17,10 +18,6 @@ type HomePhase = 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'pau
 
 type JourneyPrompt = 'left' | 'right' | 'bridge' | 'step' | 'comfort' | 'ground';
 
-const CAMERA_TRACKING = {
-  full: '鏡頭追蹤正常', partial: '鏡頭追蹤膝頭', lost: '正在尋找動作',
-  opening: '正在開啟鏡頭', unavailable: '鏡頭未開啟 · 可用按鍵',
-};
 const KEYBOARD_HELP = 'Q ／ E 交替踏步　← ／ → 換路';
 const ARRIVAL_REVEAL_MS = 3400;
 
@@ -207,18 +204,9 @@ export class RabbitHomeScene extends Phaser.Scene {
 
   private showPause() {
     this.setPhase('paused');
-    this.ui.dialog(`
-      <h2 id="dialog-title">休息一陣先</h2>
-      <p>阿兔喺度等你。準備好就繼續行啦！</p>
-      <div class="dialog-actions">
-        <button class="button primary" data-action="resume">繼續玩</button>
-        <button class="button secondary" data-action="restart">重新開始</button>
-        <button class="button quiet" data-action="home">返回主頁</button>
-      </div>`, () => this.resume());
-    this.ui.on('resume', () => this.resume());
+    this.ui.pauseDialog('阿兔喺度等你。準備好就繼續行啦！', () => this.resume());
     this.ui.on('restart', () => this.confirmRestart());
     this.bindHome();
-    this.ui.focus('resume');
   }
 
   private confirmRestart() {
@@ -355,7 +343,7 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.ui.text('[data-home-controls]', this.acceptsControls ? KEYBOARD_HELP : '');
     this.trackingBadge.hidden = !this.acceptsControls;
     this.trackingBadge.dataset.trackingMode = mode;
-    this.ui.text('[data-home-tracking]', CAMERA_TRACKING[mode]);
+    this.ui.text('[data-home-tracking]', CAMERA_STATUS[mode]);
   }
 
   private get waitingForBody() {

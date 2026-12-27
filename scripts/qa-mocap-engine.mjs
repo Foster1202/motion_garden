@@ -28,7 +28,7 @@ try{
   assert.equal(sample.scene.input.suspended,true);
   assert.equal(sample.scene.score,0);
   assert.equal(await page.locator('dialog[open]').count(),0);
-  assert.match(await page.locator('.person-status').innerText(),/未偵測到人物/);
+  assert.match(await page.locator('.person-status').innerText(),/正在尋找動作/);
   await page.screenshot({path:`${output}/engine-waiting.png`});
   if (!sample.scene.paused) await page.locator('[data-action=pause]').click();
   report.waitedWithoutAutomaticRest=true;

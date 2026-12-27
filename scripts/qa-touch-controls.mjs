@@ -21,7 +21,7 @@ async function enter(game) {
   assert.ok(await panel.isHidden());
   await start.click();
   await panel.waitFor({ state: 'visible' });
-  assert.equal(await page.locator('.keyboard-hints:visible, .apple-footer:visible, [data-berry-controls]:visible').count(), 0);
+  assert.equal(await page.locator('.keyboard-hints:visible, .apple-footer:visible, .home-control-hint:visible, [data-berry-controls]:visible').count(), 0);
   if (game === 'berry') assert.ok(await page.locator('.berry-footer small').isVisible());
 }
 async function down(code) {

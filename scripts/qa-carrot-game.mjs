@@ -24,7 +24,9 @@ page.on('pageerror', error => report.errors.push(String(error)));
 page.on('console', message => {
   if (message.type() === 'error') {
     const detail = { message: message.text(), url: message.location().url };
-    if (detail.message.includes('net::ERR_FAILED') && expectedFailureUrls.has(detail.url)) {
+    const engineInfo = detail.url.endsWith('/mediapipe/wasm/vision_wasm_internal.js')
+      && detail.message === 'INFO: Created TensorFlow Lite XNNPACK delegate for CPU.';
+    if (engineInfo || (detail.message.includes('net::ERR_FAILED') && expectedFailureUrls.has(detail.url))) {
       report.expectedDiagnostics.push(detail);
     } else report.errors.push(detail);
   }
@@ -321,7 +323,7 @@ async function shoulderArmChecks() {
   assert.equal(rest.rabbit3d.armControl, 'shoulder');
   report.armRestQuaternions = Object.fromEntries(['L', 'R'].map(side => [side, rest.rabbit3d.quaternions[`forearm.${side}`]]));
   await capture('carrot-rest-game');
-  const mirror = await page.locator('.pose-preview-media canvas').evaluate(canvas => getComputedStyle(canvas).transform);
+  const mirror = await page.locator('.pose-preview canvas').evaluate(canvas => getComputedStyle(canvas).transform);
   assert.match(mirror, /^matrix\(-1,/);
   const cases = [
     { name: 'anatomical-left', left: 60, right: 0 },
@@ -476,7 +478,8 @@ async function waitDom(predicate, timeoutMs = 20000) {
       state: document.querySelector('#game-ui')?.dataset.roundState,
       score: document.querySelector('#score')?.textContent,
       progress: document.querySelector('#progress-label')?.textContent,
-      status: document.querySelector('.motion-status')?.textContent,
+      tracking: document.querySelector('.person-status')?.dataset.trackingMode,
+      prompting: !document.querySelector('#prompt').hidden,
     }));
     if (predicate(last)) return last;
     await page.waitForTimeout(30);
@@ -503,7 +506,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   check('Built camera player enters real 3D gameplay and all developer query flags retain player-only controls');
   await fixture({ lost: false, knee: 170 });
   assert.equal(await page.locator('.calibration-panel,[data-input-action=keyboard]').count(), 0);
-  await waitDom(value => /即時動作同步中/.test(value.status ?? ''));
+  await waitDom(value => value.tracking === 'full' && value.prompting);
   await waitForCountdown();
   await capture('production-ready');
   check('Production camera uses the default thresholds and standing reference');
@@ -605,7 +608,7 @@ async function productionShoulderVisuals() {
     }
     previous = value;
     await page.waitForTimeout(750);
-    const state = await waitDom(current => /即時動作同步中/.test(current.status ?? ''));
+    const state = await waitDom(current => current.tracking === 'full' && current.prompting);
     assert.equal(state.state, 'READY');
     assert.equal(state.score, '分數：0');
     const name = `production-shoulder-${value.name}`;
@@ -761,7 +764,7 @@ async function partialBodyGameplay() {
   }
 
   const profile = await startWithVisibleThighs(!frontal);
-  assert.match(await page.locator('.person-status').innerText(), frontal ? /Full Tracking/ : /Partial Tracking/);
+  assert.match(await page.locator('.person-status').innerText(), frontal ? /鏡頭追蹤正常/ : /局部追蹤中/);
   if (lowPerformance) {
     await measurePerformance();
     const view = await snapshot();
@@ -850,10 +853,12 @@ async function partialBodyGameplay() {
   assert.deepEqual(await calibrationProfile(), paired);
   check('Paired metric switches wait for stable standing and retain the same profile and one score');
   await page.evaluate(() => window.__carrotGameStream.getTracks()[0].dispatchEvent(new Event('ended')));
-  await page.locator('[data-input-action=retry]').waitFor();
+  await page.locator('.person-status[data-tracking-mode=unavailable]').waitFor();
+  await page.locator('[data-action=pause]').click();
+  await page.locator('dialog [data-action=camera-retry]').waitFor();
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
   check('Cropped camera disconnect offers a retry and releases the video track');
-  await page.locator('[data-input-action=retry]').click();
+  await page.locator('dialog [data-action=camera-retry]').click();
   await waitSnapshot(ready);
   assert.equal((await snapshot()).score, 1);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.streams), 2);
@@ -903,8 +908,8 @@ async function maximumScaleLayout() {
       });
       return { instruction, meshes, score: rect(document.querySelector('.score-panel')),
         pause: rect(document.querySelector('[data-action=pause]')),
-        headingFits: document.querySelector('#prompt').scrollWidth <= document.querySelector('#prompt').clientWidth,
-        stepsVisible: getComputedStyle(document.querySelector('.steps')).display !== 'none' };
+        headingFits: document.querySelector('.instruction').scrollWidth <= document.querySelector('.instruction').clientWidth,
+        legacyPanel: !!document.querySelector('.steps, .motion-controls') };
     });
     const overlaps = (left, right) => left.left < right.right && left.right > right.left
       && left.top < right.bottom && left.bottom > right.top;
@@ -913,7 +918,7 @@ async function maximumScaleLayout() {
     assert.equal(overlaps(result.score, result.instruction), false, 'Score and instructions');
     assert.equal(overlaps(result.pause, result.instruction), false, 'Pause and instructions');
     assert.equal(result.headingFits, true);
-    assert.equal(result.stepsVisible, false);
+    assert.equal(result.legacyPanel, false);
     report.layoutCases.push({ viewport, ...result });
     await capture(`layout-scale1.5-${viewport.width}`);
   }
@@ -946,7 +951,7 @@ async function harvestFeedback(renderer, count) {
     scales.add(plant.scale);
     const last = score === count - 1;
     assert.equal(plant.face === 'star', last);
-    if (last) assert.match(await page.locator('#helper').innerText(), /金蘿蔔/);
+    if (last) assert.match(await page.locator('#prompt:visible').innerText(), /金蘿蔔/);
     if (last || score === 0) await capture(prefix + '-ready-' + score);
     if (camera) await fixture({ knee: 149 });
     else await page.keyboard.down('ArrowDown');
@@ -1025,11 +1030,15 @@ try {
     assert.equal(value.progress, 0);
     assert.equal(value.input.requestPause, false);
     assert.equal(await page.locator('dialog[open]').count(), 0);
+    assert.match(await page.locator('.instruction').innerText(), /未偵測到人物/);
+    assert.equal(await page.locator('#prompt').isVisible(), false);
     await capture('waiting-for-person');
     check('Empty camera waits without progress or a blocking rest dialog');
     const profile = await startStanding();
     value = await waitSnapshot(item => item.state === 'READY');
     report.calibration = profile;
+    assert.match(await page.locator('.instruction').innerText(), /慢慢屈膝/);
+    assert.equal(await page.locator('.motion-status').isVisible(), false);
     await capture('01-ready');
     await page.locator('.carrot-game-debug').evaluate(details => { details.open = false; });
     check('Default thresholds and standing reference enable READY', profile);
@@ -1101,6 +1110,9 @@ try {
       value.rabbit3d.quaternions[`forearm.${side}`]) < 1e-4, `Ground grab keeps forearm.${side} at Rest`);
     assert.ok(report.firstGrab.maximumAttachStep < .06, 'Attachment grip remains continuous at the scene clock');
     report.assistedGrabActiveSeconds = report.firstGrab.reachElapsed + report.firstGrab.attachment.transitionElapsed;
+    const meter = page.locator('.instruction .hold-track');
+    assert.equal(await meter.isVisible(), true);
+    assert.equal(await meter.evaluate(el => el.firstElementChild.clientWidth === el.clientWidth), true);
     await capture('03-grabbed');
     check('Comfortable bend automatically reaches and attaches through bounded shoulder-only assistance without placement or grab buttons', report.firstGrab);
 

@@ -33,6 +33,7 @@
     "qa:berry-camera": "node scripts/qa-berry-camera.mjs",
     "qa:apple": "node scripts/qa-apple-harvest.mjs",
     "qa:rabbit-home": "node scripts/qa-rabbit-home.mjs",
+    "qa:camera-layout": "node scripts/qa-camera-layout.mjs",
     "qa:desktop-layout": "node scripts/qa-desktop-layout.mjs",
     "qa:home-cover": "node scripts/qa-home-cover.mjs",
     "qa:home-cover-performance": "node scripts/qa-home-cover-performance.mjs",

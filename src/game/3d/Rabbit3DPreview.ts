@@ -77,9 +77,9 @@ export class Rabbit3DPreview {
   get motionHint() {
     if (!this.isMocapActive) return undefined;
     if (this.mocap?.gameplayReady && this.isGameplay && this.roundState === 'READY' && !this.nearGardenBed) {
-      return '可在花園前後左右活動。回到蘿蔔旁站穩，再慢慢屈膝拔蘿蔔。';
+      return '返到蘿蔔旁邊企穩，再慢慢屈膝。';
     }
-    return this.mocap?.statusMessage;
+    return this.mocap?.standingHint;
   }
   get isGameplay() { return this.mode === '3d' && this.purpose === 'game'; }
   get renderMode() { return this.mode === '3d' ? this.isGameplay ? '3d-game' : '3d-debug' : this.mode; }
@@ -190,6 +190,9 @@ export class Rabbit3DPreview {
       if (purpose === 'game' && DEV_CARROT_GAME_DEBUG) {
         this.tools = document.createElement('aside'); this.tools.className = 'rabbit-tools'; this.host.append(this.tools);
         this.gameDebug = new CarrotGameDebug(this.tools, () => this.gameDebugSnapshot());
+        this.host.classList.add('mocap-debug-visible');
+        this.mocapDebug = new MocapDebug(this.tools,
+          () => this.setMocapEnabled(!this.mocapEnabled), () => this.resetMotionReference());
       }
       if (purpose === 'debug' && (DEV_RABBIT_3D_DEBUG || DEV_MOCAP_DEBUG || DEV_CARROT_GRAB_DEBUG)) {
         this.tools = document.createElement('aside'); this.tools.className = 'rabbit-tools'; this.host.append(this.tools);
@@ -206,16 +209,6 @@ export class Rabbit3DPreview {
           this.grabDebug.setPaused(this.paused);
           if (this.paused) this.grabController.pause();
         }
-      }
-      if (import.meta.env.DEV && purpose === 'game') {
-        if (!this.tools) {
-          this.tools = document.createElement('aside');
-          this.tools.className = 'rabbit-tools';
-          this.host.append(this.tools);
-        }
-        this.host.classList.add('mocap-debug-visible');
-        this.mocapDebug = new MocapDebug(this.tools,
-          () => this.setMocapEnabled(!this.mocapEnabled), () => this.resetMotionReference());
       }
       if (this.paused) this.coordinator?.pause();
       this.update(0);

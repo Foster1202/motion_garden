@@ -25,14 +25,15 @@ const snapshot = () => page.evaluate(async () =>
 const assertPreviewLayout = async () => {
   const layout = await page.evaluate(() => {
     const bounds = selector => document.querySelector(selector).getBoundingClientRect();
-    const preview = bounds('.pose-preview');
+    const preview = bounds('.pose-preview canvas');
     const overlap = other => Math.max(0, Math.min(preview.right, other.right) - Math.max(preview.left, other.left))
       * Math.max(0, Math.min(preview.bottom, other.bottom) - Math.max(preview.top, other.top));
-    return { tools: overlap(bounds('.rabbit-tools')), controls: overlap(bounds('.motion-controls')),
+    return { tools: overlap(bounds('.rabbit-tools')), instruction: overlap(bounds('.instruction')),
       status: overlap(bounds('.person-status')), previewRight: preview.right, center: innerWidth / 2 };
   });
   assert.equal(layout.tools, 0, JSON.stringify(layout));
-  assert.equal(layout.controls, 0, JSON.stringify(layout));
+  assert.equal(layout.instruction, 0, JSON.stringify(layout));
+  assert.equal(await page.locator('.motion-controls').count(), 0);
   assert.equal(layout.status, 0, JSON.stringify(layout));
   assert.ok(layout.previewRight > layout.center);
 };
@@ -146,7 +147,7 @@ try {
   assert.equal(value.rabbit3d.mocap.referenceReady, false);
   assert.equal(await page.locator('.calibration-panel').count(), 0);
   await assertNoModal();
-  assert.match(await page.locator('.person-status').innerText(), /未偵測到人物/);
+  assert.match(await page.locator('.person-status').innerText(), /正在尋找動作/);
   await page.screenshot({ path: `${output}/waiting-for-person.png` });
   check('Camera waits beyond the former automatic-rest timeout with no person, calibration or modal');
 
@@ -175,7 +176,7 @@ try {
   assert.equal(profile.standingAngle, 160);
   assert.equal(profile.bendingAngle, 150);
   check('Standing establishes a reference with default angles and no guided setup', profile);
-  assert.match(await page.locator('.person-status').innerText(), /已偵測到人物/);
+  assert.match(await page.locator('.person-status').innerText(), /鏡頭追蹤正常/);
   const personPreview = await page.evaluate(() => {
     const canvas = document.querySelector('.pose-preview canvas');
     const context = canvas.getContext('2d');
@@ -183,7 +184,7 @@ try {
       sourceOpacity: getComputedStyle(document.querySelector('.pose-video')).opacity,
       keptAlpha: context.getImageData(40, 90, 1, 1).data[3],
       backgroundAlpha: context.getImageData(280, 90, 1, 1).data[3],
-      label: document.querySelector('.pose-preview-label').textContent,
+      label: document.querySelector('.pose-preview').getAttribute('aria-label'),
     };
   });
   assert.equal(personPreview.sourceOpacity, '0');
@@ -278,7 +279,7 @@ try {
   await page.waitForTimeout(350);
   assert.equal((await snapshot()).rabbit3d.renderedFrames, paused.rabbit3d.renderedFrames);
   assert.equal(await page.evaluate(() => window.__mocapStats.inferences), pausedInferenceCount);
-  assert.match(await page.locator('dialog[open]').innerText(), /休息一下/);
+  assert.match(await page.locator('dialog[open]').innerText(), /休息一陣先/);
   await page.locator('[data-action=resume]').click();
   await wait(s => s.rabbit3d.mocap.trackingState === 'tracking');
   assert.ok((await snapshot()).rabbit3d.renderedFrames > paused.rabbit3d.renderedFrames);
@@ -434,7 +435,7 @@ try {
     navigator.mediaDevices.getUserMedia = async () => { throw new DOMException('Camera denied', 'NotAllowedError'); };
   });
   await page.locator('[data-input-action=camera]').click();
-  await page.locator('[data-input-action=retry]').waitFor();
+  await page.locator('.person-status[data-tracking-mode=unavailable]').waitFor();
   await wait(s => s.rabbit3d.status === 'ready');
   await page.evaluate(async () => {
     const scene = (await import('/src/main.ts')).game.scene.getScene('CarrotPull');

@@ -8,31 +8,32 @@ import { carrotVariety } from '../art/carrotVarieties';
 import { getGameSettings } from '../settings/gameSettings';
 import './carrotPull.css';
 import { MotionInputController } from '../input/MotionInputController';
-import type { MotionInput, MotionInputStatus } from '../input/MotionInput';
+import type { MotionInputStatus } from '../input/MotionInput';
 import { CarrotRound, type RoundState } from '../systems/CarrotRound';
 import { playSceneBgm } from '../systems/bgmCatalog';
 import { AudioManager } from '../systems/AudioManager';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { resumeTweenClock } from '../systems/pauseTweenClock';
 import { CameraCountdown } from '../ui/CameraCountdown';
-import { Overlay, sproutIcon, carrotIcon } from '../ui/Overlay';
+import { Overlay, carrotIcon } from '../ui/Overlay';
 import { REDUCED_MOTION, SHOW_KEYBOARD_HINTS } from '../config';
 import { Rabbit3DPreview } from '../3d/Rabbit3DPreview';
 import { DEV_CARROT_GRAB_DEBUG } from '../3d/CarrotGrabDebug';
 
-const PROMPTS: Record<RoundState, [string, string]> = {
-  READY: ['慢慢屈膝，幫阿兔拔蘿蔔啦！', '舒服地淺屈膝就得，阿兔會幫你捉穩蘿蔔。'],
-  BENDING: ['做得好，保持舒服嘅幅度。', '慢慢嚟，唔使蹲得深。'],
-  GRABBED: ['阿兔捉實蘿蔔喇！慢慢企返起身。', '阿兔會輔助捉穩，你照自己舒服嘅節奏活動。'],
-  RETURNING: ['慢慢企直，蘿蔔就快出嚟喇！', '企穩一陣，唔使急。'],
-  SUCCESS: ['成功拔到一棵蘿蔔！', '阿兔幫你放入籃，稍等一陣。'],
-  NEXT_ROUND: ['準備好再拔下一棵啦！', '慢慢嚟，阿兔陪住你。'],
-  COMPLETE: ['完成啦！蘿蔔全部入籃喇！', '做得好，休息一下啦。'],
+const PROMPTS: Record<RoundState, string> = {
+  READY: '慢慢屈膝，幫阿兔拔蘿蔔啦！',
+  BENDING: '保持住，唔使蹲得深。',
+  GRABBED: '捉實喇！慢慢企返起身。',
+  RETURNING: '慢慢企直，蘿蔔就快出嚟喇！',
+  SUCCESS: '拔到喇！等阿兔放入籃。',
+  NEXT_ROUND: '準備好再拔下一棵啦！',
+  COMPLETE: '完成啦！蘿蔔全部入籃喇！',
 };
 
 export class CarrotPullScene extends Phaser.Scene {
   private model!: CarrotRound;
-  private motion!: MotionInput;
+  private motion!: MotionInputController;
+  private cameraHint!: HTMLElement;
   private audio!: AudioManager;
   private ui!: Overlay;
   private countdown!: CameraCountdown;
@@ -88,14 +89,19 @@ export class CarrotPullScene extends Phaser.Scene {
     this.ui = new Overlay();
     this.ui.render(`
       <header class="game-hud">
-        <div class="score-panel"><span class="score-label"><canvas width="174" height="334" aria-hidden="true"></canvas><strong id="score">分數：0</strong></span><span id="progress-label">進度：0 / ${this.model.target}</span></div>
-        <div class="game-name">${sproutIcon}<span>拔蘿蔔</span></div>
-        <button class="button light" data-action="pause"><span aria-hidden="true">Ⅱ</span> 暫停</button>
+        <h1>拔蘿蔔</h1>
+        <p class="instruction" role="status"><span id="prompt">${PROMPTS.READY}</span><span class="motion-status" hidden></span>
+          <span class="hold-track" aria-hidden="true"><span id="hold-fill"></span></span>
+        </p>
+        <div class="score-panel"><canvas width="174" height="334" aria-hidden="true"></canvas>
+          <div><strong id="score">分數：0</strong><span id="progress-label">進度：0 / ${this.model.target}</span></div>
+        </div>
+        <button class="button secondary" data-action="pause">暫停</button>
+        <button class="button quiet" data-action="leave">主頁</button>
       </header>
-      <section class="instruction" aria-label="遊戲提示"><h1 id="prompt" aria-live="polite">${PROMPTS.READY[0]}</h1><p id="helper">${PROMPTS.READY[1]}</p></section>
-      <div class="steps" aria-label="拔蘿蔔步驟"><span data-step="bend" class="current"><b>1</b> 淺屈膝</span><i aria-hidden="true">—</i><span data-step="stand"><b>2</b> 企返起身</span><i aria-hidden="true">—</i><span data-step="collect"><b>3</b> 收穫蘿蔔</span></div>
-      <div class="hold-indicator" aria-hidden="true"><span id="hold-caption">準備好未？</span><div class="hold-track"><div id="hold-fill"></div></div></div>
-      <footer class="game-footer"><div class="keyboard-hints" ${SHOW_KEYBOARD_HINTS ? '' : 'hidden'}><span>按鍵操作</span><span><kbd>↓</kbd> / <kbd>S</kbd>：屈膝</span><span><kbd>↑</kbd> / <kbd>W</kbd>：站立</span><span><kbd>Esc</kbd>：休息</span></div><p>慢慢嚟，唔使急。</p></footer>`);
+      <footer class="keyboard-hints" ${SHOW_KEYBOARD_HINTS ? '' : 'hidden'}>↓ / S 屈膝 · ↑ / W 企直 · Esc 暫停</footer>`);
+    this.cameraHint = this.ui.root.querySelector('.motion-status')!;
+    this.ui.on('leave', () => this.scene.start('Menu'));
     this.showVariety();
     this.countdown = new CameraCountdown(this.ui.root);
     this.ui.on('pause', () => this.pauseGame(true));
@@ -127,11 +133,10 @@ export class CarrotPullScene extends Phaser.Scene {
       onStatus: status => {
         if (this.completionShown) return;
         this.rabbit3d?.setInputStatus(status);
+        this.showCameraHint(status);
         this.setTrackingSuspended(status.mode === 'camera' && (!status.ready || status.suspended));
         this.updateVoiceContext(status);
       },
-      isContinuousPreview: () => this.rabbit3d?.isMocapActive ?? false,
-      getMotionHint: () => this.rabbit3d?.motionHint,
     });
     this.rabbit3d = new Rabbit3DPreview(this, this.ui.root, () => this.rendererFailed(),
       () => this.finishCelebration(), this.model.target, plant => this.animatePull(plant));
@@ -140,10 +145,20 @@ export class CarrotPullScene extends Phaser.Scene {
     this.ui.root.dataset.carrotRender = this.rabbit3d.renderMode;
     this.ui.root.classList.add(this.rabbit3d.purpose === 'game' ? 'carrot-3d-game' : 'rabbit-preview');
     if (this.rabbit3d.purpose === 'debug') {
-      this.ui.text('#prompt', '3D 阿兔 · 開發預覽');
-      this.ui.text('#helper', DEV_CARROT_GRAB_DEBUG ? '用手動骨骼或鏡頭移動雙手，再以開發按鈕測試抓握。'
+      this.ui.text('#prompt', DEV_CARROT_GRAB_DEBUG ? '用手動骨骼或鏡頭移動雙手，再以開發按鈕測試抓握。'
         : '骨骼滑塊與即時同步只供開發測試。');
     }
+  }
+
+  private showCameraHint(status: MotionInputStatus) {
+    if (!status.mode || this.paused || this.rabbit3d?.purpose !== 'game') return;
+    const hint = status.keyboardActive ? ''
+      : status.cameraStatus === 'initializing' ? '正在開啟鏡頭…'
+      : status.suspended ? status.message : this.rabbit3d.motionHint ?? '';
+    if (this.cameraHint.textContent === hint) return;
+    this.cameraHint.textContent = hint;
+    this.cameraHint.hidden = !hint;
+    this.ui.root.querySelector<HTMLElement>('#prompt')!.hidden = !!hint;
   }
 
   private rendererFailed() {
@@ -169,9 +184,9 @@ export class CarrotPullScene extends Phaser.Scene {
     event.preventDefault();
     this.pauseGame(true);
   };
-  private readonly onBlur = () => { if (this.motion?.getStatus?.().ready) this.pauseGame(); };
+  private readonly onBlur = () => { if (this.motion.getStatus().ready) this.pauseGame(); };
   private readonly onVisibility = () => {
-    if (this.motion instanceof MotionInputController && this.motion.showingIntro) return;
+    if (this.motion.showingIntro) return;
     if (document.hidden) this.pauseGame();
   };
 
@@ -191,11 +206,27 @@ export class CarrotPullScene extends Phaser.Scene {
           tryVoiceCue(audio, 'rest', { allowWhilePaused: true });
       });
     }
-    this.motion.pause?.();
+    this.motion.pause();
     this.rabbit3d?.pause();
     this.scene.pause();
-    this.ui.dialog(`<div class="dialog-symbol">${sproutIcon}</div><h2 id="dialog-title">休息一下</h2><p>準備好先再繼續，唔使急。</p><div class="dialog-actions"><button class="button primary" data-action="resume">繼續</button><button class="button secondary" data-action="restart">重新開始</button><button class="button quiet" data-action="home">返回主頁</button></div>`, () => this.resumeGame());
-    this.ui.on('resume', () => this.resumeGame());
+    const preview = this.motion.cameraPreview;
+    const controls = preview
+      ? `<label class="preview-toggle"><input type="checkbox" ${preview.root.hidden ? '' : 'checked'}> 顯示鏡頭小畫面</label>
+         <button class="button secondary" data-action="reference">重設參考姿勢</button>`
+      : this.motion.canRetry ? '<button class="button secondary" data-action="camera-retry">重新開啟鏡頭</button>' : '';
+    this.ui.pauseDialog('準備好先再繼續，唔使急。', () => this.resumeGame(), controls);
+    if (preview) {
+      const toggle = this.ui.root.querySelector<HTMLInputElement>('.preview-toggle input')!;
+      toggle.addEventListener('change', () => preview.setVisible(toggle.checked));
+      this.ui.on('reference', () => {
+        this.resumeGame();
+        this.motion.resetReference();
+      });
+    }
+    this.ui.on('camera-retry', () => {
+      this.resumeGame();
+      void this.motion.startCamera();
+    });
     this.ui.on('restart', () => this.scene.restart());
     this.ui.on('home', () => this.scene.start('Menu'));
   }
@@ -213,7 +244,7 @@ export class CarrotPullScene extends Phaser.Scene {
     resumeTweenClock(this.tweens);
     this.scene.resume();
     this.rabbit3d?.resume();
-    this.motion.resume?.();
+    this.motion.resume();
   }
 
   private complete() {
@@ -240,13 +271,11 @@ export class CarrotPullScene extends Phaser.Scene {
       this.missedHold = true;
     }
     if (state === 'BENDING') this.clearGameplayVoiceCues();
-    this.ui.text('#prompt', retry ? '慢慢嚟，準備好再試一次。' : PROMPTS[state][0]);
     const finalPlant = state === 'READY' && this.model.score === this.model.target - 1;
-    this.ui.text('#helper', finalPlant ? '最後一棵係金蘿蔔，慢慢嚟！' : PROMPTS[state][1]);
+    this.ui.text('#prompt', retry ? '慢慢嚟，準備好再試一次。'
+      : finalPlant ? '最後一棵係金蘿蔔，慢慢屈膝啦！' : PROMPTS[state]);
     if (state === 'NEXT_ROUND') this.showVariety();
     if (!REDUCED_MOTION) this.ui.root.querySelector('#prompt')?.animate([{ opacity: .25, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320 });
-    const activeStep = ['READY', 'BENDING'].includes(state) ? 'bend' : ['GRABBED', 'RETURNING'].includes(state) ? 'stand' : 'collect';
-    this.ui.root.querySelectorAll<HTMLElement>('[data-step]').forEach(el => el.classList.toggle('current', el.dataset.step === activeStep));
     if (state === 'GRABBED' && previous !== 'RETURNING' && this.grabSoundScore !== this.model.score) {
       this.missedHold = false;
       this.grabSoundScore = this.model.score;
@@ -286,7 +315,7 @@ export class CarrotPullScene extends Phaser.Scene {
   update(_time: number, delta: number) {
     if (!this.model || this.paused || this.completionShown) return;
     const inputSample = this.motion.sample();
-    const inputStatus = this.motion.getStatus?.();
+    const inputStatus = this.motion.getStatus();
     if (inputStatus?.requestPause) { this.pauseGame(); return; }
     this.rabbit3d?.setMotionSample(inputSample);
     this.rabbit3d?.setRoundState(this.model.state, this.model.progress, this.model.score);
@@ -444,8 +473,6 @@ export class CarrotPullScene extends Phaser.Scene {
     }
     const fill = this.ui.root.querySelector<HTMLElement>('#hold-fill');
     if (fill) fill.style.width = `${holding ? this.model.progress * 100 : full ? 100 : 0}%`;
-    const caption = state === 'GRABBED' ? '捉實喇！' : state === 'RETURNING' ? '慢慢企返起身' : state === 'SUCCESS' ? '做得好！' : state === 'BENDING' ? '慢慢屈膝…' : '準備好未？';
-    this.ui.text('#hold-caption', caption);
   }
 
   getDebugSnapshot() {
@@ -457,7 +484,7 @@ export class CarrotPullScene extends Phaser.Scene {
       basket: this.basket.snapshot(),
       layers: this.garden.layers.map(layer => ({ name: layer.name, key: layer.texture.key, x: layer.x, y: layer.y, scaleX: layer.scaleX, scaleY: layer.scaleY, originX: layer.originX, originY: layer.originY, depth: layer.depth })),
       missingAssets: getMissingCarrotPullAssets(this),
-      input: this.motion.getStatus?.(),
+      input: this.motion.getStatus(),
       rabbit3d: this.rabbit3d?.snapshot(),
     };
   }

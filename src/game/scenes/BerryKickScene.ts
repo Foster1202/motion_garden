@@ -1,6 +1,6 @@
 import { rabbitShadow } from '../art/RabbitShadow';
 import { OrchardTracking } from '../ui/OrchardTracking';
-import { TRACKING_MODE_LABEL } from '../vision/trackingMode';
+import { CAMERA_STATUS, TRACKING_MODE_LABEL } from '../vision/trackingMode';
 import Phaser from 'phaser';
 import { Overlay } from '../ui/Overlay';
 import { GameIntroLayout } from '../ui/GameIntroLayout';
@@ -182,8 +182,9 @@ export class BerryKickScene extends Phaser.Scene {
     this.resetHints();
     if (this.trackingStatus) {
       this.trackingStatus.hidden = false;
+      this.trackingStatus.dataset.trackingMode = 'unavailable';
       this.trackingStatus.title = message;
-      this.trackingStatus.textContent = '鏡頭未開啟 · 可用按鍵';
+      this.trackingStatus.textContent = CAMERA_STATUS.unavailable;
     }
     if (this.paused) return;
     tryVoiceCue(this.audio, 'cameraFailed', { interrupt: true });
@@ -288,6 +289,7 @@ export class BerryKickScene extends Phaser.Scene {
         <p>已經收集咗 ${this.round.score} 顆莓果。</p>
         <button class="button primary" data-action="confirm-finish">完成收集</button>
         <button class="button secondary" data-action="resume">繼續玩</button>`, () => this.resume());
+      this.ui.on('resume', () => this.resume());
       this.ui.on('confirm-finish', () => {
         this.audio.resume();
         this.paused = this.round.paused = false;
@@ -295,15 +297,10 @@ export class BerryKickScene extends Phaser.Scene {
         this.finish();
       });
     } else {
-      this.ui.dialog(`<h2 id="dialog-title">休息一陣先</h2>
-        <p>準備好先再慢慢嚟。</p>
-        <button class="button primary" data-action="resume">繼續玩</button>
-        <button class="button secondary" data-action="restart">重新開始</button>
-        <button class="button quiet" data-action="home">返回主頁</button>`, () => this.resume());
+      this.ui.pauseDialog('準備好先再慢慢嚟。', () => this.resume());
       this.ui.on('restart', () => this.scene.restart());
       this.ui.on('home', () => this.home());
     }
-    this.ui.on('resume', () => this.resume());
   }
   private resume() {
     if (!this.canPause || this.dead || document.hidden) return;
@@ -462,9 +459,13 @@ export class BerryKickScene extends Phaser.Scene {
 
   private updateTrackingDiagnostics(force = false) {
     const camera = this.inputSource.mode === 'camera';
-    if (this.trackingStatus) {
-      this.trackingStatus.hidden = !camera || this.phase === 'opening';
-      if (camera) this.ui.text('[data-berry-tracking]', TRACKING_MODE_LABEL[this.inputSource.trackingMode]);
+    if (this.trackingStatus && camera) {
+      this.trackingStatus.hidden = this.phase === 'opening';
+      const mode = this.inputSource.trackingMode;
+      if (this.trackingStatus.dataset.trackingMode !== mode) {
+        this.trackingStatus.dataset.trackingMode = mode;
+        this.trackingStatus.textContent = CAMERA_STATUS[mode];
+      }
     }
     if (!this.trackingHud && !this.trackingLog) return;
     if (this.trackingHud) this.trackingHud.hidden = !camera;
