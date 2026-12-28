@@ -144,6 +144,16 @@ None.
 
 ## Verification and handoff history
 
+### 2026-12-28 — 2026-12-28-carrot-silent-tracking — Keep Carrot guidance visible during tracking switches
+- Owner / agent: Codex.
+- Branch / base: main / 642771b. Pre-edit git pull --ff-only PASS.
+- Request / scope: Silence only the Carrot tracking switch notice. Preserve controls, loss guidance, badge, recognition, action guards and scoring.
+- Changes: src/game/input/MediapipeMotionInput.ts keeps the game prompt visible while switching and recovering. Actual tracking loss still takes priority. scripts/qa-carrot-game.mjs checks prompt visibility, badge updates and loss guidance.
+- Validation: PASS npm run sync:assets, npm run typecheck, npm test (559), npm run build, npm run build:app and npm run qa:build-targets (181 matching files). PASS QA_PARTIAL_ONLY=1 npm run qa:carrot-game equivalent via node scripts/qa-carrot-game.mjs (8 checks). Verified the switch stayed suspended until standing and a completed harvest scored once. Compared rendered prompts before and after using a simulated camera. Evidence in /private/tmp/mg-silent-paired and /private/tmp/mg-silent-after.
+- Risks / blockers: Human camera and physical tablet trials NOT RUN. No known blocker.
+- Next action: None.
+- Delivery: origin/main with automatic Cloudflare deployment.
+
 ### 2026-12-28 — 2026-12-28-lead-timed-carrot — Timed Carrot Pull
 - Owner / agent: Codex Lead with settings, QA script and read-only audit helpers.
 - Branch / base: `main` / `3ee3d5a`. Pre-edit `git pull --ff-only` PASS.

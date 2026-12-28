@@ -811,6 +811,9 @@ async function partialBodyGameplay() {
   await fixture({ kneesHidden: true });
   const lost = await waitSnapshot(value => value.input.trackingMode === 'lost');
   assert.equal(lost.input.suspended, true);
+  assert.match(await page.locator('.motion-status:visible').innerText(), /膝頭/);
+  assert.equal(await page.locator('.person-status:visible').innerText(), '正在尋找動作');
+  await capture('tracking-lost');
   await page.waitForTimeout(300);
   assert.equal((await snapshot()).score, 0);
   await fixture({ kneesHidden: false });
@@ -864,14 +867,29 @@ async function partialBodyGameplay() {
     return;
   }
   const paired = await startWithVisibleThighs(false);
+  const badge = page.locator('.person-status:visible');
+  assert.equal(await badge.innerText(), '鏡頭追蹤正常');
+  const prompt = await page.locator('#prompt:visible').innerText();
+  const changes = await page.locator('#prompt').evaluateHandle(element => {
+    let hiddenChanges = 0;
+    const observer = new MutationObserver(() => hiddenChanges++);
+    observer.observe(element, { attributes: true, attributeFilter: ['hidden'] });
+    return () => { observer.disconnect(); return hiddenChanges; };
+  });
   await fixture({ knee: 149, anklesCropped: true });
   await waitSnapshot(value => value.input.trackingMode === 'partial' && value.input.suspended);
   await page.waitForTimeout(400);
   const unconfirmed = await snapshot();
   assert.equal(unconfirmed.state, 'READY');
   assert.equal(unconfirmed.score, 0);
+  assert.equal(unconfirmed.input.suspended, true);
+  assert.equal(await badge.innerText(), '局部追蹤中');
+  assert.equal(await page.locator('#prompt:visible').innerText(), prompt);
+  await capture('tracking-switch');
   await fixture({ knee: 170 });
   await waitSnapshot(ready);
+  assert.equal(await changes.evaluate(stop => stop()), 0, 'Mode switching and recovery keep the game prompt visible');
+  await changes.dispose();
   await fixture({ knee: 149 });
   await waitSnapshot(grabbed);
   await fixture({ anklesCropped: false });
@@ -881,6 +899,7 @@ async function partialBodyGameplay() {
   await waitSnapshot(value => value.score === 1 && value.input.trackingMode === 'full');
   await page.waitForTimeout(400);
   assert.equal((await snapshot()).score, 1);
+  assert.equal(await badge.innerText(), '鏡頭追蹤正常');
   assert.deepEqual(await calibrationProfile(), paired);
   check('Paired metric switches wait for stable standing and retain the same profile and one score');
   await page.evaluate(() => window.__carrotGameStream.getTracks()[0].dispatchEvent(new Event('ended')));

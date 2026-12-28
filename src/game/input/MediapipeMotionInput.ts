@@ -44,6 +44,7 @@ export class MediapipeMotionInput implements MotionInput {
   private trackingState: CameraTrackingState = 'CAMERA_INITIALIZING';
   private pendingTrackingState?: CameraTrackingState;
   private trackingStateSince = 0;
+  private silentModeSwitch = false;
 
   constructor(private readonly options: MediapipeInputOptions = {}) {
     const settings = getGameSettings();
@@ -113,11 +114,14 @@ export class MediapipeMotionInput implements MotionInput {
       : trackingLost ? 'TRACKING_UNSTABLE'
       : this.recovering ? 'PERSON_DETECTED' : 'TRACKING_READY';
     this.updateTrackingState(desiredTrackingState, now);
+    // Keep the current game prompt visible through the switch and its recovery window.
+    if (trackingLost || !this.recovering) this.silentModeSwitch = false;
+    else if (pose.trackingTransition) this.silentModeSwitch = true;
     const message = this.paused ? '休息緊，準備好先再繼續。'
       : !personDetected ? '未偵測到人物，請慢慢行到鏡頭前。'
       : trackingLost ? '請讓鏡頭睇到肩膊、腰部同膝頭。'
       : pose.reason === 'partial-calibration-required' ? '而家只睇到部分姿勢，請讓鏡頭睇到膝頭。'
-      : pose.trackingTransition ? '已切換追蹤方式，請自然企穩再繼續。'
+      : this.silentModeSwitch ? ''
       : pose.state === 'STANDING' ? '準備好啦，慢慢屈膝。'
       : pose.state === 'BENDING' ? '見到你啦！慢慢企返起身。'
       : pose.state === 'TRANSITION' ? '見到你啦！企穩少少，準備好先開始。' : '企喺鏡頭前面，等阿兔見到你。';
@@ -147,6 +151,7 @@ export class MediapipeMotionInput implements MotionInput {
 
   reset() {
     this.classifier.reset();
+    this.silentModeSwitch = false;
     this.recovering = true;
     this.reliableSince = undefined;
     this.lastReliableTimestampMs = undefined;
