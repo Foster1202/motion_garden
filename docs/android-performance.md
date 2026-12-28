@@ -39,7 +39,7 @@ QA_URL=http://127.0.0.1:5187/ QA_OUTPUT=/private/tmp/mg-audio npm run qa:audio-t
 
 ## 小米安裝後比較
 
-需重新安裝 0.2.3 APK，已安裝的舊版不會因 GitHub 原始碼更新而自動改變。沿用相同簽名，可直接覆蓋保留設定；不要先解除安裝。此輪只產生本機 APK，未建立公開 Release 標籤，README 的 GitHub latest 下載仍指向此前公開版本。
+需重新安裝 0.2.3 APK，已安裝的舊版不會因 GitHub 原始碼更新而自動改變。沿用相同簽名，可直接覆蓋保留設定；不要先解除安裝。[Android 0.2.3 Release](https://github.com/Foster1202/motion_garden/releases/tag/android-v0.2.3) 已上傳相同的簽名 APK；[直接下載 APK](https://github.com/Foster1202/motion_garden/releases/download/android-v0.2.3/Motion-Garden-Android.apk)，或取得 [Android SHA256SUMS](https://github.com/Foster1202/motion_garden/releases/download/android-v0.2.3/SHA256SUMS)。來源為 `1994399`，APK SHA-256 為 `dce4b104abd5d1ab9292e088877347c1f81e3ff9ba126307fc72500a07d0e9d5`。此獨立發布不變更 Mac／共用 latest，README 安卓按鈕已指向新版。
 
 先回首頁把低效能模式關閉、背景處理保持關閉，開啟「顯示效能數據」，儲存並重新開局。記錄平板型號、系統／WebView、推理 ms、Pose／Phaser／3D FPS（標準 Android 3D 約 30 是設計上限）。推理列出現 Worker 代表已使用背景識別；若回退主執行緒會沒有此標籤。比較同樣站位與動作下的標準／低模式，觀察能否抓穩、伸腳後收腳、抬手放低、換路與背景音樂連續性。
 

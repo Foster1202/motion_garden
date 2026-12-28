@@ -11,13 +11,13 @@ Motion Garden Rabbit Exercise Game — BME3S02 Service-Learning 專案。提供 
 | 平台 | 下載最新版 | 要求與安裝方法 |
 | --- | --- | --- |
 | **Mac（Apple Silicon／Intel）** | **[下載 Mac 安裝包（DMG）](https://github.com/Foster1202/motion_garden/releases/latest/download/Motion-Garden-mac-universal.dmg)** | macOS 13 或更新；開啟 DMG，把「動態花園」拖入 Applications。 |
-| **Android（含小米平板及其他品牌）** | **[下載 Android 安裝包（APK）](https://github.com/Foster1202/motion_garden/releases/latest/download/Motion-Garden-Android.apk)** | Android 7／API 24 或更新、Android System WebView 108+；下載後開啟 APK 安裝。 |
+| **Android（含小米平板及其他品牌）** | **[下載 Android 安裝包（APK）](https://github.com/Foster1202/motion_garden/releases/download/android-v0.2.3/Motion-Garden-Android.apk)** | Android 7／API 24 或更新、Android System WebView 108+；下載後開啟 APK 安裝。 |
 
 兩邊都需要支援 WebGL 2 的圖形硬件，建議橫向畫面至少 640×360。遊戲、模型、配音及示範影片全部隨包附上，安裝後可離線遊玩。鏡頭玩法需有系統可辨識的攝像頭，Android 遊戲開始後同時提供觸屏按鈕；USB 攝像頭仍受裝置驅動與系統支援限制。
 
 **目前 Mac 下載版為未經 Apple 公證的試用包**，首次開啟可能需要按 Apple 官方指引在「隱私權與安全性」確認允許。[Mac 安裝、更新與安全提示](docs/mac-app.md)。Android 安裝時須允許目前的瀏覽器／檔案管理器安裝 APK，安裝後可關閉該權限；相機只在遊戲要求時申請。[Android／小米安裝與更新說明](docs/android-app.md)。
 
-[最新版本說明](https://github.com/Foster1202/motion_garden/releases/latest) · [下載 SHA256SUMS](https://github.com/Foster1202/motion_garden/releases/latest/download/SHA256SUMS)。日後可直接安裝新版覆蓋更新；Android 請保留原應用，不必先解除安裝。
+[Android v0.2.3 版本說明](https://github.com/Foster1202/motion_garden/releases/tag/android-v0.2.3) · [Android SHA256SUMS](https://github.com/Foster1202/motion_garden/releases/download/android-v0.2.3/SHA256SUMS) · [Mac 版本說明](https://github.com/Foster1202/motion_garden/releases/latest) · [Mac SHA256SUMS](https://github.com/Foster1202/motion_garden/releases/latest/download/SHA256SUMS)。日後可直接安裝新版覆蓋更新；Android 請保留原應用，不必先解除安裝。
 
 Mac 要切換全螢幕，可用「顯示」選單。若曾拒絕相機權限，可從「動態花園 → 相機權限設定…」更改，然後重啟。各平台的設定獨立保存。
 
@@ -73,6 +73,8 @@ Mac 打包需要 macOS。Android 需要 JDK 21、SDK Platform 36 和 Build Tools
 
 ## 發布新版
 
+本次 Android 0.2.3 使用獨立的 `android-v0.2.3` Release，附件為已驗證的簽名 APK 與 Android 專用 `SHA256SUMS`；安卓按鈕直接指向該版本。共用 latest 仍為 Mac／Android 0.2.2 聯合版本，以保留 Mac 下載。以下 `vX.Y.Z` 流程用於日後兩平台聯合發布。
+
 - **網頁**　推送至 `main` 會觸發 [Cloudflare 部署](.github/workflows/deploy-cloudflare.yml)。這個流程只發布網頁。
 - **安裝包**　[安裝包工作流程](.github/workflows/release-installers.yml)由穩定版本標籤 `vX.Y.Z` 觸發。Android 沿用同一把發行密鑰。Mac 未配置 Apple 憑證時提供 ad-hoc 簽名的未公證試用包。簽名資料只透過 [GitHub Secrets](docs/cross-platform.md#簽名與-secrets) 注入 CI，請勿提交私鑰或密碼。
 
@@ -104,7 +106,7 @@ Actions 先執行測試和雙構建比對，再分別構建、驗證 APK 和 Uni
 
 ## 低效能模式
 
-Android 0.2.3 的本機優化版使用背景 Worker 辨識、原生鏡頭預覽及直接 3D 紋理上傳；標準模式保留原畫質，3D 繪製約 30 FPS，動作判定獨立更新。需重新安裝新版 APK；此輪未建立公開 Release，頂部 latest 下載不會自動取得本機版本。[改動、音樂檢查與小米比較方法](docs/android-performance.md)。
+已發布的 Android 0.2.3 優化版使用背景 Worker 辨識、原生鏡頭預覽及直接 3D 紋理上傳；標準模式保留原畫質，3D 繪製約 30 FPS，動作判定獨立更新。請從頂部 Android 按鈕下載新版 APK，直接覆蓋安裝以保留設定。[改動、音樂檢查與小米比較方法](docs/android-performance.md)。
 
 在首頁「設置」勾選「低效能模式」並儲存，下次開局套用。此選項預設關閉。開啟後，相機優先請求 320×240，姿勢推論約 10 FPS，背景處理暫停，3D 畫布降低解像度及更新頻率。可獨立勾選「顯示效能數據」比較兩種模式。Raspberry Pi 4GB／8GB 和 AMD GX-215JJ Windows 的部署、比較方法及驗證範圍見 [低效能模式部署與測試](docs/low-performance-mode.md)。
 
@@ -291,6 +293,8 @@ src/game/scenes/CarrotPullScene.ts # Generic MotionInput only; no pose math
 背景、籃子及 HUD 由 Phaser 繪製，Three.js 負責阿兔、抓握及蘿蔔入籃動畫。`CarrotRound` 以開局時所選的棵數判定完成。
 
 ## 驗證與界線
+
+Android 0.2.3 已在[獨立 Release](https://github.com/Foster1202/motion_garden/releases/tag/android-v0.2.3)發布。公開 APK 為 75,031,396 bytes，與本機已測版本逐 byte 相同；已重新檢查簽名、版本及全部 181 個離線檔案，並以免登入下載核對 SHA-256。0.2.3 的程式／遊戲驗證見 [AGENTS.md](AGENTS.md)；下段為舊聯合版本的歷史發布驗證。
 
 [v0.2.2 發布驗證](https://github.com/Foster1202/motion_garden/actions/runs/51947816812)通過 541 項測試。從公開連結下載的 APK 和 DMG 均通過 SHA-256 校驗，包內 180 個共用檔案與網頁構建逐一相符。Android 發行憑證與 v0.2.1 相同。Mac 在 Apple Silicon 上直接從唯讀安裝盤啟動，通過 6 項安裝盤檢查及 20 項原生應用檢查。這次沒有在 Android 平板或 Intel Mac 實機試玩。
 
