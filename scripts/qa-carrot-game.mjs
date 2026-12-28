@@ -53,11 +53,11 @@ async function capture(name) {
   await page.screenshot({ path: `${output}/${name}.png` });
   report.screenshots.push(`${name}.png`);
 }
-async function enter(search = '?carrotGameDebug=1', count) {
+async function enter(search = '?carrotGameDebug=1', duration) {
   await page.goto(`${base}${search}`);
-  if (lowPerformance || count) {
+  if (lowPerformance || duration) {
     await page.locator('[data-action=settings]').click();
-    if (count) await page.locator('[name=carrotCount]').selectOption(String(count));
+    if (duration) await page.locator('[name=carrotDurationSeconds]').selectOption(String(duration));
     if (lowPerformance) {
       await page.locator('[name=lowPerformanceMode]').check();
       await page.locator('[name=showPerformanceMetrics]').check();
@@ -66,6 +66,19 @@ async function enter(search = '?carrotGameDebug=1', count) {
   }
   await page.locator('[data-action=start]').click();
   await page.locator('[data-action=carrot]').click();
+}
+
+async function expireRound() {
+  await page.evaluate(async () => {
+    const scene = (await import('/src/main.ts')).game.scene.getScene('CarrotPull');
+    scene.model.remainingMs = 100;
+  });
+  const result = await waitSnapshot(value => value.state === 'COMPLETE');
+  assert.equal(result.remainingMs, 0);
+  assert.equal(await page.locator('[data-carrot-time]').textContent(), '00:00');
+  assert.equal(await page.locator('[data-carrot-result]').textContent(), String(result.score));
+  assert.equal(await page.locator('[data-carrot-duration]').textContent(), result.durationMs / 1000 + ' 秒');
+  return result;
 }
 
 async function denyCamera() {
@@ -165,6 +178,11 @@ async function waitForCountdown(interrupt = false) {
   for (const digit of ['3', '2', '1']) {
     await countdown.filter({ hasText: digit }).waitFor();
     assert.equal(await page.locator('#game-ui').getAttribute('data-round-state'), 'READY');
+    if (!production) {
+      const before = await snapshot();
+      assert.equal(before.remainingMs, before.durationMs);
+      assert.equal(before.clockStarted, false);
+    }
     if (interrupt && digit === '3') {
       await capture('countdown-restarted');
       await fixture({ knee: 149 });
@@ -227,6 +245,7 @@ async function pauseAndResume(label) {
   assert.equal(after.state, before.state, label);
   assert.equal(after.progress, before.progress, label);
   assert.equal(after.score, before.score, label);
+  assert.equal(after.remainingMs, before.remainingMs, label);
   assert.deepEqual(after.rabbit3d.gameplay, before.rabbit3d.gameplay, label);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.inferences), inferences, label);
   await page.locator('[data-action=resume]').click();
@@ -242,6 +261,7 @@ async function lossAndRecovery(label) {
   assert.equal(after.state, before.state, label);
   assert.equal(after.progress, before.progress, label);
   assert.equal(after.score, before.score, label);
+  assert.equal(after.remainingMs, before.remainingMs, label);
   assert.equal(after.rabbit3d.gameplay.phase, before.rabbit3d.gameplay.phase, label);
   assert.equal(after.rabbit3d.gameplay.pullProgress, before.rabbit3d.gameplay.pullProgress, label);
   assert.equal(after.rabbit3d.gameplay.transferElapsed, before.rabbit3d.gameplay.transferElapsed, label);
@@ -477,7 +497,7 @@ async function waitDom(predicate, timeoutMs = 20000) {
       renderMode: document.querySelector('#game-ui')?.dataset.carrotRender,
       state: document.querySelector('#game-ui')?.dataset.roundState,
       score: document.querySelector('#score')?.textContent,
-      progress: document.querySelector('#progress-label')?.textContent,
+      time: document.querySelector('[data-carrot-time]')?.textContent,
       tracking: document.querySelector('.person-status')?.dataset.trackingMode,
       prompting: !document.querySelector('#prompt').hidden,
     }));
@@ -494,7 +514,8 @@ async function productionGame() {
     body: `export const FilesetResolver = { forVisionTasks: async () => ({}) };
 export const PoseLandmarker = { createFromOptions: async () => window.__createCarrotGameLandmarker() };`,
   }));
-  await enter('?rabbit3dDebug=1&mocapDebug=1&carrotGrabDebug=1&carrotGameDebug=1&carrotGameSim=1');
+  await enter('?rabbit3dDebug=1&mocapDebug=1&carrotGrabDebug=1&carrotGameDebug=1&carrotGameSim=1', 60);
+  assert.equal(await page.locator('[data-carrot-time]').textContent(), '01:00');
   await installFixture(true);
   await page.locator('[data-input-action=camera]').click();
   await waitDom(value => value.renderMode === '3d-game');
@@ -508,30 +529,39 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   assert.equal(await page.locator('.calibration-panel,[data-input-action=keyboard]').count(), 0);
   await waitDom(value => value.tracking === 'full' && value.prompting);
   await waitForCountdown();
+  const started = Date.now();
   await capture('production-ready');
   check('Production camera uses the default thresholds and standing reference');
   await productionShoulderVisuals();
-  for (let round = 1; round <= 5; round++) {
+  for (let round = 1; round <= 6; round++) {
     await fixture({ knee: 149 });
     await waitDom(value => value.state === 'GRABBED');
     await fixture({ knee: 170 });
-    const value = await waitDom(value => value.score === `分數：${round}`);
+    const value = await waitDom(value => value.score === String(round));
     report.rounds.push({ production: true, round, ...value });
-    if (round < 5) await waitDom(value => value.state === 'READY');
+    await waitDom(value => value.state === 'READY');
   }
-  const completed = await waitDom(value => value.state === 'COMPLETE' && /5\s*\/\s*5/.test(value.progress ?? ''));
+  assert.equal(await page.locator('[data-carrot-result]').count(), 0);
+  await waitDom(value => value.time === '00:10', 55000);
+  assert.equal(await page.locator('[data-carrot-timer]').getAttribute('data-urgent'), 'true');
+  await capture('production-final-seconds');
+  const completed = await waitDom(value => value.state === 'COMPLETE' && value.time === '00:00');
+  const elapsed = Date.now() - started;
+  assert.ok(elapsed >= 59000 && elapsed < 63000, `Expected one minute, measured ${elapsed}ms`);
+  assert.equal(await page.locator('[data-carrot-result]').textContent(), '6');
+  assert.equal(await page.locator('[data-carrot-duration]').textContent(), '60 秒');
   await checkCameraReleased();
   await capture('production-complete');
   const inferences = await page.evaluate(() => window.__carrotGameStats.inferences);
   await fixture({ knee: 149 });
   await page.waitForTimeout(1000);
-  assert.equal((await waitDom(() => true)).score, '分數：5');
+  assert.equal((await waitDom(() => true)).score, '6');
   assert.equal(await page.evaluate(() => window.__carrotGameStats.inferences), inferences);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.streams), 1);
   assert.equal(await page.evaluate(() => window.__carrotGameStats.models), 1);
   assert.equal(report.requests.filter(url => /rabbit_rounded\.glb/.test(url)).length, 1);
   assert.equal(report.requests.filter(url => /carrot_realtime\.glb/.test(url)).length, 1);
-  check('Built production player completes five camera rounds and stops at 5/5 with one stream and one model load', completed);
+  check('Built player scores six harvests in one minute with one stream and one model load', { ...completed, elapsed });
   await page.locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.evaluate(() => window.__carrotGameStream.getTracks().every(track => track.readyState === 'ended')), true);
@@ -552,7 +582,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await page.keyboard.down('ArrowUp');
   await waitDom(value => value.state === 'SUCCESS');
   await page.keyboard.up('ArrowUp');
-  await waitDom(value => value.score === '分數：1');
+  await waitDom(value => value.score === '1');
   check('Keyboard completes one 3D pull while a live camera stays standing');
   assert.deepEqual(report.errors, []);
   check('Production page and console errors remain clear');
@@ -581,7 +611,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await page.keyboard.down('ArrowUp');
   await waitDom(value => value.state === 'SUCCESS');
   await page.keyboard.up('ArrowUp');
-  await waitDom(value => value.score === '分數：1');
+  await waitDom(value => value.score === '1');
   check('Production model failure offers a fresh 3D start and the retried game scores normally');
   assert.deepEqual(report.errors, []);
 }
@@ -610,7 +640,7 @@ async function productionShoulderVisuals() {
     await page.waitForTimeout(750);
     const state = await waitDom(current => current.tracking === 'full' && current.prompting);
     assert.equal(state.state, 'READY');
-    assert.equal(state.score, '分數：0');
+    assert.equal(state.score, '0');
     const name = `production-shoulder-${value.name}`;
     await capture(name);
     report.productionShoulderVisuals.push({ requested: value, screenshot: `${name}.png`,
@@ -810,7 +840,8 @@ async function partialBodyGameplay() {
     assert.equal(harvest.score, score);
     report.rounds.push({ score, trackingMode: harvest.input.trackingMode, state: harvest.state });
   }
-  await waitSnapshot(value => value.state === 'COMPLETE');
+  await waitSnapshot(value => value.state === 'READY' && value.score === 5);
+  await expireRound();
   await checkCameraReleased();
   await capture('partial-complete');
   check('Thigh tracking retains its metric when ankles appear and completes five normal 3D harvests');
@@ -906,7 +937,7 @@ async function maximumScaleLayout() {
         }
         meshes.push({ name: mesh.name, left, right, top, bottom });
       });
-      return { instruction, meshes, score: rect(document.querySelector('.score-panel')),
+      return { instruction, meshes, score: rect(document.querySelector('.score-panel')), timer: rect(document.querySelector('[data-carrot-timer]')),
         pause: rect(document.querySelector('[data-action=pause]')),
         headingFits: document.querySelector('.instruction').scrollWidth <= document.querySelector('.instruction').clientWidth,
         legacyPanel: !!document.querySelector('.steps, .motion-controls') };
@@ -916,6 +947,8 @@ async function maximumScaleLayout() {
     assert.ok(result.meshes.length >= 3);
     for (const mesh of result.meshes) assert.equal(overlaps(mesh, result.instruction), false, mesh.name);
     assert.equal(overlaps(result.score, result.instruction), false, 'Score and instructions');
+    assert.equal(overlaps(result.timer, result.instruction), false, 'Timer and instructions');
+    assert.equal(overlaps(result.timer, result.score), false, 'Timer and score');
     assert.equal(overlaps(result.pause, result.instruction), false, 'Pause and instructions');
     assert.equal(result.headingFits, true);
     assert.equal(result.legacyPanel, false);
@@ -931,14 +964,16 @@ async function maximumScaleLayout() {
 async function harvestFeedback(renderer, count) {
   const camera = renderer === 'camera';
   const prefix = renderer + '-' + count;
-  await enter('', count);
+  await enter('', camera ? 90 : 120);
   if (camera) await installFixture();
   else await denyCamera();
   await page.locator('[data-input-action=camera]').click();
   await waitSnapshot(value => value.rabbit3d.renderMode === '3d-game');
   if (camera) await startStanding();
   assert.equal(await page.locator('#game-ui').getAttribute('data-carrot-render'), '3d-game');
-  assert.equal(await page.locator('#progress-label').innerText(), '進度：0 / ' + count);
+  assert.equal(await page.locator('#score').innerText(), '0');
+  assert.equal(await page.locator('[data-carrot-time]').innerText(), camera ? '01:30' : '02:00');
+  assert.equal(await page.locator('#progress-label').count(), 0);
   const faces = new Set();
   const scales = new Set();
   for (let score = 0; score < count; score++) {
@@ -949,10 +984,10 @@ async function harvestFeedback(renderer, count) {
     });
     faces.add(plant.portrait);
     scales.add(plant.scale);
-    const last = score === count - 1;
-    assert.equal(plant.face === 'star', last);
-    if (last) assert.match(await page.locator('#prompt:visible').innerText(), /金蘿蔔/);
-    if (last || score === 0) await capture(prefix + '-ready-' + score);
+    const golden = score % 8 === 7;
+    assert.equal(plant.face === 'star', golden);
+    if (golden) assert.match(await page.locator('#prompt:visible').innerText(), /金蘿蔔/);
+    if (golden || score === 0 || score === 8) await capture(prefix + '-ready-' + score);
     if (camera) await fixture({ knee: 149 });
     else await page.keyboard.down('ArrowDown');
     await waitSnapshot(value => value.state === 'BENDING' && value.progress > .35);
@@ -963,30 +998,39 @@ async function harvestFeedback(renderer, count) {
       await page.keyboard.up('ArrowDown');
       await page.keyboard.down('ArrowUp');
     }
-    if (score === 0 || last) {
+    if (score === 0 || golden) {
       await waitSnapshot(value => value.pullEffect > .14);
       assert.equal((await snapshot()).score, score);
       await capture(prefix + '-burst-' + score);
     }
     await waitSnapshot(value => value.state === 'SUCCESS' && value.rabbit3d.gameplay.phase === 'TRANSFERRING');
     if (!camera) await page.keyboard.up('ArrowUp');
-    if (score < 2 || last) await capture(prefix + '-carry-' + score);
+    if (score < 2 || golden) await capture(prefix + '-carry-' + score);
     const finished = await waitSnapshot(value => value.score === score + 1);
-    assert.equal(finished.basket.contents.length, score + 1);
+    assert.equal(finished.basket.contents.length, Math.min(8, score + 1));
   }
-  assert.equal(faces.size, count);
-  assert.equal(scales.size, count);
-  assert.equal((await snapshot()).state, 'COMPLETE');
+  assert.equal(faces.size, Math.min(count, 8));
+  assert.equal(scales.size, Math.min(count, 8));
+  await waitSnapshot(value => value.state === 'READY');
+  if (!camera) {
+    await page.keyboard.down('ArrowDown');
+    await waitSnapshot(value => value.state === 'GRABBED' && value.rabbit3d.gameplay.phase === 'ATTACHED');
+    await page.keyboard.up('ArrowDown');
+    await page.keyboard.down('ArrowUp');
+    await waitSnapshot(value => value.rabbit3d.gameplay.phase === 'TRANSFERRING');
+    await page.keyboard.up('ArrowUp');
+  }
+  await expireRound();
   assert.equal(await page.locator('.completion-score strong').innerText(), String(count));
   if (camera) await checkCameraReleased();
   await capture(prefix + '-complete');
-  check(prefix + ' distinct carrots, final gold, pull effect, basket contents, result and score');
+  check(prefix + ' variety rotation, harvest feedback, basket contents and timed score');
 }
 
 try {
   if (process.env.QA_FEEDBACK === '1') {
     assert.equal(production, false);
-    await harvestFeedback('keyboard', 8);
+    await harvestFeedback('keyboard', 10);
     await harvestFeedback('camera', 3);
   } else if (process.env.QA_PARTIAL_ONLY === '1' || frontal) {
     assert.equal(production, false);
@@ -1026,6 +1070,8 @@ try {
     check('Camera input selects the complete 3D game with ordinary player controls');
     await page.waitForTimeout(3400);
     let value = await snapshot();
+    assert.equal(value.remainingMs, 120000);
+    assert.equal(value.clockStarted, false);
     assert.equal(value.score, 0);
     assert.equal(value.progress, 0);
     assert.equal(value.input.requestPause, false);
@@ -1153,12 +1199,8 @@ try {
     check('Stable standing reaches SUCCESS and reveals more actual 3D root before scoring',
       { plantedOrangePixels: planted.orangePixels, extractedOrangePixels: extracted.orangePixels });
     await waitSnapshot(item => item.rabbit3d.gameplay.phase === 'TRANSFERRING');
-    await capture('06-basket-transfer');
     await pauseAndResume('basket transfer');
     await lossAndRecovery('basket transfer and scoring callback');
-    await waitSnapshot(item => item.rabbit3d.gameplay.phase === 'TRANSFERRING'
-      && item.rabbit3d.gameplay.transferProgress > .65);
-    await capture('06-basket-arrival');
     value = await waitSnapshot(item => item.score === 1);
     await capture('06-basket-harvested');
     report.rounds.push({ round: 1, state: value.state, score: value.score, gameplay: value.rabbit3d.gameplay });
@@ -1192,6 +1234,15 @@ try {
         await waitSnapshot(item => item.state === 'RETURNING' && item.progress > .1 && item.progress < .7);
         await pauseAndResume('continuous pull');
       }
+      if (round === 4) {
+        // Capture an uninterrupted arc separately from the pause and tracking-loss checks.
+        await waitSnapshot(item => item.rabbit3d.gameplay.phase === 'TRANSFERRING');
+        await capture('basket-transfer');
+        const arrival = await waitSnapshot(item => item.rabbit3d.gameplay.phase === 'TRANSFERRING'
+          && item.rabbit3d.gameplay.transferProgress > .65);
+        assert.equal(arrival.score, round - 1);
+        await capture('basket-arrival');
+      }
       value = await waitSnapshot(item => item.score === round);
       report.rounds.push({ round, state: value.state, score: value.score, grab, gameplay: value.rabbit3d.gameplay });
       if (round < 5) {
@@ -1209,8 +1260,9 @@ try {
         await saveRoundCapture();
       }
     }
-    value = await waitSnapshot(item => item.state === 'COMPLETE' && item.score === 5);
-    assert.match(await page.locator('#progress-label').innerText(), /5\s*\/\s*5/);
+    await waitSnapshot(item => item.state === 'READY' && item.score === 5);
+    value = await expireRound();
+    assert.equal(value.score, 5);
     await checkCameraReleased();
     await capture('07-complete');
     const completeFrames = value.rabbit3d.renderedFrames;
@@ -1227,7 +1279,7 @@ try {
     assert.equal(rabbitLoads.length, 1);
     assert.equal(carrotLoads.length, 1);
     report.complete = { state: value.state, score: value.score, stats, rabbitLoads, carrotLoads, completeFrames };
-    check('Five camera-driven rounds finish at 5/5 with no sixth carrot, one stream and one load per GLB', report.complete);
+    check('Five camera harvests continue until the timer expires, one stream and one load per GLB', report.complete);
     await developmentLifecycle();
     assert.deepEqual(report.errors, []);
     check('Console health after deliberate asset and WebGL failure checks');

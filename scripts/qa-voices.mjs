@@ -301,8 +301,14 @@ try {
     await poll(() => sceneSnapshot('CarrotPull'), value => value.score === carrot);
     assert.equal(await count('carrot-success'), carrot);
   }
+  await poll(() => sceneSnapshot('CarrotPull'), value => value.state === 'READY');
+  assert.equal(await count('carrot-complete'), 0);
+  await page.evaluate(async () => {
+    (await import('/src/main.ts')).game.scene.getScene('CarrotPull').model.remainingMs = 100;
+  });
   await poll(() => count('carrot-complete'), value => value === 1);
-  await dialog().getByRole('heading', { name: '完成啦！', exact: true }).waitFor();
+  await dialog().getByRole('heading', { name: '時間到！', exact: true }).waitFor();
+  assert.equal(await dialog().locator('[data-carrot-result]').innerText(), '5');
   await page.waitForTimeout(160);
   const duckedSfxGain = await page.evaluate(async () =>
     (await import('/src/main.ts')).game.scene.getScene('CarrotPull').audio.gains.get('sfx').gain.value);
@@ -313,7 +319,7 @@ try {
   assert.equal(completedVoice.stopped, false);
   assert.equal(await count('carrot-complete'), 1);
   report.carrotVoices = await voiceCounts();
-  check('Normal five-carrot keyboard flow voices ready once, grasp/success five times and completion once; retry avoids duplicates and completion speech finishes', { voices: report.carrotVoices, duckedSfxGain });
+  check('Timed keyboard play voices ready once, grasp and success five times, then completion once at timeout', { voices: report.carrotVoices, duckedSfxGain });
 
   await page.evaluate(async () => { window.__qaOldVoiceAudio = (await import('/src/main.ts')).game.scene.getScene('CarrotPull').audio; });
   await dialog().locator('[data-action=again]').click();

@@ -1,6 +1,5 @@
 import { getGameSettings } from '../settings/gameSettings';
 import type { MotionSample } from '../input/MotionInput';
-import { ScoreManager } from './ScoreManager';
 
 export type RoundState =
   | 'READY'
@@ -20,14 +19,19 @@ export class CarrotRound {
   state: RoundState = 'READY';
   progress = 0;
   private elapsedMs = 0;
-  private readonly scores: ScoreManager;
+  score = 0;
+  readonly durationMs: number;
+  remainingMs: number;
 
-  constructor(readonly target = getGameSettings().carrotCount) {
-    this.scores = new ScoreManager(target);
+  constructor(durationSeconds = getGameSettings().carrotDurationSeconds) {
+    this.durationMs = durationSeconds * 1000;
+    this.remainingMs = this.durationMs;
   }
 
-  get score(): number {
-    return this.scores.score;
+  advanceTime(deltaMs: number): void {
+    if (this.state === 'COMPLETE' || !Number.isFinite(deltaMs) || deltaMs <= 0) return;
+    this.remainingMs = Math.max(0, this.remainingMs - deltaMs);
+    if (this.remainingMs === 0) this.enter('COMPLETE');
   }
 
   update(deltaMs: number, input: MotionSample): void {
@@ -81,19 +85,20 @@ export class CarrotRound {
 
   completeCelebration(): boolean {
     if (this.state !== 'SUCCESS') return false;
-    this.scores.addSuccess();
-    this.enter(this.scores.complete ? 'COMPLETE' : 'NEXT_ROUND');
+    this.score++;
+    this.enter('NEXT_ROUND');
     return true;
   }
 
   reset(): void {
-    this.scores.reset();
+    this.score = 0;
+    this.remainingMs = this.durationMs;
     this.enter('READY');
   }
 
   private enter(state: RoundState): void {
     this.state = state;
     this.elapsedMs = 0;
-    this.progress = state === 'GRABBED' || state === 'SUCCESS' || state === 'COMPLETE' ? 1 : 0;
+    this.progress = state === 'GRABBED' || state === 'SUCCESS' ? 1 : 0;
   }
 }

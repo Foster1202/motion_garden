@@ -27,13 +27,13 @@ export class MotionInputController implements MotionInput {
   private destroyed = false;
   private paused = false;
 
-  constructor(private readonly host: HTMLElement, onHome: () => void, private readonly capture: MotionCaptureEvents) {
+  constructor(private readonly host: HTMLElement, onHome: () => void, durationSeconds: number, private readonly capture: MotionCaptureEvents) {
     this.panel = document.createElement('section');
     this.panel.className = 'motion-setup game-intro-dialog';
     this.panel.setAttribute('aria-labelledby', 'motion-setup-title');
     this.intro = new GameIntroLayout('carrot', `
       <h2 id="motion-setup-title">拔蘿蔔</h2>
-      <p>先淺屈膝，捉住蘿蔔，再慢慢企返起身。</p>
+      <p>${durationSeconds} 秒內，淺屈膝捉住蘿蔔，再慢慢企直。每棵入籃得 1 分。</p>
       <p id="motion-setup-message" role="status">請讓鏡頭睇到肩膊、腰部同膝頭，自然企穩就可以開始。亦可按 ↓ 屈膝、↑ 企直。</p>
       <p class="motion-safety game-intro-note">請保持地面清爽，旁邊最好有穩固椅子。</p>
       <p class="motion-privacy game-intro-detail">鏡頭影像只會喺裝置上即時處理，不會上傳或儲存。</p>

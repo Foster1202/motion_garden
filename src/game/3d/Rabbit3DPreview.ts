@@ -106,7 +106,7 @@ export class Rabbit3DPreview {
 
   constructor(private readonly scene: Phaser.Scene, private readonly host: HTMLElement,
     private readonly onError: () => void, private readonly onHarvestComplete: () => void,
-    private readonly carrotCount: number, private readonly onUproot: (plant: { x: number; y: number }) => void) {
+    private readonly onUproot: (plant: { x: number; y: number }) => void) {
     if (this.rigDebug) void this.load();
   }
 
@@ -334,8 +334,7 @@ export class Rabbit3DPreview {
   }
 
   private updateVariety(score: number) {
-    if (score >= this.carrotCount) return;
-    const variety = carrotVariety(score, this.carrotCount);
+    const variety = carrotVariety(score);
     this.appearance!.setVariety(variety);
     this.coordinator!.setPlantScale(CARROT_SCALE * variety.scale * this.imageToWorldScale);
   }

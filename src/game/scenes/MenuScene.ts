@@ -79,7 +79,7 @@ export class MenuScene extends Phaser.Scene {
 
   private describeGames() {
     const options = getGameSettings();
-    this.ui.text('#card-description-carrot', `淺屈膝 · 拔 ${options.carrotCount} 棵`);
+    this.ui.text('#card-description-carrot', `淺屈膝 · ${options.carrotDurationSeconds} 秒`);
     this.ui.text('#card-description-berry', `輕輕伸腳 · ${options.berryUntimed ? '不限時' : options.berryDurationSeconds + ' 秒'}`);
     this.ui.text('#card-description-apple', options.appleEasyMode ? '抬手摘果 · 自動入籃' : `抬手摘果 · ${options.appleDurationSeconds} 秒`);
     this.ui.text('#card-description-home-game', `原地踏步 · ${options.homeSteps} 步`);

@@ -1,4 +1,3 @@
-const gold = { color: 0xffcd32, scale: 1.36, face: 'star' } as const;
 const varieties = [
   { color: 0xf58b3e, scale: 1, face: 'smile' },
   { color: 0xb580e0, scale: 1.22, face: 'wink' },
@@ -7,10 +6,11 @@ const varieties = [
   { color: 0xe48cab, scale: 1.12, face: 'grin' },
   { color: 0xf5a752, scale: 1.25, face: 'cheer' },
   { color: 0xd6708b, scale: 1.16, face: 'kiss' },
+  { color: 0xffcd32, scale: 1.36, face: 'star' },
 ] as const;
 
-export function carrotVariety(index: number, target: number) {
-  return index === target - 1 ? gold : varieties[index];
+export function carrotVariety(index: number) {
+  return varieties[index % varieties.length];
 }
 
 export type CarrotVariety = ReturnType<typeof carrotVariety>;

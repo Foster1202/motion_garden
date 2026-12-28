@@ -391,7 +391,13 @@ try {
     await poll(() => sceneSnapshot('CarrotPull'), value => value.score === carrot);
     assert.equal(await count('success'), beforeCarrot.success + carrot);
   }
-  await dialog().getByRole('heading', { name: '完成啦！', exact: true }).waitFor();
+  await poll(() => sceneSnapshot('CarrotPull'), value => value.state === 'READY');
+  assert.equal(await count('complete'), beforeCarrot.complete);
+  await page.evaluate(async () => {
+    (await import('/src/main.ts')).game.scene.getScene('CarrotPull').model.remainingMs = 100;
+  });
+  await dialog().getByRole('heading', { name: '時間到！', exact: true }).waitFor();
+  assert.equal(await dialog().locator('[data-carrot-result]').innerText(), '5');
   assert.equal(await count('complete'), beforeCarrot.complete + 1);
   await page.waitForTimeout(250);
   assert.equal(await count('complete'), beforeCarrot.complete + 1);
@@ -403,7 +409,7 @@ try {
   await page.locator('[data-action=pause]').click();
   await dialog().locator('[data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
-  check('Normal full five-carrot keyboard game has five grabs/pulls and one completion; return retry, pause and restart avoid duplicate/stale audio');
+  check('Five keyboard pulls play five grab and success sounds, then one completion at timeout without duplicates on retry, pause or restart');
 
   await enter('BerryKick');
   await page.locator('[data-action=skip-practice]').click();

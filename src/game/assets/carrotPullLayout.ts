@@ -27,8 +27,10 @@ const basketSlots = [
   { x: 8, y: -174, angle: 5, scale: .27 },
 ] as const;
 
+export const BASKET_CAPACITY = basketSlots.length;
+
 export function getBasketCarrotPlacement(index: number) {
-  const slot = basketSlots[index];
+  const slot = basketSlots[index % BASKET_CAPACITY];
   return { x: BASKET_POSITION.x + slot.x * BASKET_SCALE, y: BASKET_POSITION.y + slot.y * BASKET_SCALE,
     angle: slot.angle, scale: slot.scale };
 }

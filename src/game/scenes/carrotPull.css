@@ -44,10 +44,30 @@
   filter: drop-shadow(0 2px 1px #64491923);
 }
 
-#progress-label {
-  display: block;
-  font-size: 1.3cqw;
-  color: #59694c;
+#score {
+  font-size: 2.6cqw;
+  color: #a8491a;
+}
+
+.carrot-results .berry-result-art svg {
+  width: 72px;
+  transform: rotate(7deg);
+}
+
+@media (max-height: 650px) {
+  .rest-dialog.carrot-results { padding: clamp(12px, 4svh, 24px); }
+  .carrot-results .berry-result-art { display: none; }
+  .carrot-results .berry-result-total { margin-top: 8px; padding: 6px; }
+  .rest-dialog.carrot-results .dialog-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    margin-top: 10px;
+  }
+  .rest-dialog.carrot-results .button {
+    min-height: 44px;
+    font-size: clamp(16px, 3vw, 20px);
+    padding: .45em .2em;
+  }
 }
 
 .keyboard-hints {

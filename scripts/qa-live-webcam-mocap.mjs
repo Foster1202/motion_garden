@@ -298,16 +298,20 @@ try {
     report.rounds.push({ round, score: value.score, mappedAtGrab: grab.mocap.mapped,
       actualRightArm: grab.quaternions['upper_arm.R'], finalQuaternions: value.rabbit3d.quaternions,
       attachmentError: grab.gameplay.attachmentError, lockedWorld });
-    if (round < 5) await wait(value => value.state === 'READY');
+    await wait(value => value.state === 'READY');
   }
-  await wait(value => value.state === 'COMPLETE');
+  await page.evaluate(async () => {
+    (await import('/src/main.ts')).game.scene.getScene('CarrotPull').model.remainingMs = 100;
+  });
+  await wait(value => value.state === 'COMPLETE' && value.score === 5);
+  assert.equal(await page.locator('[data-carrot-result]').innerText(), '5');
   assert.equal(report.rounds.length, 5);
   const stats = await page.evaluate(() => window.__liveStats);
   assert.equal(stats.models, 1);
   assert.equal(stats.streams, 1);
   assert.ok(stats.timestamps.every((timestamp, index) => index === 0 || timestamp > stats.timestamps[index - 1]));
   await page.screenshot({ path: `${output}/five-rounds-complete.png` });
-  check('Five actual camera-driven carrot rounds keep the right arm live through final GLB bones using one stream and inference scheduler', stats);
+  check('Five simulated camera pulls drive the right arm bones using one stream and inference scheduler until timeout', stats);
   await page.locator('dialog [data-action=home]').click();
   await page.locator('[data-action=start]').waitFor();
   assert.equal(await page.evaluate(() => window.__liveStats.closed), 1);

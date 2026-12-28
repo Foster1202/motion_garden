@@ -100,7 +100,7 @@ QA_URL=http://127.0.0.1:5183/ QA_OUTPUT=/private/tmp/motion-garden-supplementary
 QA_URL=http://127.0.0.1:5182/ QA_OUTPUT=/private/tmp/motion-garden-audio npm run qa:audio
 ```
 
-`qa:audio` 以 installed Chrome／Playwright 操作真實 DOM、AudioContext 與 BufferSource，量測輸出 PCM，執行完整五棵鍵盤遊戲、實際莓果腳骨投影命中及明確標記的倒數完成 fixture。錄音及 BGM 的接口測試借用本次已授權音效作測試檔。結果與截圖由 `QA_OUTPUT` 輸出至倉庫外。最新實際結果見 [AGENTS.md](../AGENTS.md) 的本次交接記錄。
+`qa:audio` 以 installed Chrome／Playwright 操作真實 DOM、AudioContext 與 BufferSource，量測輸出 PCM，以鍵盤連續拔取五棵蘿蔔並驗證時間到時只播放一次完成音效、實際莓果腳骨投影命中及明確標記的倒數完成 fixture。錄音及 BGM 的接口測試借用本次已授權音效作測試檔。結果與截圖由 `QA_OUTPUT` 輸出至倉庫外。最新實際結果見 [AGENTS.md](../AGENTS.md) 的本次交接記錄。
 
 `qa:bgm` 在 Chrome 使用真實 AudioContext、FLAC 解碼和輸出 PCM，從未互動的主頁開始，檢查五首試聽、音量、開關、localStorage 遷移、視窗關閉和頁面隱藏。它使用原生 Q/E 與方向鍵操作完整 120 步流程，驗證四次點燈、兩次過橋、停步、拍點交接、暫停續播、終曲、語音閃避與換場清理。頁面隱藏使用明示的事件測試，實際瀏覽器解碼和 PCM 可驗證音訊輸出。音色聽感仍需耳聽評估。
 

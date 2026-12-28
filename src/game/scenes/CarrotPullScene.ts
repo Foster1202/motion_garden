@@ -27,7 +27,7 @@ const PROMPTS: Record<RoundState, string> = {
   RETURNING: '慢慢企直，蘿蔔就快出嚟喇！',
   SUCCESS: '拔到喇！等阿兔放入籃。',
   NEXT_ROUND: '準備好再拔下一棵啦！',
-  COMPLETE: '完成啦！蘿蔔全部入籃喇！',
+  COMPLETE: '時間到，挑戰完成！',
 };
 
 export class CarrotPullScene extends Phaser.Scene {
@@ -45,6 +45,7 @@ export class CarrotPullScene extends Phaser.Scene {
   private pullDust!: Phaser.GameObjects.Graphics;
   private disposed = false;
   private completionShown = false;
+  private clockStarted = false;
   private grabSoundScore = -1;
   private successSoundScore = -1;
   private instructionVoicePending = true;
@@ -65,6 +66,7 @@ export class CarrotPullScene extends Phaser.Scene {
   create() {
     this.disposed = false;
     this.completionShown = false;
+    this.clockStarted = false;
     this.grabSoundScore = this.successSoundScore = -1;
     this.instructionVoicePending = true;
     this.safetyVoicePending = true;
@@ -83,7 +85,7 @@ export class CarrotPullScene extends Phaser.Scene {
     this.trackingSuspended = false;
     this.time.paused = false;
     this.garden = new SceneLayerGroup(this);
-    this.basket = new Basket(this, this.model.target);
+    this.basket = new Basket(this);
     this.holdRing = this.add.graphics().setDepth(CARROT_PULL_DEPTHS.celebration);
     this.pullDust = this.add.graphics().setDepth(CARROT_PULL_DEPTHS.celebration);
     this.ui = new Overlay();
@@ -93,13 +95,17 @@ export class CarrotPullScene extends Phaser.Scene {
         <p class="instruction" role="status"><span id="prompt">${PROMPTS.READY}</span><span class="motion-status" hidden></span>
           <span class="hold-track" aria-hidden="true"><span id="hold-fill"></span></span>
         </p>
-        <div class="score-panel"><canvas width="174" height="334" aria-hidden="true"></canvas>
-          <div><strong id="score">分數：0</strong><span id="progress-label">進度：0 / ${this.model.target}</span></div>
+        <div class="carrot-timer berry-timer" data-carrot-timer>
+          <span>剩餘時間</span><strong data-carrot-time role="timer"></strong>
+        </div>
+        <div class="score-panel" aria-live="polite" aria-atomic="true">
+          <canvas width="174" height="334" aria-hidden="true"></canvas>收集 <strong id="score">0</strong> 棵
         </div>
         <button class="button secondary" data-action="pause">暫停</button>
         <button class="button quiet" data-action="leave">主頁</button>
       </header>
       <footer class="keyboard-hints" ${SHOW_KEYBOARD_HINTS ? '' : 'hidden'}>↓ / S 屈膝 · ↑ / W 企直 · Esc 暫停</footer>`);
+    this.renderTimer();
     this.cameraHint = this.ui.root.querySelector('.motion-status')!;
     this.ui.on('leave', () => this.scene.start('Menu'));
     this.showVariety();
@@ -118,7 +124,7 @@ export class CarrotPullScene extends Phaser.Scene {
       notice.textContent = '部分場景圖像未能載入，仍可繼續遊戲。';
       this.ui.root.append(notice);
     }
-    this.motion = new MotionInputController(this.ui.root, () => this.scene.start('Menu'), {
+    this.motion = new MotionInputController(this.ui.root, () => this.scene.start('Menu'), this.model.durationMs / 1000, {
       onFrame: (frame, pose, profile) => this.rabbit3d?.acceptMotionFrame(frame, pose, profile),
       isRoundIdle: () => this.model.state === 'READY',
       onCameraFailed: () => {
@@ -139,7 +145,7 @@ export class CarrotPullScene extends Phaser.Scene {
       },
     });
     this.rabbit3d = new Rabbit3DPreview(this, this.ui.root, () => this.rendererFailed(),
-      () => this.finishCelebration(), this.model.target, plant => this.animatePull(plant));
+      () => this.finishCelebration(), plant => this.animatePull(plant));
     this.rabbit3d.setRoundState(this.model.state, this.model.progress, this.model.score);
     this.ui.root.dataset.roundState = this.model.state;
     this.ui.root.dataset.carrotRender = this.rabbit3d.renderMode;
@@ -247,14 +253,32 @@ export class CarrotPullScene extends Phaser.Scene {
     this.motion.resume();
   }
 
+  private renderTimer() {
+    const seconds = Math.ceil(this.model.remainingMs / 1000);
+    this.ui.text('[data-carrot-time]', `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`);
+    this.ui.root.querySelector('[data-carrot-timer]')!.setAttribute('data-urgent', String(seconds <= 10));
+  }
+
   private complete() {
     if (this.completionShown) return;
     this.completionShown = true;
+    this.countdown.hide();
+    this.stopPullEffect();
+    this.holdRing.clear();
     this.motion.destroy();
     this.audio.stopAll();
     this.audio.playSfx('complete');
     this.audio.playVoice('complete');
-    this.ui.dialog(`<div class="dialog-symbol harvest">${carrotIcon}</div><h2 id="dialog-title">完成啦！</h2><p class="completion-score">今次拔到 <strong>${this.model.score}</strong> 棵蘿蔔</p><p>做得好，休息一下啦。</p><div class="dialog-actions"><button class="button primary" data-action="again">再玩一次</button><button class="button secondary" data-action="home">返回主頁</button></div>`);
+    this.ui.dialog(`
+      <div class="berry-result-art">${carrotIcon}</div>
+      <h2 id="dialog-title">時間到！</h2>
+      <div class="berry-result-total completion-score"><span>本局拔到蘿蔔</span><strong data-carrot-result>${this.model.score}</strong><span>棵</span></div>
+      <p class="berry-result-duration">挑戰時間 <b data-carrot-duration>${this.model.durationMs / 1000} 秒</b></p>
+      <div class="dialog-actions">
+        <button class="button primary" data-action="again">再玩一次</button>
+        <button class="button secondary" data-action="home">返回主頁</button>
+      </div>`);
+    this.ui.root.querySelector('dialog')!.classList.add('berry-results', 'carrot-results');
     this.ui.on('again', () => this.scene.restart());
     this.ui.on('home', () => this.scene.start('Menu'));
   }
@@ -271,9 +295,9 @@ export class CarrotPullScene extends Phaser.Scene {
       this.missedHold = true;
     }
     if (state === 'BENDING') this.clearGameplayVoiceCues();
-    const finalPlant = state === 'READY' && this.model.score === this.model.target - 1;
+    const golden = state === 'READY' && this.variety.face === 'star';
     this.ui.text('#prompt', retry ? '慢慢嚟，準備好再試一次。'
-      : finalPlant ? '最後一棵係金蘿蔔，慢慢屈膝啦！' : PROMPTS[state]);
+      : golden ? '金蘿蔔出現喇，慢慢屈膝！' : PROMPTS[state]);
     if (state === 'NEXT_ROUND') this.showVariety();
     if (!REDUCED_MOTION) this.ui.root.querySelector('#prompt')?.animate([{ opacity: .25, transform: 'translateY(4px)' }, { opacity: 1, transform: 'translateY(0)' }], { duration: 320 });
     if (state === 'GRABBED' && previous !== 'RETURNING' && this.grabSoundScore !== this.model.score) {
@@ -301,14 +325,11 @@ export class CarrotPullScene extends Phaser.Scene {
     if (this.disposed || this.trackingSuspended || this.paused || !this.rabbit3d?.isGameplay) return;
     const previous = this.model.state;
     if (!this.model.completeCelebration()) return;
-    this.ui.text('#score', `分數：${this.model.score}`);
-    this.ui.text('#progress-label', `進度：${this.model.score} / ${this.model.target}`);
+    this.ui.text('#score', String(this.model.score));
     this.basket.setScore(this.model.score);
     this.motion.reset();
-    if (this.model.state !== 'COMPLETE') {
-      this.nextRoundVoicePending = true;
-      this.instructionVoicePending = false;
-    }
+    this.nextRoundVoicePending = true;
+    this.instructionVoicePending = false;
     this.stateChanged(previous);
   }
 
@@ -320,10 +341,26 @@ export class CarrotPullScene extends Phaser.Scene {
     this.rabbit3d?.setMotionSample(inputSample);
     this.rabbit3d?.setRoundState(this.model.state, this.model.progress, this.model.score);
     if (this.rabbit3d?.mode !== '3d') return;
+    // The renderer can finish a basket transfer synchronously on this frame.
+    if (this.clockStarted && this.rabbit3d.gameplayReady) {
+      const previous = this.model.state;
+      const seconds = Math.ceil(this.model.remainingMs / 1000);
+      this.model.advanceTime(this.game.loop.rawDelta * this.time.timeScale);
+      if (Math.ceil(this.model.remainingMs / 1000) !== seconds) this.renderTimer();
+      if (this.model.state === 'COMPLETE') {
+        this.stateChanged(previous);
+        return;
+      }
+    }
     this.rabbit3d.update(delta / 1000);
-    if (this.model.state === 'COMPLETE' || !this.rabbit3d.isGameplay) return;
-    if (inputStatus?.keyboardActive) this.countdown.finish();
-    else if (!this.countdown.ready(delta, this.rabbit3d.gameplayReady)) return;
+    if (!this.rabbit3d.isGameplay) return;
+    if (inputStatus.keyboardActive) {
+      this.countdown.finish();
+      if (inputSample.bending || inputSample.standing) this.clockStarted = true;
+    } else {
+      if (!this.countdown.ready(delta, this.rabbit3d.gameplayReady)) return;
+      this.clockStarted = true;
+    }
     if (!this.rabbit3d.canAdvanceGameRound) { this.renderHoldIndicator(); return; }
     if (this.instructionVoicePending && inputStatus?.ready && !inputStatus.suspended) {
       if (this.model.state === 'READY' || this.model.state === 'BENDING') {
@@ -408,7 +445,7 @@ export class CarrotPullScene extends Phaser.Scene {
     }
   }
 
-  private get variety() { return carrotVariety(this.model.score, this.model.target); }
+  private get variety() { return carrotVariety(this.model.score); }
 
   private showVariety() {
     drawCarrotPortrait(this, this.variety, this.ui.root.querySelector<HTMLCanvasElement>('.score-panel canvas')!);
@@ -423,7 +460,7 @@ export class CarrotPullScene extends Phaser.Scene {
 
   private animatePull(plant: { x: number; y: number }) {
     if (REDUCED_MOTION) return;
-    const golden = this.model.score === this.model.target - 1;
+    const golden = this.variety.face === 'star';
     const count = getGameSettings().lowPerformanceMode ? 10 : 22;
     const clods = Array.from({ length: count }, (_, i) => ({
       vx: (i % 2 ? 1 : -1) * Phaser.Math.Between(100, 350),
@@ -477,6 +514,7 @@ export class CarrotPullScene extends Phaser.Scene {
   getDebugSnapshot() {
     return {
       state: this.model.state, score: this.model.score, progress: this.model.progress,
+      remainingMs: this.model.remainingMs, durationMs: this.model.durationMs, clockStarted: this.clockStarted,
       audio: this.audio.snapshot(),
       paused: this.paused, trackingSuspended: this.trackingSuspended, scenePaused: this.scene.isPaused(),
       pullEffect: this.pullEffect?.progress,

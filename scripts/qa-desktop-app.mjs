@@ -94,13 +94,16 @@ try {
   await action('settings').click();
   assert.ok(await page.locator('#game-settings-title').evaluate(el => el === document.activeElement));
   await page.keyboard.press('Tab');
-  assert.ok(await page.locator('[name=carrotCount]').evaluate(el => el === document.activeElement));
+  assert.ok(await page.locator('[name=carrotDurationSeconds]').evaluate(el => el === document.activeElement));
+  assert.equal(await page.locator('[name=carrotDurationSeconds]').inputValue(), '120');
+  await page.locator('[name=carrotDurationSeconds]').selectOption('90');
   check('Settings focuses its heading and preserves keyboard field order');
   await page.locator('[name=showPerformanceMetrics]').check();
   await page.locator('.game-settings [type=submit]').click();
   await page.reload();
   await action('settings').click();
   assert.equal(await page.locator('[name=showPerformanceMetrics]').isChecked(), true);
+  assert.equal(await page.locator('[name=carrotDurationSeconds]').inputValue(), '90');
   await page.locator('.game-settings').getByRole('button', { name: '取消', exact: true }).click();
   check('Settings persist across a packaged-app page reload');
 
@@ -116,6 +119,7 @@ try {
   check('Bundled audio decodes locally', duration);
   for (const game of ['carrot', 'berry', 'apple', 'home-game']) {
     await action('start').click();
+    if (game === 'carrot') assert.match(await action(game).innerText(), /90 秒/);
     await action(game).click();
     {
       await page.waitForFunction(() => document.querySelector('.game-intro-video')?.readyState >= 2);
@@ -127,8 +131,10 @@ try {
       await page.locator('#game-ui[data-round-state=GRABBED]').waitFor();
       await page.keyboard.up('ArrowDown');
       await page.keyboard.down('ArrowUp');
-      await page.locator('#score').filter({ hasText: /1/ }).waitFor();
+      await page.locator('#score').filter({ hasText: /^1$/ }).waitFor();
       await page.keyboard.up('ArrowUp');
+      await page.locator('[data-carrot-time]').filter({ hasText: /^01:[0-2]\d$/ }).waitFor({ timeout: 5000 });
+      check('Carrot harvest scores one and the selected 90-second timer counts down');
     } else await modalAction('camera').click();
     if (game === 'berry') {
       const skip = page.locator('[data-action=skip-practice]');

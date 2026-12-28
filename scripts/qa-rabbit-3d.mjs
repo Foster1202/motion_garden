@@ -36,7 +36,9 @@ try {
   await enter();
   await waitSnapshot(s => s.rabbit3d.status === 'ready');
   assert.match(await page.title(), /動態花園/);
-  assert.ok((await page.locator('body').innerText()).includes('3D 阿兔'));
+  assert.equal(await page.locator('.game-hud h1').innerText(), '拔蘿蔔');
+  assert.match(await page.locator('#prompt').innerText(), /骨骼滑塊/);
+  assert.equal(await page.locator('[data-carrot-time]').innerText(), '02:00');
   assert.equal(await page.locator('vite-error-overlay').count(), 0);
   let rest = await snapshot();
   assert.equal(rest.rabbit3d.bones.length, 19);
@@ -116,15 +118,21 @@ try {
   assert.equal(game.rabbit3d.renderMode, '3d-game');
   assert.equal(game.rabbit3d.textureExists, true);
   assert.equal(await page.locator('.rabbit-render-mode, .rabbit-3d-debug').count(), 0);
-  for (let carrot=1;carrot<=5;carrot++) {
+  for (let carrot=1;carrot<=6;carrot++) {
     await page.keyboard.down('ArrowDown'); await waitSnapshot(s=>s.state==='GRABBED' && s.rabbit3d.gameplay.phase==='ATTACHED'); await page.keyboard.up('ArrowDown');
     await page.keyboard.down('ArrowUp'); await waitSnapshot(s=>s.state==='SUCCESS' && s.rabbit3d.gameplay.phase==='TRANSFERRING'); await page.keyboard.up('ArrowUp');
     await waitSnapshot(s=>s.score===carrot);
   }
-  assert.equal((await snapshot()).state,'COMPLETE');
+  await waitSnapshot(s => s.state === 'READY');
+  assert.equal(await page.locator('#score').innerText(), '6');
+  await page.evaluate(async () => {
+    (await import('/src/main.ts')).game.scene.getScene('CarrotPull').model.remainingMs = 100;
+  });
+  await waitSnapshot(s => s.state === 'COMPLETE' && s.score === 6);
+  assert.equal(await page.locator('[data-carrot-result]').innerText(), '6');
   await page.screenshot({path:`${output}3d-complete.png`});
-  check('Legacy query still runs the full five-carrot 3D keyboard game with attachment and basket transfer');
-  await page.locator('[data-action=home]').click();
+  check('Legacy query runs six 3D keyboard pulls with attachment and basket transfer before timeout');
+  await page.locator('dialog[open] [data-action=home]').click();
   await page.waitForTimeout(150);
   assert.equal(await page.locator('.rabbit-render-mode,.rabbit-3d-debug').count(),0);
   const resources = await page.evaluate(async()=>{const {game}=await import('/src/main.ts');return {textures:game.textures.getTextureKeys().filter(key=>key.startsWith('rabbit-three-')),canvases:document.querySelectorAll('#phaser-stage canvas').length};});

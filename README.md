@@ -97,7 +97,7 @@ Actions 先執行測試和雙構建比對，再分別構建、驗證 APK 和 Uni
 
 | 遊戲 | 預設 | 可以怎樣調整 |
 | --- | --- | --- |
-| 拔蘿蔔 | 5 棵 | 3、5 或 8 棵，最後一棵是金蘿蔔 |
+| 拔蘿蔔 | 120 秒 | 60、90 或 120 秒，每棵入籃得 1 分 |
 | [莓果大豐收](docs/berry-kick-game.md) | 120 秒 | 60、90、120 秒或不限時，按「完成」確認結算 |
 | 摘蘋果 | 120 秒，手動入籃 | 90、120 或 180 秒，簡易模式可自動入籃 |
 | 阿兔回家 | 120 步 | 60、120 或 180 步，全程不計時 |
@@ -120,12 +120,16 @@ Actions 先執行測試和雙構建比對，再分別構建、驗證 APK 和 Uni
 
 拔蘿蔔只提供即時 3D 玩法，鏡頭、鍵盤及流動版觸控共用同一隻阿兔。若模型載入失敗或 WebGL 中斷，可選「重新開始」或「返回主頁」。
 
+每局預設 **120 秒**。鏡頭模式在站穩並完成 3 秒倒數後開始計時。用鍵盤或觸控直接開始時，首次按下屈膝或企直鍵便會計時。暫停或追蹤中斷期間保留剩餘時間和分數。
+
+畫面上方顯示剩餘時間和已收集棵數，最後 10 秒計時器會轉紅。時間到時，每棵已入籃的蘿蔔得 1 分，仍在手上或飛往籃子的蘿蔔不計分。每 8 棵會出現一棵金蘿蔔，同樣得 1 分。籃子裝滿後仍可繼續累積分數。結算畫面會顯示本局棵數和挑戰時間，選「再玩一次」即可用相同時長重新開始。
+
 讓鏡頭看到雙肩、腰部同雙膝，自然企穩便可開始。舒服地淺屈膝並保持，等阿兔捉穩蘿蔔，再慢慢企直。開局毋須試做屈膝。
 
 - 按住 `↓`／`S` 屈膝，捉穩後放開，再按住 `↑`／`W` 企直。用按鍵屈膝後，請用按鍵完成這一棵，以免鏡頭把靜止站姿當作起身。
 - 畫面上方會提示入鏡位置及當前動作。按 `Esc` 或「暫停」可顯示或隱藏鏡頭小畫面、重設參考姿勢。鏡頭中斷時可在此處選「重新開啟鏡頭」，保留本局分數。
 
-原有 bend hold **650ms**、stand hold **500ms** 不變，姿勢分類另有 200ms 穩定確認。按一下或一幀姿勢不會得分。蘿蔔完成入籃動畫後加一分，達到所選棵數後完成。保持動作時可看蘿蔔旁的進度圈。拔出一刻會揚起泥土，葉子搖動，阿兔稍微後仰。每輪沿用相同站立參考及鏡頭，玩家可按自己舒服嘅節奏活動。
+原有 bend hold **650ms**、stand hold **500ms** 不變，姿勢分類另有 200ms 穩定確認。按一下或一幀姿勢不會得分。保持動作時可看蘿蔔旁的進度圈。拔出一刻會揚起泥土，葉子搖動，阿兔稍微後仰。每輪沿用相同站立參考及鏡頭，玩家可按自己舒服嘅節奏活動。
 
 ## 莓果大豐收
 
@@ -219,7 +223,7 @@ QA_URL=http://127.0.0.1:5173/ npm run qa:rabbit-home
 
 ```text
 READY → BENDING → GRABBED → RETURNING → SUCCESS → NEXT_ROUND → READY
-                                                   └─ 最後一棵 → COMPLETE
+任何進行中的狀態 → 時間到 → COMPLETE
 ```
 
 Preview 用 CSS 鏡像；骨架 canvas 亦作相同 visual mirror。模型讀取原始 video，**沒有對 landmark x 做鏡像轉換**，所有角度使用原座標。
@@ -236,13 +240,13 @@ Preview 用 CSS 鏡像；骨架 canvas 亦作相同 visual mirror。模型讀取
 
 四個遊戲的正式 3D 阿兔已改用[圓潤版本](docs/rounded-rabbit.md)：肩部提高並接回身體，頭、耳朵、手端和腳掌更飽滿。拔蘿蔔、摘蘋果與回家載入 `rabbit_rounded.glb`，莓果載入 `rabbit_berry_rounded.glb`。原模型保留。拔蘿蔔的基礎模型為 `rabbit_carrot.glb`。手臂直接取自莓果大豐收的 V2 網格、原肩部靜姿和材質，與 V3 身體及腿部合用。整段手臂由肩骨帶動，手骨保留原握點。相機預覽由 CSS 鏡像，姿勢使用人體解剖左右，直接對應兔子的同名肩骨。側抬與前抬使用肩到肘的方向，手腕遮擋不影響這條手臂的有效肩部訊號。
 
-以 `python3 model/scripts/build_carrot_rabbit_glb.py` 從現有兩個 GLB 重建基礎模型，再執行 `npm run build:rabbit-rounded` 及 `npm run sync:assets`。可用 `?rabbit3dDebug=1&mocapDebug=1&rabbitRig=v3` 查看 [Task 4C-1 的分節骨骼](docs/task-4c1-rabbit-rig-improvement.md)，或以 `rabbitRig=v2` 查看莓果大豐收的兔子模型。`npm run qa:carrot-game` 驗證預設角色與五輪拔取，`npm run qa:rig-v3` 驗證歷史分節骨骼。
+以 `python3 model/scripts/build_carrot_rabbit_glb.py` 從現有兩個 GLB 重建基礎模型，再執行 `npm run build:rabbit-rounded` 及 `npm run sync:assets`。可用 `?rabbit3dDebug=1&mocapDebug=1&rabbitRig=v3` 查看 [Task 4C-1 的分節骨骼](docs/task-4c1-rabbit-rig-improvement.md)，或以 `rabbitRig=v2` 查看莓果大豐收的兔子模型。`npm run qa:carrot-game` 驗證預設角色、連續拔取及限時結算，`npm run qa:rig-v3` 驗證歷史分節骨骼。
 
 Task 4C-2 在 V3 開發預覽加入可切換 IK／腳底接地。使用 `?rabbit3dDebug=1&mocapDebug=1` 顯示「啟用 IK」「停用 IK」及腳／手目標、殘差、限制和時間；`rabbitIK=0` 直接以 FK 開始。原地淺屈膝、側傾和小幅橫移使用固定腳底目標；超出雙腿可達範圍會限制 Root，手臂則在 V3 已驗證的肩肘組合範圍內靠近目標。`npm run qa:ik` 產生實際 Three.js FK／IK 對比、連續幀及性能結果。架構、限制與驗收見 [Task 4C-2 文檔](docs/task-4c2-realtime-ik-motion-coordination.md)。
 
 Task 4D-1 加入獨立 3D 蘿蔔、實際手骨握點、距離確認、200ms 抓取過渡及持續附著。使用 `http://127.0.0.1:5178/?rabbitRig=v3&rabbit3dDebug=1&mocapDebug=1&carrotGrabDebug=1`，進入拔蘿蔔後按「開始遊戲」並拒絕鏡頭權限，即可使用手動骨骼和抓取面板。手臂方向最高 145° 內收，姿勢按現有 IK 的耦合範圍限制。先將雙臂調至約 85–90°、手肘 10°、方向 145°，按「擺放到雙手中間（測試）」放置測試物，再按「抓住蘿蔔」。距離限制預設啟用。面板亦提供放開、重設和握點顯示。使用 `npm run build:carrot3d` 重匯出原 Blender 蘿蔔，`npm run qa:carrot-grab` 執行 Chrome 驗證。座標、抓握限制與驗證記錄見 [Task 4D-1 文檔](docs/task-4d1-3d-carrot-grabbing.md)。
 
-Task 4D-2 將體感入口接上正式即時 3D 遊戲。沿用 `CarrotRound` 的屈膝與站立保持、唯一入籃計分及按所選棵數完成的流程。穩定淺屈膝後，阿兔會自動俯身並以主手捉住生長在地面泥土中的蘿蔔。隨玩家起身，阿兔逐步抬起身體和主手，另一隻手持續跟隨玩家。蘿蔔按起身幅度逐漸離土，再以同一 Three.js scene 移入原有籃子。若無法渲染或完成輔助抓握，遊戲會停止並提示玩家重新開始。正式版本隱藏開發控制。架構、數值、驗證與限制見 [Task 4D-2 文檔](docs/task-4d2-full-3d-carrot-pull.md)。
+Task 4D-2 將體感入口接上正式即時 3D 遊戲。沿用 `CarrotRound` 的屈膝與站立保持、入籃計分及限時結算流程。穩定淺屈膝後，阿兔會自動俯身並以主手捉住生長在地面泥土中的蘿蔔。隨玩家起身，阿兔逐步抬起身體和主手，另一隻手持續跟隨玩家。蘿蔔按起身幅度逐漸離土，再以同一 Three.js scene 移入原有籃子。若無法渲染或完成輔助抓握，遊戲會停止並提示玩家重新開始。正式版本隱藏開發控制。架構、數值、驗證與限制見 [Task 4D-2 文檔](docs/task-4d2-full-3d-carrot-pull.md)。
 
 ```sh
 npm run dev -- --port 5178 --strictPort
@@ -290,7 +294,7 @@ src/game/calibration/
 src/game/scenes/CarrotPullScene.ts # Generic MotionInput only; no pose math
 ```
 
-背景、籃子及 HUD 由 Phaser 繪製，Three.js 負責阿兔、抓握及蘿蔔入籃動畫。`CarrotRound` 以開局時所選的棵數判定完成。
+背景、籃子及 HUD 由 Phaser 繪製，Three.js 負責阿兔、抓握及蘿蔔入籃動畫。`CarrotRound` 在倒數至零時鎖定已入籃的分數，再由場景顯示結算畫面。
 
 ## 驗證與界線
 

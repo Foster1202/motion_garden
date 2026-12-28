@@ -29,19 +29,21 @@ try {
   await action('settings').click();
   assert.ok(await page.locator('#game-settings-title').evaluate(el => el === document.activeElement));
   await page.keyboard.press('Tab');
-  assert.ok(await field('carrotCount').evaluate(el => el === document.activeElement));
+  assert.ok(await field('carrotDurationSeconds').evaluate(el => el === document.activeElement));
   await page.keyboard.press('Escape');
   await action('start').click();
   await action('settings').click();
   assert.ok(await page.locator('#game-settings-title').evaluate(el => el === document.activeElement));
-  assert.equal(await field('carrotCount').inputValue(), '5');
+  assert.equal(await field('carrotCount').count(), 0);
+  assert.deepEqual(await field('carrotDurationSeconds').locator('option').allTextContents(), ['60 秒', '90 秒', '120 秒']);
+  assert.equal(await field('carrotDurationSeconds').inputValue(), '120');
   assert.equal(await field('homeSteps').inputValue(), '120');
-  await field('carrotCount').selectOption('3');
+  await field('carrotDurationSeconds').selectOption('60');
   await page.keyboard.press('Escape');
-  assert.match(await action('carrot').innerText(), /5 棵/);
+  assert.match(await action('carrot').innerText(), /120 秒/);
   await action('settings').click();
   await field('homeSteps').selectOption('180');
-  await field('carrotCount').selectOption('8');
+  await field('carrotDurationSeconds').selectOption('90');
   await field('berryDurationSeconds').selectOption('60');
   await field('berryUntimed').check();
   assert.ok(await field('berryDurationSeconds').isDisabled());
@@ -49,11 +51,12 @@ try {
   await capture('settings');
   await page.locator('.game-settings [type=submit]').click();
   assert.ok(await action('settings').evaluate(el => document.activeElement === el));
+  assert.match(await action('carrot').innerText(), /90 秒/);
   assert.match(await action('apple').innerText(), /自動入籃/);
   await page.reload();
   await action('start').click();
   await action('berry').waitFor();
-  for (const [name, text] of [['carrot', '8 棵'], ['home-game', '180 步'], ['berry', '不限時'], ['apple', '自動入籃']]) {
+  for (const [name, text] of [['carrot', '90 秒'], ['home-game', '180 步'], ['berry', '不限時'], ['apple', '自動入籃']]) {
     assert.ok((await action(name).innerText()).includes(text));
   }
   await capture('selection');

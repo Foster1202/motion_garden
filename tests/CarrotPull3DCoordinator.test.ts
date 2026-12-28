@@ -368,22 +368,39 @@ test('Next round resets attachment, soil and pull while reusing model resources'
   f.dispose();
 });
 
-test('Five rounds finish through the original state machine with exactly five callbacks', async () => {
+test('Harvest callbacks continue beyond eight carrots until time expires', async () => {
   const f = await fixture();
-  for (let score = 1; score <= 5; score++) {
+  for (let score = 1; score <= 9; score++) {
     if (f.model.state === 'NEXT_ROUND') f.frame(standing, 0);
     f.attach(); f.succeed();
     f.driveUntil(() => f.model.score === score, standing, 0);
   }
+  assert.equal(f.model.state, 'READY');
+  f.model.advanceTime(f.model.remainingMs);
+  f.game.onRoundState(f.model.state);
   assert.equal(f.model.state, 'COMPLETE');
   assert.equal(f.game.snapshot().phase, 'COMPLETE');
-  assert.equal(f.callbacks, 5);
-  assert.equal(f.game.snapshot().harvestCallbacks, 5);
+  assert.equal(f.callbacks, 9);
+  assert.equal(f.game.snapshot().harvestCallbacks, 9);
   assert.equal(f.carrot.root.visible, false);
   f.dispose();
 });
 
-test('COMPLETE produces no sixth carrot or late score', async () => {
+test('Time expiring during transfer prevents a late basket arrival', async () => {
+  const f = await fixture();
+  f.attach();
+  f.succeed();
+  f.driveUntil(() => f.game.snapshot().phase === 'TRANSFERRING', standing, 0);
+  f.model.advanceTime(f.model.remainingMs);
+  f.game.onRoundState(f.model.state);
+  for (let i = 0; i < 200; i++) f.frame(standing, 0);
+  assert.equal(f.callbacks, 0);
+  assert.equal(f.model.score, 0);
+  assert.equal(f.game.snapshot().phase, 'COMPLETE');
+  f.dispose();
+});
+
+test('COMPLETE produces no new carrot or late score', async () => {
   const f = await fixture();
   f.game.onRoundState('COMPLETE');
   const before = f.carrot.gripWorld();
@@ -570,7 +587,7 @@ test('Changing the caller basket vector cannot redirect an in-progress harvest',
 });
 
 
-test('Production one-piece arm grips the planted carrot and completes all five harvests', async () => {
+test('Production one-piece arm grips the planted carrot and continues after five harvests', async () => {
   const f = await fixture(true, undefined, 'rabbit_carrot');
   try {
     assert.equal(f.rabbit.rig.armControl, 'shoulder');
@@ -587,6 +604,9 @@ test('Production one-piece arm grips the planted carrot and completes all five h
     }
     assert.equal(f.unavailable, 0);
     assert.equal(f.callbacks, 5);
+    f.driveUntil(() => f.model.state === 'READY', nothing, 0);
+    f.model.advanceTime(f.model.remainingMs);
+    f.game.onRoundState(f.model.state);
     assert.equal(f.model.state, 'COMPLETE');
   } finally { f.dispose(); }
 });

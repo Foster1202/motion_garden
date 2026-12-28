@@ -1,4 +1,4 @@
-import { CARROT_COUNTS, HOME_STEPS, DEFAULT_GAME_SETTINGS, GAME_SETTING_LIMITS, getGameSettings, saveGameSettings, type GameSettings, type NumericGameSetting } from './gameSettings';
+import { CARROT_DURATIONS, HOME_STEPS, DEFAULT_GAME_SETTINGS, GAME_SETTING_LIMITS, getGameSettings, saveGameSettings, type GameSettings, type NumericGameSetting } from './gameSettings';
 import { BERRY_CONFIG as C } from '../berry/berryConfig';
 import { APPLE_CONFIG } from '../apple/appleConfig';
 import type { AudioManager } from '../systems/AudioManager';
@@ -27,7 +27,7 @@ export class SettingsPanel {
   private readonly backgroundModeHint = document.createElement('small');
   private readonly lowPerformanceMode = document.createElement('input');
   private readonly showPerformanceMetrics = document.createElement('input');
-  private readonly carrotCount = document.createElement('select');
+  private readonly carrotDuration = document.createElement('select');
   private readonly homeSteps = document.createElement('select');
   private readonly appleEasyMode = document.createElement('input');
   private readonly berryUntimed = document.createElement('input');
@@ -67,7 +67,7 @@ export class SettingsPanel {
     gamesLegend.textContent = '遊戲玩法';
     games.append(gamesLegend);
     for (const [select, key, title, choices, unit] of [
-      [this.carrotCount, 'carrotCount', '拔蘿蔔數量', CARROT_COUNTS, '棵'],
+      [this.carrotDuration, 'carrotDurationSeconds', '拔蘿蔔挑戰時間', CARROT_DURATIONS, '秒'],
       [this.homeSteps, 'homeSteps', '阿兔回家路程', HOME_STEPS, '步'],
       [this.berryDuration, 'berryDurationSeconds', '莓果挑戰時間', C.durationOptions, '秒'],
       [this.appleDuration, 'appleDurationSeconds', '摘蘋果挑戰時間', APPLE_CONFIG.durationOptions, '秒'],
@@ -235,7 +235,7 @@ export class SettingsPanel {
         showBodyKeypoints: this.showBodyKeypoints.checked,
         backgroundProcessing: this.backgroundProcessing.checked,
         backgroundMode: this.backgroundMode.value as GameSettings['backgroundMode'],
-        carrotCount: Number(this.carrotCount.value) as GameSettings['carrotCount'],
+        carrotDurationSeconds: Number(this.carrotDuration.value) as GameSettings['carrotDurationSeconds'],
         homeSteps: Number(this.homeSteps.value) as GameSettings['homeSteps'],
         berryUntimed: this.berryUntimed.checked,
         appleEasyMode: this.appleEasyMode.checked,
@@ -264,7 +264,7 @@ export class SettingsPanel {
     this.showBodyKeypoints.checked = settings.showBodyKeypoints;
     this.backgroundProcessing.checked = settings.backgroundProcessing;
     this.backgroundMode.value = settings.backgroundMode;
-    this.carrotCount.value = String(settings.carrotCount);
+    this.carrotDuration.value = String(settings.carrotDurationSeconds);
     this.homeSteps.value = String(settings.homeSteps);
     this.berryUntimed.checked = this.berryDuration.disabled = settings.berryUntimed;
     this.appleEasyMode.checked = settings.appleEasyMode;

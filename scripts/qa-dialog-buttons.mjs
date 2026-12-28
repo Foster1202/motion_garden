@@ -30,6 +30,12 @@ const complete = async game => {
   if (game === 'berry') {
     await page.waitForFunction(async () => (await import('/src/main.ts')).game.scene.getScene('BerryKick').snapshot().active);
   }
+  if (game === 'carrot') {
+    await page.waitForFunction(async () => (await import('/src/main.ts')).game.scene.getScene('CarrotPull').rabbit3d?.isGameplay);
+    await page.keyboard.down('ArrowDown');
+    await page.locator('#game-ui[data-round-state=BENDING]').waitFor();
+    await page.keyboard.up('ArrowDown');
+  }
   await page.evaluate(async game => {
     const scene = (await import('/src/main.ts')).game.scene.getScene(game === 'berry' ? 'BerryKick' : 'CarrotPull');
     if (game === 'berry') {
@@ -38,14 +44,11 @@ const complete = async game => {
         feet: { left: { x: 0, y: 0, visible: false }, right: { x: 0, y: 0, visible: false } },
         reliable: false, rootX: 800 });
     } else {
-      for (let index = 0; index < 5; index++) {
-        scene.model.state = 'SUCCESS';
-        scene.model.completeCelebration();
-      }
-      scene.complete();
+      scene.model.remainingMs = 100;
     }
   }, game);
   await dialog().locator('[data-action=home]').waitFor();
+  if (game === 'carrot') assert.equal(await dialog().locator('[data-carrot-result]').innerText(), '0');
 };
 
 try {
@@ -132,12 +135,23 @@ try {
 
   await carrotPlay();
   await complete('carrot');
+  assert.equal(await page.locator('[data-carrot-time]').textContent(), '00:00');
+  for (const [width, height] of [[1440, 900], [1024, 768], [1024, 600], [640, 360], [568, 320]]) {
+    await page.setViewportSize({ width, height });
+    assert.ok(await dialog().evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth),
+      `Carrot result fits ${width}x${height}`);
+    await page.screenshot({ path: `${output}/carrot-result-${width}x${height}.png` });
+  }
   await dialog().locator('[data-action=again]').click();
+  await page.locator('[data-input-action=camera]').waitFor();
+  assert.equal(await page.locator('[data-carrot-time]').textContent(), '02:00');
+  assert.equal(await page.locator('#score').textContent(), '0');
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.locator('[data-input-action=camera]').click();
   await complete('carrot');
   await dialog().locator('[data-action=home]').click();
   await home();
-  check('Carrot completion Again and Home use actual completion dialogs with completed-round fixtures');
+  check('Carrot timeout with zero harvest shows the score and supports Again and Home');
 
   await page.evaluate(async () => {
     const { Overlay } = await import('/src/game/ui/Overlay.ts');

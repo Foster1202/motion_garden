@@ -61,7 +61,7 @@ test('contradictory input cannot advance either hold or earn points', () => {
   assert.equal(round.score, 0);
 });
 
-test('a grabbed carrot persists without a deadline', () => {
+test('a grabbed carrot persists without a separate hold deadline', () => {
   const round = new CarrotRound();
   round.update(650, bend);
   round.update(60_000, idle);
@@ -91,7 +91,7 @@ test('interrupted return requires a new full stand hold but preserves the carrot
   assert.equal(round.score, 1);
 });
 
-test('success waits for celebration completion regardless of elapsed time or input', () => {
+test('gesture updates cannot complete a basket transfer', () => {
   const round = new CarrotRound();
   reachSuccess(round);
   for (const input of [stand, bend, idle, conflict]) {
@@ -128,37 +128,53 @@ test('premature completion callbacks cannot award a carrot or advance input stat
   }
 });
 
-test('exactly five successful rounds complete the session and reset supports replay', () => {
-  const round = new CarrotRound();
-  for (let count = 1; count <= 5; count += 1) {
+for (const seconds of [60, 90, 120] as const) {
+  test(`${seconds}s harvest ends at the deadline and resets for replay`, () => {
+    const round = new CarrotRound(seconds);
+    assert.equal(round.remainingMs, seconds * 1000);
+    round.advanceTime(seconds * 1000 - 1);
+    assert.equal(round.state, 'READY');
+    assert.equal(round.remainingMs, 1);
+    round.advanceTime(1);
+    assert.equal(round.state, 'COMPLETE');
+    assert.equal(round.score, 0);
+    round.reset();
+    assert.equal(round.remainingMs, seconds * 1000);
+    assert.equal(round.state, 'READY');
     reachSuccess(round);
-    assert.equal(round.score, count - 1);
-    assert.equal(round.state, 'SUCCESS');
     assert.equal(round.completeCelebration(), true);
-    assert.equal(round.score, count);
-    assert.equal(round.completeCelebration(), false);
-    assert.equal(round.score, count);
-    if (count < 5) {
-      assert.equal(round.state, 'NEXT_ROUND');
-      round.update(16, idle);
+    assert.equal(round.score, 1);
+  });
+}
+
+test('expiry cancels incomplete actions and locks the last basket score', () => {
+  for (const state of ['NEXT_ROUND', 'READY', 'BENDING', 'GRABBED', 'RETURNING', 'SUCCESS']) {
+    const round = new CarrotRound();
+    reachSuccess(round);
+    round.completeCelebration();
+    for (const [elapsed, input] of [[16, idle], [100, bend], [650, bend], [100, stand], [500, stand]] as const) {
+      if (round.state === state) break;
+      round.update(elapsed, input);
     }
+    assert.equal(round.state, state);
+    round.advanceTime(round.remainingMs + 10);
+    reachSuccess(round);
+    round.advanceTime(1000);
+    assert.equal(round.completeCelebration(), false);
+    assert.equal(round.state, 'COMPLETE');
+    assert.equal(round.remainingMs, 0);
+    assert.equal(round.score, 1);
+    round.reset();
+    assert.equal(round.score, 0);
+    assert.equal(round.progress, 0);
+    assert.equal(round.remainingMs, 120000);
   }
-  assert.equal(round.state, 'COMPLETE');
-  reachSuccess(round);
-  assert.equal(round.completeCelebration(), false);
-  assert.equal(round.score, 5);
-  round.reset();
-  assert.equal(round.state, 'READY');
-  assert.equal(round.progress, 0);
-  assert.equal(round.score, 0);
-  reachSuccess(round);
-  assert.equal(round.score, 0);
-  assert.equal(round.completeCelebration(), true);
-  assert.equal(round.score, 1);
 });
 
 test('invalid delta values never corrupt hold progress', () => {
   const round = new CarrotRound();
+  for (const delta of [-100, Number.NaN, Number.POSITIVE_INFINITY]) round.advanceTime(delta);
+  assert.equal(round.remainingMs, round.durationMs);
   round.update(-100, bend);
   round.update(Number.NaN, bend);
   round.update(Number.POSITIVE_INFINITY, bend);
@@ -166,25 +182,23 @@ test('invalid delta values never corrupt hold progress', () => {
   assert.equal(round.score, 0);
 });
 
-for (const target of [3, 5, 8] as const) {
-  test(`All ${target} plants differ and only the last is gold, with one point per basket arrival`, () => {
-    const round = new CarrotRound(target);
-    const plants = Array.from({ length: target }, (_, index) => carrotVariety(index, target));
-    assert.equal(plants.at(-1)?.color, 0xffcd32);
-    assert.equal(new Set(plants.map(plant => plant.face)).size, target);
-    assert.equal(new Set(plants.map(plant => plant.scale)).size, target);
-    assert.equal(new Set(plants.map(plant => plant.color)).size, target);
-    for (let index = 0; index < target; index++) {
-      reachSuccess(round);
-      assert.equal(round.score, index);
-      assert.equal(round.completeCelebration(), true);
-      assert.equal(round.completeCelebration(), false);
-      round.update(16, idle);
-      assert.equal(round.state, index + 1 === target ? 'COMPLETE' : 'READY');
-    }
-    assert.equal(round.score, target);
-    round.reset();
-    assert.equal(round.target, target);
-    assert.equal(round.score, 0);
-  });
-}
+test('sixteen basket arrivals score once each over two full cycles of varieties', () => {
+  const round = new CarrotRound();
+  const plants = Array.from({ length: 8 }, (_, index) => carrotVariety(index));
+  assert.equal(new Set(plants.map(plant => plant.face)).size, 8);
+  assert.equal(new Set(plants.map(plant => plant.scale)).size, 8);
+  assert.equal(new Set(plants.map(plant => plant.color)).size, 8);
+  for (let index = 0; index < 16; index++) {
+    assert.deepEqual(carrotVariety(index), plants[index % 8]);
+    assert.equal(carrotVariety(index).color === 0xffcd32, index % 8 === 7);
+    reachSuccess(round);
+    round.advanceTime(3000);
+    assert.equal(round.score, index);
+    assert.equal(round.completeCelebration(), true);
+    assert.equal(round.completeCelebration(), false);
+    round.update(16, idle);
+    assert.equal(round.state, 'READY');
+  }
+  assert.equal(round.score, 16);
+  assert.equal(round.remainingMs, 72000);
+});
