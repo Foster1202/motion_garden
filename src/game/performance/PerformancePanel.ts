@@ -59,7 +59,7 @@ export class PerformancePanel {
     const camera = pose?.imageWidth && pose.imageHeight ? `${pose.imageWidth}×${pose.imageHeight}` : '—';
     const text = [
       `${this.mode}模式 · 相機 ${camera}`,
-      `推論 ${inference}`,
+      `推論 ${inference}${pose?.inferenceBackend === 'worker' ? ' · Worker' : ''}`,
       `Pose ${freshPose?.poseFps ? freshPose.poseFps.toFixed(1) : '—'} FPS`,
       `Phaser ${fps(this.renderedFrames)} FPS · 3D ${threeFrames ? fps(threeFrames) : '—'} FPS`,
     ].join('\n');

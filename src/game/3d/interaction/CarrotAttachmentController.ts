@@ -1,4 +1,5 @@
 import { Euler, MathUtils, Matrix4, Quaternion, Vector3 } from 'three';
+import { animationStepSeconds } from '../animationTiming';
 import type { Carrot3D } from '../Carrot3D';
 import type { HandGripSample, RabbitHandTracker } from './RabbitHandTracker';
 
@@ -72,7 +73,7 @@ export class CarrotAttachmentController {
       this.holdingRotation(this.hands, this.targetRotation);
       const target = this.attachmentTarget(this.hands);
       if (this.state === 'GRABBING') {
-        this.transitionElapsed = Math.min(this.transitionSeconds, this.transitionElapsed + Math.min(deltaSeconds, .05));
+        this.transitionElapsed = Math.min(this.transitionSeconds, this.transitionElapsed + animationStepSeconds(deltaSeconds));
         const progress = this.transitionElapsed / this.transitionSeconds;
         const smooth = progress * progress * (3 - 2 * progress);
         const position = this.startPosition.clone().lerp(target, smooth);

@@ -104,6 +104,8 @@ Actions 先執行測試和雙構建比對，再分別構建、驗證 APK 和 Uni
 
 ## 低效能模式
 
+Android 0.2.3 的本機優化版使用背景 Worker 辨識、原生鏡頭預覽及直接 3D 紋理上傳；標準模式保留原畫質，3D 繪製約 30 FPS，動作判定獨立更新。需重新安裝新版 APK；此輪未建立公開 Release，頂部 latest 下載不會自動取得本機版本。[改動、音樂檢查與小米比較方法](docs/android-performance.md)。
+
 在首頁「設置」勾選「低效能模式」並儲存，下次開局套用。此選項預設關閉。開啟後，相機優先請求 320×240，姿勢推論約 10 FPS，背景處理暫停，3D 畫布降低解像度及更新頻率。可獨立勾選「顯示效能數據」比較兩種模式。Raspberry Pi 4GB／8GB 和 AMD GX-215JJ Windows 的部署、比較方法及驗證範圍見 [低效能模式部署與測試](docs/low-performance-mode.md)。
 
 ## 輸入模式
@@ -193,7 +195,7 @@ QA_URL=http://127.0.0.1:5173/ npm run qa:rabbit-home
 - 模型來源：[Google 官方模型](https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task)。SHA256：`59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a`。
 - API 實作依據：[Google 官方 Web guide](https://developers.google.com/edge/mediapipe/solutions/vision/pose_landmarker/web_js)。
 
-推理在獨立 requestAnimationFrame loop 中，最高 **25 FPS**，只處理新 video frame。主執行緒的同步模型呼叫會佔用時間；慢裝置自然會降低實際 inference FPS，不降低 Phaser 的 1600×900 logical resolution。Preview 與 debug 顯示實際 Pose FPS、單幀／平均 inference ms；實際真人性能須另測。
+推理在獨立 requestAnimationFrame loop 中，最高 **25 FPS**，只處理新 video frame。Android 優先使用獨立 Worker，失敗時回退主執行緒；其他平台維持主執行緒同步模型呼叫。慢裝置自然會降低實際 inference FPS，不降低 Phaser 的 1600×900 logical resolution。Preview 與 debug 顯示實際 Pose FPS、單幀／平均 inference ms；實際真人性能須另測。
 
 ## 姿勢訊號
 

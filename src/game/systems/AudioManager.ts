@@ -110,6 +110,8 @@ export class AudioManager {
   private bgmBase?: PlayingAudio;
   private bgmPaused = false;
   private bgmPending = false;
+  private bgmStarts = 0;
+  private bgmInterruptions = 0;
   private preloadPromise: Promise<void> = Promise.resolve();
 
   constructor(profile?: VoiceProfile) {
@@ -385,6 +387,7 @@ export class AudioManager {
       fade.gain.value = 0;
       fade.connect(this.gains.get('bgm')!);
       fade.gain.setTargetAtTime(1, when, .025);
+      this.bgmStarts++;
       this.bgmBase = this.start(buffer, 'bgm', {
         when, offset, loop, gain: fade, onEnd: () => this.stopBgm(),
       });
@@ -420,6 +423,7 @@ export class AudioManager {
     ++this.bgmRequest;
     this.bgmPending = false;
     if (this.bgmBase) {
+      this.bgmInterruptions++;
       const { offset, buffer, startedAt } = this.bgmBase;
       const elapsed = Math.max(0, this.context!.currentTime - startedAt);
       this.bgmOffset = (offset + elapsed) % buffer.duration;
@@ -526,6 +530,12 @@ export class AudioManager {
     this.startBgm();
   }
 
+  /** Tracking waits cancel transient cues without interrupting the music clock. */
+  stopTransientAudio(): void {
+    this.stopVoice();
+    this.stopChannel('sfx');
+  }
+
   stopAll(): void {
     this.stopVoice();
     this.stopBgm();
@@ -536,12 +546,20 @@ export class AudioManager {
   snapshot() {
     const active = { sfx: 0, voice: 0, bgm: 0 };
     for (const item of this.playing) active[item.channel]++;
+    const base = this.bgmBase;
+    const audioTime = this.context?.currentTime ?? 0;
+    const bgmPosition = base
+      ? (base.offset + Math.max(0, audioTime - base.startedAt)) % base.buffer.duration
+      : this.bgmOffset;
     return { supported: !!this.context, contextState: this.context?.state ?? 'unavailable',
       unlocked: this.unlocked, paused: this.paused, hidden: this.hidden, destroyed: this.destroyed,
       muted: this.muted, sfxEnabled: this.enabled, voiceEnabled: this.voiceEnabled, bgmEnabled: this.bgmEnabled, voiceId: this.voiceId,
       registeredVoices: [...this.voices.keys()], playedVoices: { ...this.playedVoices }, volumes: { ...this.volumes }, active,
       loadedSfx: [...this.sfx.keys()], playedSfx: { ...this.playedSfx }, bgmId: this.bgmId,
-      bgmOffset: this.bgmOffset, errors: [...this.errors] };
+      bgmOffset: this.bgmOffset, bgmPosition, bgmStarts: this.bgmStarts, bgmInterruptions: this.bgmInterruptions,
+      audioTime, sampleRate: this.context?.sampleRate, baseLatency: this.context?.baseLatency,
+      outputLatency: this.context?.outputLatency, bgmPlaybackRate: base?.source.playbackRate.value,
+      errors: [...this.errors] };
   }
 
   destroy(): void {

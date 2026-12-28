@@ -283,13 +283,15 @@ async function standardRun() {
     const context = canvas.getContext('2d');
     return {
       sourceOpacity: getComputedStyle(document.querySelector('.berry-camera-source')).opacity,
+      nativeVideo: document.querySelector('.berry-camera-source').classList.contains('camera-preview-active'),
       keptAlpha: context.getImageData(40, 90, 1, 1).data[3],
       backgroundAlpha: context.getImageData(280, 90, 1, 1).data[3],
     };
   });
-  assert.equal(personPreview.sourceOpacity, '0');
-  assert.ok(personPreview.keptAlpha > 0);
-  assert.equal(personPreview.backgroundAlpha, 255);
+  assert.equal(personPreview.sourceOpacity, '1');
+  assert.equal(personPreview.nativeVideo, true);
+  assert.equal(personPreview.keptAlpha, 0);
+  assert.equal(personPreview.backgroundAlpha, 0);
   check('Berry camera keeps the original image with both preview enhancements disabled by default');
   assert.equal(await page.locator('[data-berry-tracking]').innerText(), '鏡頭追蹤正常');
   check('Out-of-frame head does not block full leg tracking; pause during delayed initialization retains camera and resumes');

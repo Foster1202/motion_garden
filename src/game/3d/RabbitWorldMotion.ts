@@ -1,4 +1,5 @@
 import type { Group } from 'three';
+import { animationStepSeconds } from './animationTiming';
 
 export interface WorldMotionSample {
   centerX: number;
@@ -38,7 +39,7 @@ export class RabbitWorldMotion {
     }
     if (!Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
     if (sample && reference) this.acceptSample(sample, reference);
-    const step = Math.min(deltaSeconds, .05);
+    const step = animationStepSeconds(deltaSeconds);
     const xDistance = this.targetX - this.currentX;
     const zDistance = this.targetZ - this.currentZ;
     this.currentX += Math.sign(xDistance) * Math.min(Math.abs(xDistance), 3 * step);

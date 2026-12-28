@@ -1,6 +1,6 @@
 {
   "name": "motion-garden-rabbit",
-  "version": "0.2.2",
+  "version": "0.2.3",
   "private": true,
   "type": "module",
   "scripts": {
@@ -55,7 +55,10 @@
     "qa:android-app": "node scripts/qa-android-app.mjs",
     "qa:android-package": "node scripts/qa-android-package.mjs",
     "build:app": "npm run prepare:licenses && node node_modules/typescript/bin/tsc --noEmit && node node_modules/vite/bin/vite.js build --mode app",
-    "qa:build-targets": "node scripts/qa-build-targets.mjs"
+    "qa:build-targets": "node scripts/qa-build-targets.mjs",
+    "qa:pose-worker": "node scripts/qa-pose-worker.mjs",
+    "qa:three-bridge": "node scripts/qa-three-texture-bridge.mjs",
+    "qa:audio-timing": "node scripts/qa-audio-timing.mjs"
   },
   "dependencies": {
     "@capacitor/android": "8.7.2",

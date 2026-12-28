@@ -1,4 +1,5 @@
 import { Bone, MathUtils, Object3D, Quaternion, Vector3 } from 'three';
+import { animationStepSeconds } from './animationTiming';
 import type { RabbitPose } from '../mocap/RabbitPose';
 import { RabbitPoseBuffer } from './ik/RabbitPoseBuffer';
 import { RabbitLegIK } from './ik/RabbitLegIK';
@@ -363,7 +364,7 @@ export class RabbitRigController {
     if (this.disposed || !Number.isFinite(deltaSeconds) || deltaSeconds <= 0) return;
     const started = performance.now();
     const previousWeight = this.ikWeight;
-    const step = Math.min(deltaSeconds, .05);
+    const step = animationStepSeconds(deltaSeconds);
     this.ikWeight = MathUtils.clamp(this.ikWeight + (this.ikEnabled ? 1 : -1) * step / .2, 0, 1);
     if (this.armControl === 'shoulder') {
       for (const [side, solver] of this.shoulderArms) {

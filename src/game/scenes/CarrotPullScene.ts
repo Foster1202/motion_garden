@@ -400,10 +400,9 @@ export class CarrotPullScene extends Phaser.Scene {
     this.trackingSuspended = suspended;
     this.time.paused = suspended;
     if (suspended) {
-      if (!this.completionShown) this.audio.pause();
+      if (!this.completionShown) this.audio.stopTransientAudio();
       this.tweens.pauseAll();
     } else {
-      if (!this.paused) this.audio.resume();
       resumeTweenClock(this.tweens);
       this.tweens.resumeAll();
     }

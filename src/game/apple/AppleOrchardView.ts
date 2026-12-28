@@ -1,3 +1,4 @@
+import { ThreeTextureBridge } from '../3d/ThreeTextureBridge';
 import type Phaser from 'phaser';
 import { InstancedMesh, MathUtils, Vector3, type Group } from 'three';
 import { disposeModel, Rabbit3D } from '../3d/Rabbit3D';
@@ -62,7 +63,7 @@ export class AppleOrchardView {
   private backdrop?: Phaser.GameObjects.Image;
   private image?: Phaser.GameObjects.Image;
   private foreground?: Phaser.GameObjects.Image;
-  private texture?: Phaser.Textures.CanvasTexture;
+  private texture?: ThreeTextureBridge;
   private hands?: HandGripSample;
   private pickContact?: PickContact;
   private fruit?: MovingApple;
@@ -140,8 +141,7 @@ export class AppleOrchardView {
         basketFront: this.illustration('basket-front'),
       });
       overlay.scene.add(this.orchard.root);
-      const { width, height } = overlay.renderSize;
-      this.texture = this.scene.textures.createCanvas(this.textureKey, width, height)!;
+      this.texture = new ThreeTextureBridge(this.scene, this.textureKey, overlay.renderer.domElement);
       this.image = this.scene.add.image(0, 0, this.textureKey).setOrigin(0).setDisplaySize(GAME_WIDTH, GAME_HEIGHT);
       this.foreground = this.scenePicture('foreground', 1);
       this.update(0, { x: 0, target: null, pose: neutralRabbitPose() });
@@ -334,8 +334,6 @@ export class AppleOrchardView {
 
   private upload() {
     if (!this.texture || !this.overlay) return;
-    this.texture.context.clearRect(0, 0, this.texture.width, this.texture.height);
-    this.texture.context.drawImage(this.overlay.renderer.domElement, 0, 0);
     this.texture.refresh();
     recordThreeFrame();
     this.frames++;

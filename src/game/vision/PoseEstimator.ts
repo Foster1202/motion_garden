@@ -1,11 +1,9 @@
-import { assetPath } from '../../platform/PlatformAdapter';
+import { assetPath, getPlatformAdapter } from '../../platform/PlatformAdapter';
 import type { PoseFrame, PoseLandmark } from './poseTypes';
-
-export interface PoseSegmentationMaskLike {
-  width: number;
-  height: number;
-  getAsFloat32Array(): Float32Array;
-}
+import { personMask, type PoseSegmentationMaskLike } from './poseMask';
+import { PoseWorkerClient, type PoseWorkerRunner } from './PoseWorkerClient';
+import type { WorkerPoseResult } from './poseWorkerProtocol';
+export { personMask, type PoseSegmentationMaskLike } from './poseMask';
 
 export interface PoseLandmarkerResultLike {
   landmarks: readonly (readonly PoseLandmark[])[];
@@ -38,6 +36,8 @@ export interface PoseEstimatorOptions {
   onFrame: (frame: PoseFrame) => void;
   onError?: (error: PoseEstimatorError) => void;
   maxFps?: number;
+  preferWorker?: boolean;
+  createWorkerRunner?: () => PoseWorkerRunner;
   outputSegmentationMasks?: boolean;
   baseUrl?: string;
   createLandmarker?: (assets: PoseEstimatorAssets, outputSegmentationMasks: boolean) => Promise<PoseLandmarkerLike>;
@@ -64,22 +64,6 @@ async function createLandmarker(assets: PoseEstimatorAssets, outputSegmentationM
   });
 }
 
-export function personMask(mask: PoseSegmentationMaskLike): PoseFrame['personMask'] {
-  const width = Math.floor(mask.width);
-  const height = Math.floor(mask.height);
-  const probabilities = mask.getAsFloat32Array();
-  if (width <= 0 || height <= 0 || probabilities.length !== width * height) return undefined;
-  const alpha = new Uint8ClampedArray(probabilities.length);
-  for (let index = 0; index < probabilities.length; index++) {
-    const probability = probabilities[index];
-    if (!Number.isFinite(probability)) continue;
-    const normalized = Math.max(0, Math.min(1, (probability - .15) / .7));
-    const feathered = normalized * normalized * (3 - 2 * normalized);
-    alpha[index] = Math.round(feathered * 255);
-  }
-  return { width, height, alpha };
-}
-
 export class PoseEstimator {
   private readonly options: PoseEstimatorOptions;
   private readonly requestFrame: (callback: FrameRequestCallback) => number;
@@ -88,6 +72,11 @@ export class PoseEstimator {
   private readonly intervalMs: number;
   private readonly outputSegmentationMasks: boolean;
   private landmarker?: PoseLandmarkerLike;
+  private worker?: PoseWorkerRunner;
+  private startingWorker?: PoseWorkerRunner;
+  private workerBusy = false;
+  private workerFailed = false;
+  private runGeneration = 0;
   private initializing?: Promise<void>;
   private video?: HTMLVideoElement;
   private frameId?: number;
@@ -116,12 +105,34 @@ export class PoseEstimator {
 
   initialize(): Promise<void> {
     if (this.destroyed) return Promise.reject(new PoseEstimatorError('cancelled'));
-    if (this.landmarker) return Promise.resolve();
+    if (this.landmarker || this.worker) return Promise.resolve();
     if (this.initializing) return this.initializing;
     const generation = this.generation;
     const assets = poseEstimatorAssets(this.options.baseUrl ?? import.meta.env?.BASE_URL ?? '/');
     const pending = (async () => {
       try {
+        const useWorker = !this.workerFailed && (this.options.preferWorker ?? getPlatformAdapter().name === 'android')
+          && !this.options.createLandmarker && (this.options.createWorkerRunner ||
+            (typeof Worker !== 'undefined' && typeof createImageBitmap === 'function'));
+        if (useWorker) {
+          let worker: PoseWorkerRunner | undefined;
+          try {
+            worker = (this.options.createWorkerRunner ?? (() => new PoseWorkerClient()))();
+            this.startingWorker = worker;
+            const absoluteAssets = {
+              wasmRoot: new URL(assets.wasmRoot, globalThis.location?.href ?? 'http://localhost/').href,
+              modelPath: new URL(assets.modelPath, globalThis.location?.href ?? 'http://localhost/').href,
+            };
+            await worker.initialize(absoluteAssets, this.outputSegmentationMasks);
+            if (this.destroyed || generation !== this.generation) throw new PoseEstimatorError('cancelled');
+            this.worker = worker;
+            return;
+          } catch (error) {
+            worker?.close();
+            this.workerFailed = true;
+            if (this.destroyed || generation !== this.generation) throw new PoseEstimatorError('cancelled', { cause: error });
+          } finally { this.startingWorker = undefined; }
+        }
         const landmarker = await (this.options.createLandmarker ?? createLandmarker)(assets, this.outputSegmentationMasks);
         if (this.destroyed || generation !== this.generation) {
           landmarker.close();
@@ -155,6 +166,7 @@ export class PoseEstimator {
 
   pause(): void {
     ++this.startGeneration;
+    ++this.runGeneration;
     this.running = false;
     if (this.frameId !== undefined) this.cancelFrame(this.frameId);
     this.frameId = undefined;
@@ -163,7 +175,7 @@ export class PoseEstimator {
   }
 
   resume(): void {
-    if (this.destroyed || this.running || !this.landmarker || !this.video) return;
+    if (this.destroyed || this.running || (!this.landmarker && !this.worker) || !this.video) return;
     this.running = true;
     this.lastInferenceMs = -Infinity;
     this.schedule();
@@ -174,6 +186,10 @@ export class PoseEstimator {
     this.destroyed = true;
     ++this.generation;
     this.pause();
+    this.startingWorker?.close();
+    this.startingWorker = undefined;
+    this.worker?.close();
+    this.worker = undefined;
     const landmarker = this.landmarker;
     this.landmarker = undefined;
     this.video = undefined;
@@ -186,36 +202,63 @@ export class PoseEstimator {
     if (this.running && !this.destroyed) this.frameId = this.requestFrame(this.tick);
   }
 
+  private emit(result: WorkerPoseResult, timestampMs: number, imageWidth: number, imageHeight: number,
+    inferenceBackend: 'worker' | 'main') {
+    this.totalInferenceMs += result.inferenceMs;
+    this.inferenceCount++;
+    if (this.previousFrameMs !== undefined) {
+      const fps = 1000 / Math.max(1, timestampMs - this.previousFrameMs);
+      this.poseFps = this.poseFps === 0 ? fps : this.poseFps * .8 + fps * .2;
+    }
+    this.previousFrameMs = timestampMs;
+    this.options.onFrame({ ...result, timestampMs, imageWidth, imageHeight, inferenceBackend,
+      poseFps: this.poseFps, averageInferenceMs: this.totalInferenceMs / this.inferenceCount });
+  }
+
+  private detectInWorker(video: HTMLVideoElement, timestampMs: number) {
+    const worker = this.worker!;
+    const generation = this.runGeneration;
+    const { videoWidth, videoHeight } = video;
+    this.workerBusy = true;
+    void worker.detect(video, timestampMs).then(result => {
+      if (!this.running || this.destroyed || generation !== this.runGeneration) return;
+      // Keep the existing stale-input boundary; never credit a delayed captured pose.
+      if (this.now() - timestampMs > 250) return;
+      this.emit(result, timestampMs, videoWidth, videoHeight, 'worker');
+    }).catch(async () => {
+      if (this.destroyed || worker !== this.worker) return;
+      worker.close();
+      this.worker = undefined;
+      this.workerFailed = true;
+      try { await this.initialize(); } catch (error) {
+        if (!this.destroyed) { this.pause(); this.options.onError?.(error as PoseEstimatorError); }
+      }
+    }).finally(() => { this.workerBusy = false; });
+  }
+
   private readonly tick: FrameRequestCallback = (timestampMs): void => {
     this.frameId = undefined;
     if (!this.running || this.destroyed) return;
     const video = this.video;
-    if (video && this.landmarker && video.readyState >= 2 && video.videoWidth > 0
+    if (video && (this.landmarker || this.worker) && !this.workerBusy && video.readyState >= 2 && video.videoWidth > 0
       && video.currentTime !== this.lastVideoTime && timestampMs - this.lastInferenceMs >= this.intervalMs) {
       this.lastVideoTime = video.currentTime;
       this.lastInferenceMs = timestampMs;
       const modelTimestamp = Math.max(timestampMs, this.lastTimestampMs + 0.001);
       this.lastTimestampMs = modelTimestamp;
+      if (this.worker) {
+        this.detectInWorker(video, modelTimestamp);
+        this.schedule();
+        return;
+      }
       try {
         const startedMs = this.now();
-        const result = this.landmarker.detectForVideo(video, modelTimestamp);
+        const result = this.landmarker!.detectForVideo(video, modelTimestamp);
         try {
           const inferenceMs = Math.max(0, this.now() - startedMs);
-          this.totalInferenceMs += inferenceMs;
-          this.inferenceCount++;
-          if (this.previousFrameMs !== undefined) {
-            const instantaneousFps = 1000 / Math.max(1, timestampMs - this.previousFrameMs);
-            this.poseFps = this.poseFps === 0 ? instantaneousFps : this.poseFps * 0.8 + instantaneousFps * 0.2;
-          }
-          this.previousFrameMs = timestampMs;
           const mask = this.outputSegmentationMasks ? result.segmentationMasks?.[0] : undefined;
-          this.options.onFrame({
-            landmarks: result.landmarks[0],
-            personMask: mask ? personMask(mask) : undefined,
-            timestampMs, inferenceMs, poseFps: this.poseFps,
-            averageInferenceMs: this.totalInferenceMs / this.inferenceCount,
-            imageWidth: video.videoWidth, imageHeight: video.videoHeight,
-          });
+          this.emit({ landmarks: result.landmarks[0], personMask: mask ? personMask(mask) : undefined, inferenceMs },
+            timestampMs, video.videoWidth, video.videoHeight, 'main');
         } finally {
           result.close?.();
         }

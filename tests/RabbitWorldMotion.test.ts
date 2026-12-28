@@ -178,9 +178,9 @@ test('dropout keeps easing toward the last accepted target at the bounded moveme
   assert.equal(motion.snapshot().reliable, false);
 });
 
-test('rate limits agree across supported render steps and cap long or invalid updates', () => {
+test('rate limits preserve travel at low render FPS and cap long or invalid updates', () => {
   const sample = { ...reference, centerX: .28, bodyScale: .32, torsoScale: .4 };
-  const states = [20, 30, 60].map(fps => {
+  const states = [6, 10, 20, 30, 60].map(fps => {
     const { motion } = fixture();
     for (let index = 0; index < fps / 2; index++) motion.update(1 / fps, sample, reference);
     return motion.snapshot();

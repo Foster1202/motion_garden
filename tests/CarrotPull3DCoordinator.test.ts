@@ -608,3 +608,44 @@ test('The biggest carrot keeps its planted grip and produces one release across 
   assert.equal(f.callbacks, 1);
   f.dispose();
 });
+
+
+test('Low render FPS preserves the reach and basket transfer duration without early scoring', async () => {
+  for (const fps of [5, 10, 15, 60]) {
+    const f = await fixture(false);
+    const dt = 1 / fps;
+    try {
+      f.driveUntil(() => f.model.state === 'GRABBED', bending, 1);
+      for (let frame = 0; frame < Math.floor(.4 * fps); frame++) f.frame(bending, 1, neutralRabbitPose(), dt);
+      assert.ok(Math.abs(f.game.snapshot().reachElapsed - Math.floor(.4 * fps) * dt) < 1e-9);
+      assert.equal(f.model.score, 0);
+      const advance = (until: () => boolean, input: MotionSample, bend: number) => {
+        for (let frame = 0; frame < fps * 5 && !until(); frame++) f.frame(input, bend, neutralRabbitPose(), dt);
+        assert.ok(until(), JSON.stringify(f.game.snapshot()));
+      };
+      advance(() => f.game.snapshot().phase === 'ATTACHED', bending, 1);
+      assert.ok(f.game.snapshot().contactDistanceAtGrab! <= CONFIG.maximumAlignmentDistance);
+      assert.equal(f.unavailable, 0);
+      advance(() => f.model.state === 'SUCCESS', standing, 0);
+      advance(() => f.game.snapshot().phase === 'TRANSFERRING', standing, 0);
+      assert.ok(f.rabbit.rig.ikSnapshot().feet!.maximumContactError < .005);
+      let elapsed = 0;
+      while (elapsed < CONFIG.transferSeconds - dt - 1e-9) {
+        f.frame(standing, 0, neutralRabbitPose(), dt);
+        elapsed += dt;
+        assert.equal(f.callbacks, 0);
+        assert.equal(f.model.score, 0);
+      }
+      for (let frame = 0; frame < 2 && !f.callbacks; frame++) {
+        f.frame(standing, 0, neutralRabbitPose(), dt);
+        elapsed += dt;
+      }
+      assert.equal(f.callbacks, 1);
+      assert.ok(elapsed <= CONFIG.transferSeconds + dt + 1e-9);
+      assert.equal(f.model.score, 0);
+      close(f.carrot.gripWorld(), new Vector3(3.8, .5, .7));
+      for (let frame = 0; frame < fps; frame++) f.frame(standing, 0, neutralRabbitPose(), dt);
+      assert.equal(f.callbacks, 1);
+    } finally { f.dispose(); }
+  }
+});

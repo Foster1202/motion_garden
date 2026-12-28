@@ -1,3 +1,4 @@
+import { getPlatformAdapter } from '../../platform/PlatformAdapter';
 import { AmbientLight, DirectionalLight, HemisphereLight, OrthographicCamera, Scene, SRGBColorSpace, NeutralToneMapping, WebGLRenderer } from 'three';
 import { Rabbit3D } from './Rabbit3D';
 import { getThreeRenderSize, LowPerformanceDrawGate } from './threeRenderQuality';
@@ -37,7 +38,7 @@ export class ThreeOverlay {
     readonly viewport: ThreeViewport = RABBIT_VIEWPORT,
     { lowPerformance = false, outputSize = viewport, reducedMotion = false }: ThreeOverlayOptions = {}) {
     this.reducedMotion = reducedMotion;
-    if (lowPerformance) this.drawGate = new LowPerformanceDrawGate();
+    if (lowPerformance || getPlatformAdapter().name === 'android') this.drawGate = new LowPerformanceDrawGate();
     this.renderSize = getThreeRenderSize(outputSize, lowPerformance);
     this.renderer = new WebGLRenderer({ alpha: true, antialias: !lowPerformance, preserveDrawingBuffer: false, powerPreference: 'low-power' });
     this.renderer.setPixelRatio(1);

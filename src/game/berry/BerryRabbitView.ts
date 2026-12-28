@@ -1,3 +1,5 @@
+import { getPlatformAdapter } from '../../platform/PlatformAdapter';
+import { ThreeTextureBridge } from '../3d/ThreeTextureBridge';
 import Phaser from 'phaser';
 import { MathUtils, AmbientLight, DirectionalLight, HemisphereLight, NeutralToneMapping, OrthographicCamera, Scene, SRGBColorSpace, WebGLRenderer } from 'three';
 import { Rabbit3D } from '../3d/Rabbit3D';
@@ -24,7 +26,7 @@ export class BerryRabbitView {
   private frames = 0;
   private elapsed = 0;
   private readonly key = `berry-rabbit-${crypto.randomUUID()}`;
-  private readonly texture!: Phaser.Textures.CanvasTexture;
+  private readonly texture!: ThreeTextureBridge;
   private readonly image!: Phaser.GameObjects.Image;
   private disposed = false;
   private readonly lost: (event: Event) => void;
@@ -32,7 +34,7 @@ export class BerryRabbitView {
 
   constructor(private readonly scene: Phaser.Scene, readonly rabbit: Rabbit3D, failure: () => void) {
     const lowPerformance = getGameSettings().lowPerformanceMode;
-    if (lowPerformance) this.drawGate = new LowPerformanceDrawGate();
+    if (lowPerformance || getPlatformAdapter().name === 'android') this.drawGate = new LowPerformanceDrawGate();
     const { width, height } = getThreeRenderSize(lowPerformance
       ? { width: 1200, height: 675 }
       : { width: GAME_WIDTH, height: GAME_HEIGHT }, lowPerformance);
@@ -55,7 +57,7 @@ export class BerryRabbitView {
     rabbit.rig.resetPose(true);
     // Preserve the existing movement span independently of the paw contact point.
     this.maxTravel = 800 - (C.tree.left + C.tree.width * .045 + (800 - rest) + (rest - extended) * .5);
-    this.texture = scene.textures.createCanvas(this.key, width, height)!;
+    this.texture = new ThreeTextureBridge(scene, this.key, this.renderer.domElement);
     this.image = scene.add.image(0, 0, this.key).setOrigin(0).setDisplaySize(1600, 900).setDepth(5);
     this.lost = event => { event.preventDefault(); failure(); };
     this.renderer.domElement.addEventListener('webglcontextlost', this.lost);
@@ -96,8 +98,6 @@ export class BerryRabbitView {
     if (!this.reducedMotion) this.rabbit.expression?.update(dt);
     if (!this.drawGate || this.drawGate.isDue()) {
       this.renderer.render(this.world, this.camera);
-      this.texture.context.clearRect(0, 0, this.texture.width, this.texture.height);
-      this.texture.context.drawImage(this.renderer.domElement, 0, 0);
       this.texture.refresh();
       recordThreeFrame();
       this.renderedFrames++;

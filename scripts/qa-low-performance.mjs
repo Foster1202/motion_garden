@@ -57,7 +57,7 @@ async function measure(mode, expectedWidth, expectedHeight) {
   const measurements = [];
   for (let sample = 0; sample < 3; sample++) {
     const summary = await panel.innerText();
-    const values = summary.match(/推論 ([\d.]+) ms · 平均 ([\d.]+) ms\s+Pose ([\d.]+) FPS\s+Phaser ([\d.]+) FPS · 3D ([\d.]+) FPS/);
+    const values = summary.match(/推論 ([\d.]+) ms · 平均 ([\d.]+) ms(?: · Worker)?\s+Pose ([\d.]+) FPS\s+Phaser ([\d.]+) FPS · 3D ([\d.]+) FPS/);
     assert.ok(values, summary);
     const [inferenceMs, averageInferenceMs, poseFps, phaserFps, threeFps] = values.slice(1).map(Number);
     assert.ok(phaserFps > 15 && threeFps > 10, summary);
@@ -79,7 +79,7 @@ async function measure(mode, expectedWidth, expectedHeight) {
   });
   assert.deepEqual(details.dimensions, [expectedWidth, expectedHeight]);
   assert.deepEqual([details.requested.width.ideal, details.requested.height.ideal], details.dimensions);
-  assert.equal(details.opacity, mode === '低效能' ? '1' : '0');
+  assert.equal(details.opacity, '1');
   report.samples[mode] = { ...details, measurements };
 }
 

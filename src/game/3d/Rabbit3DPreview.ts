@@ -1,3 +1,4 @@
+import { ThreeTextureBridge } from './ThreeTextureBridge';
 import Phaser from 'phaser';
 import { MathUtils, Quaternion, Vector3 } from 'three';
 import { rabbitShadow } from '../art/RabbitShadow';
@@ -34,7 +35,7 @@ export class Rabbit3DPreview {
   private shadow?: Phaser.GameObjects.Image;
   private overlay?: ThreeOverlay;
   private image?: Phaser.GameObjects.Image;
-  private texture?: Phaser.Textures.CanvasTexture;
+  private texture?: ThreeTextureBridge;
   private debug?: Rabbit3DDebug;
   private ikDebug?: RabbitIKDebug;
   private mocap?: MocapController;
@@ -135,8 +136,7 @@ export class Rabbit3DPreview {
         reducedMotion: purpose !== 'game' || window.matchMedia('(prefers-reduced-motion: reduce)').matches,
       }); }
       catch (error) { rabbit.dispose(); throw error; }
-      const { width, height } = this.overlay.renderSize;
-      this.texture = this.scene.textures.createCanvas(this.textureKey, width, height)!;
+      this.texture = new ThreeTextureBridge(this.scene, this.textureKey, this.overlay.renderer.domElement);
       if (!this.texture) throw new Error('Unable to allocate rabbit texture');
       this.image = this.scene.add.image(viewport.x, viewport.y, this.textureKey).setOrigin(0)
         .setDisplaySize(viewport.width, viewport.height).setDepth(CARROT_PULL_DEPTHS.rabbit);
@@ -281,9 +281,6 @@ export class Rabbit3DPreview {
       const unit = pixelsPerUnit * pivot.scale.y;
       this.shadow.setVisible(true).setPosition(foot.x, foot.y + 2).setDisplaySize(1.95 * unit, .4 * unit);
     }
-    const context = texture.context;
-    context.clearRect(0, 0, texture.width, texture.height);
-    context.drawImage(overlay.renderer.domElement, 0, 0);
     texture.refresh();
     recordThreeFrame();
     this.mocap?.recordRenderedFrame();

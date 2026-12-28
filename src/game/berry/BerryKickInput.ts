@@ -77,7 +77,7 @@ export class BerryKickInput {
       canvas.className = 'berry-camera';
       host.append(video, canvas);
       this.previewCanvas = canvas;
-      this.preview = new PersonOnlyRenderer(video, canvas, { nativeVideo: lowPerformanceMode });
+      this.preview = new PersonOnlyRenderer(video, canvas, { nativeVideo: lowPerformanceMode || !settings.backgroundProcessing });
       await estimator.initialize();
       if (generation !== this.generation || this.destroyed) return;
       await estimator.start(video);

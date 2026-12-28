@@ -75,7 +75,7 @@ export class AppleHarvestInput {
       const canvas = document.createElement('canvas');
       canvas.className = 'apple-camera';
       canvas.setAttribute('aria-hidden', 'true');
-      this.preview = new PersonOnlyRenderer(video, canvas, { nativeVideo: lowPerformanceMode });
+      this.preview = new PersonOnlyRenderer(video, canvas, { nativeVideo: lowPerformanceMode || !settings.backgroundProcessing });
       host.append(video, canvas);
       const estimator = new PoseEstimator({
         maxFps: lowPerformanceMode ? 10 : undefined,

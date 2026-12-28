@@ -270,3 +270,20 @@ test('Bypass attachment explicitly reports far hands while maintaining exact mid
   assert.ok(controller.snapshot().attachmentError < 1e-7);
   carrot.dispose();
 });
+
+
+test('Grip alignment takes the same 200 ms at 5, 10 and 60 render FPS', () => {
+  for (const fps of [5, 10, 60]) {
+    const { carrot, controller } = fixture();
+    try {
+      carrot.setGripWorld(new Vector3(0, .9, .3), new Quaternion());
+      assert.equal(controller.grab().ok, true);
+      for (let frame = 0; frame < Math.round(.2 * fps); frame++) controller.update(1 / fps);
+      assert.ok(Math.abs(controller.snapshot().transitionElapsed - .2) < 1e-9);
+      assert.ok(controller.snapshot().attachmentError < 1e-7);
+      // Floating-point frame sums can finish at the next representable frame.
+      controller.update(Number.EPSILON);
+      assert.equal(controller.state, 'ATTACHED');
+    } finally { carrot.dispose(); }
+  }
+});

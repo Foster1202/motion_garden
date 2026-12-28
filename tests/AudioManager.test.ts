@@ -49,6 +49,7 @@ interface FakeBuffer { duration: number; url: string }
 class FakeSource extends FakeNode {
   buffer?: FakeBuffer;
   loop = false;
+  playbackRate = new FakeAudioParam();
   onended: (() => void) | null = null;
   starts: { when: number; offset: number }[] = [];
   gainsAtStart?: number[];
@@ -65,6 +66,9 @@ class FakeSource extends FakeNode {
 class FakeAudioContext {
   state = 'suspended';
   currentTime = 0;
+  sampleRate = 48000;
+  baseLatency = .01;
+  outputLatency = .02;
   destination = new FakeNode();
   gains: FakeGain[] = [];
   sources: FakeSource[] = [];
@@ -870,4 +874,83 @@ test('releasing an audition track evicts its decode, and an obsolete failure can
     assert.deepEqual(audio.snapshot().errors, []);
     assert.equal(audio.snapshot().active.bgm, 1);
   } finally { restore(); }
+});
+
+
+test('music diagnostics distinguish native-rate playback from repeated tracking pauses', async () => {
+  const { audio, context, restore } = setupAudio();
+  try {
+    await audio.registerBgm('garden', '/garden.flac');
+    await audio.unlock();
+    audio.playBgm('garden');
+    await settle();
+    context().currentTime = 3.5;
+    const playing = audio.snapshot();
+    assert.equal(playing.bgmPosition, 3.5);
+    assert.equal(playing.bgmPlaybackRate, 1);
+    assert.equal(playing.sampleRate, 48000);
+    assert.equal(playing.baseLatency, .01);
+    assert.equal(playing.outputLatency, .02);
+    assert.equal(playing.bgmStarts, 1);
+    assert.equal(playing.bgmInterruptions, 0);
+
+    audio.pause();
+    audio.pause();
+    context().currentTime = 8;
+    assert.equal(audio.snapshot().bgmPosition, 3.5);
+    assert.equal(audio.snapshot().bgmInterruptions, 1);
+    audio.resume();
+    audio.resume();
+    await settle();
+    context().currentTime = 9.5;
+    const resumed = audio.snapshot();
+    assert.equal(resumed.bgmPosition, 5);
+    assert.equal(resumed.bgmStarts, 2);
+    assert.equal(resumed.bgmInterruptions, 1);
+    assert.equal(resumed.bgmPlaybackRate, 1);
+
+    context().currentTime = 21;
+    assert.equal(audio.snapshot().bgmPosition, 6.5);
+    assert.equal(audio.snapshot().bgmStarts, 2);
+    assert.equal(context().sources.length, 2);
+  } finally { restore(); }
+});
+
+
+test('tracking interruptions cancel pending speech and effects without restarting music', async () => {
+  const pending = deferred<Response>();
+  const fixture = setupAudio({ respond: url => url === '/pending.wav' ? pending.promise : audioResponse(url) });
+  try {
+    const { audio } = fixture;
+    await audio.preload();
+    await audio.registerBgm('garden', '/garden.flac');
+    await audio.unlock();
+    audio.playBgm('garden');
+    await settle();
+    const registration = audio.registerVoice('ready', '/pending.wav');
+    audio.playVoice('ready');
+    audio.playSfx('grab');
+    audio.stopTransientAudio();
+    pending.resolve(audioResponse('/pending.wav'));
+    await registration;
+    await settle();
+    assert.deepEqual(audio.snapshot().active, { sfx: 0, voice: 0, bgm: 1 });
+    assert.equal(audio.snapshot().playedVoices.ready, undefined);
+    for (let interruption = 1; interruption <= 5; interruption++) {
+      fixture.context().currentTime = interruption * .1;
+      audio.playVoice('ready');
+      audio.playSfx('grab');
+      await settle();
+      audio.stopTransientAudio();
+      assert.deepEqual(audio.snapshot().active, { sfx: 0, voice: 0, bgm: 1 });
+    }
+    const playing = audio.snapshot();
+    assert.equal(playing.bgmPosition, .5);
+    assert.equal(playing.bgmStarts, 1);
+    assert.equal(playing.bgmInterruptions, 0);
+    assert.equal(playing.bgmPlaybackRate, 1);
+    audio.pause();
+    assert.equal(audio.snapshot().active.bgm, 0);
+    assert.equal(audio.snapshot().bgmInterruptions, 1);
+  } finally { fixture.restore(); }
 });

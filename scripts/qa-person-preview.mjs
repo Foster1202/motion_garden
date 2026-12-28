@@ -179,13 +179,24 @@ try {
       const host = document.createElement('div');
       card.append(heading, host);
       grid.append(card);
-      const overlay = new PoseDebugOverlay(host, video, { debug: false, preview: true });
+      const previewVideo = document.createElement('video');
+      previewVideo.muted = true; previewVideo.srcObject = stream;
+      await previewVideo.play();
+      const overlay = new PoseDebugOverlay(host, previewVideo, { debug: false, preview: true });
       overlay.root.style.cssText = 'position:relative;inset:auto;width:320px;box-sizing:border-box;';
       overlay.update(frame, pose);
       overlays.push(overlay);
       const canvas = overlay.root.querySelector('canvas');
-      previews.push({ ...settings, foreground: pixel(canvas, 20, 160), background: pixel(canvas, 280, 160),
-        point: pixel(canvas, landmarks[0].x * canvas.width, landmarks[0].y * canvas.height),
+      // Native video is composited under the transparent keypoint canvas.
+      const sampled = document.createElement('canvas');
+      sampled.width = canvas.width; sampled.height = canvas.height;
+      const sampleContext = sampled.getContext('2d');
+      const nativeVideo = previewVideo.classList.contains('camera-preview-active');
+      if (nativeVideo) sampleContext.drawImage(previewVideo, 0, 0, sampled.width, sampled.height);
+      sampleContext.drawImage(canvas, 0, 0);
+      previews.push({ ...settings, nativeVideo,
+        foreground: pixel(sampled, 20, 160), background: pixel(sampled, 280, 160),
+        point: pixel(sampled, landmarks[0].x * canvas.width, landmarks[0].y * canvas.height),
         transform: getComputedStyle(canvas).transform, width: canvas.width, height: canvas.height });
     }
     const canvas = document.createElement('canvas');
@@ -288,7 +299,11 @@ try {
     renderer.render(frame, { background: 'none', showBodyKeypoints: true });
     const stopped = pixel(canvas, 20, 160);
     window.__previewCleanup = () => {
-      for (const overlay of overlays) overlay.destroy();
+      for (const overlay of overlays) {
+        const previewVideo = overlay.root.querySelector('video');
+        previewVideo?.pause(); if (previewVideo) previewVideo.srcObject = null;
+        overlay.destroy();
+      }
       renderer.clear();
       video.pause();
       for (const track of stream.getTracks()) track.stop();
@@ -303,6 +318,7 @@ try {
   const red = color => color[0] > color[1] + 30 && color[0] > color[2] + 30;
   const gray = color => color.slice(0, 3).every(channel => Math.abs(channel - 128) <= 2) && color[3] === 255;
   for (const preview of rendering.previews) {
+    assert.equal(preview.nativeVideo, !preview.backgroundProcessing);
     assert.ok(green(preview.foreground), JSON.stringify(preview));
     assert.equal(preview.foreground[3], 255);
     assert.deepEqual([preview.width, preview.height], [320, 180]);

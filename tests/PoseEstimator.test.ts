@@ -208,3 +208,66 @@ test('failed model close still cancels inference and makes destroy idempotent', 
   assert.equal(pendingFrames.size, 0);
   assert.equal(closeCount, 1);
 });
+
+function workerFixture() {
+  let resolve!: (value: import('../src/game/vision/poseWorkerProtocol').WorkerPoseResult) => void;
+  let reject!: (error: Error) => void;
+  let detects = 0, closes = 0;
+  const callbacks = new Map<number, FrameRequestCallback>();
+  let id = 0, now = 0;
+  const frames: PoseFrame[] = [];
+  const video = { readyState: 2, videoWidth: 640, videoHeight: 360, currentTime: 0 } as HTMLVideoElement;
+  const runner = {
+    initialize: async () => {},
+    detect: async () => { detects++; return new Promise<import('../src/game/vision/poseWorkerProtocol').WorkerPoseResult>((yes, no) => { resolve = yes; reject = no; }); },
+    close: () => { closes++; },
+  };
+  const estimator = new PoseEstimator({
+    preferWorker: true, createWorkerRunner: () => runner,
+    onFrame: frame => frames.push(frame), now: () => now,
+    requestFrame: callback => { callbacks.set(++id, callback); return id; },
+    cancelFrame: id => { callbacks.delete(id); },
+  });
+  return { estimator, video, frames, callbacks, runner,
+    resolves: () => resolve({ landmarks: [{ x: .2, y: .3 }], personMask: undefined, inferenceMs: 18 }),
+    rejects: () => reject(new Error('Worker failure')),
+    tick(time: number) {
+      now = time; video.currentTime += .04;
+      const [key, callback] = [...callbacks][0]; callbacks.delete(key); callback(time);
+    },
+    setNow: (time: number) => { now = time; },
+    detects: () => detects, closes: () => closes,
+  };
+}
+const flushWorker = async () => { for (let i = 0; i < 8; i++) await Promise.resolve(); };
+
+test('Worker has one in-flight frame, preserves coordinates and discards paused results', async () => {
+  const f = workerFixture();
+  await f.estimator.start(f.video);
+  f.tick(0); f.tick(40); f.tick(80);
+  assert.equal(f.detects(), 1);
+  f.resolves(); await flushWorker();
+  assert.equal(f.frames.length, 1);
+  assert.equal(f.frames[0].inferenceBackend, 'worker');
+  assert.deepEqual(f.frames[0].landmarks, [{ x: .2, y: .3 }]);
+  assert.equal(f.frames[0].timestampMs, 0);
+  assert.equal(f.frames[0].imageWidth, 640);
+  f.tick(120); f.estimator.pause(); f.estimator.resume();
+  f.resolves(); await flushWorker();
+  assert.equal(f.frames.length, 1, 'old result must not cross a pause/resume boundary');
+  f.tick(160); f.resolves(); await flushWorker();
+  assert.equal(f.frames.length, 2);
+  f.estimator.destroy();
+  assert.equal(f.closes(), 1);
+  assert.equal(f.callbacks.size, 0);
+});
+
+test('Worker drops stale and post-destroy input instead of crediting delayed motion', async () => {
+  const f = workerFixture();
+  await f.estimator.start(f.video);
+  f.tick(0); f.setNow(251); f.resolves(); await flushWorker();
+  assert.equal(f.frames.length, 0);
+  f.tick(300); f.estimator.destroy(); f.resolves(); await flushWorker();
+  assert.equal(f.frames.length, 0);
+  assert.equal(f.callbacks.size, 0);
+});

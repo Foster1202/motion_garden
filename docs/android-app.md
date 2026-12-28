@@ -2,6 +2,8 @@
 
 Android 版沿用 Mac／網頁版同一套四遊戲、3D 角色、配音、影片及 MediaPipe 資源，以 Capacitor 8.7.2 包成本機應用。點擊圖標便進入遊戲，不用另開瀏覽器，也不用連接開發伺服器。
 
+0.2.3 本機優化包加入 Worker 辨識、保留畫質的 30 FPS 3D 繪製與音樂連續性修正。需重新構建／安裝 APK，詳見[流暢度與音樂檢查](android-performance.md)。本輪沒有建立公開 Release 標籤。
+
 ## 支援範圍
 
 - 同一個 APK 可供相容的 Android 裝置安裝，沒有綁定個別小米平板。最低 Android 7（API 24）；本次重點適配的系統為 Android 12（API 31）／MIUI Pad Global 13.1.4。

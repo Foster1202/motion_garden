@@ -23,7 +23,7 @@ export class PoseDebugOverlay {
     video.classList.add('pose-video');
     this.canvas = document.createElement('canvas');
     this.canvas.setAttribute('aria-hidden', 'true');
-    this.personRenderer = new PersonOnlyRenderer(video, this.canvas, { nativeVideo: this.settings.lowPerformanceMode });
+    this.personRenderer = new PersonOnlyRenderer(video, this.canvas, { nativeVideo: this.settings.lowPerformanceMode || !this.settings.backgroundProcessing });
     this.metrics = document.createElement('p');
     this.metrics.className = 'pose-metrics';
     this.root.append(video, this.canvas, this.metrics);

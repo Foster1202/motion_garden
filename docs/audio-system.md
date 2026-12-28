@@ -109,3 +109,7 @@ QA_URL=http://127.0.0.1:5182/ QA_OUTPUT=/private/tmp/motion-garden-audio npm run
 ## Web Audio 參考
 
 使用者互動解鎖、AudioContext.resume、短音 BufferSource 與分軌的音訊時鐘及偏移排程實作依據。[W3C Web Audio API](https://www.w3.org/TR/webaudio/#AudioBufferSourceNode) [MDN Web Audio best practices](https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API/Best_practices) [MDN AudioContext.resume](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/resume) [MDN AudioBufferSourceNode](https://developer.mozilla.org/en-US/docs/Web/API/AudioBufferSourceNode)
+
+## Android 0.2.3 音樂連續性
+
+拔蘿蔔的追蹤等待只呼叫 `stopTransientAudio()` 取消語音／音效，保留背景音樂時鐘；明確暫停與切到背景仍暫停全部。音訊快照新增播放速率、取樣率、原生時鐘、音樂位置及啟動／中斷計數。`npm run qa:audio-timing` 使用既有音樂驗證主執行緒阻塞、追蹤中斷與明確暫停的播放頭行為；不是小米實機音訊驗收。詳見[本輪檢查](android-performance.md#音樂)。

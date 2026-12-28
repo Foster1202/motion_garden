@@ -1,3 +1,4 @@
+import { ThreeTextureBridge } from '../3d/ThreeTextureBridge';
 import type Phaser from 'phaser';
 import { type Bone, MathUtils, Quaternion, Vector3 } from 'three';
 import { Rabbit3D } from '../3d/Rabbit3D';
@@ -63,7 +64,7 @@ export class HomeRabbitView {
   private readonly placeholder?: Rabbit;
   private readonly key = 'rabbit-home-character';
   private charImage?: Phaser.GameObjects.Image;
-  private texture?: Phaser.Textures.CanvasTexture;
+  private texture?: ThreeTextureBridge;
   private overlay?: ThreeOverlay;
   private joints?: ReturnType<typeof bindJoints>;
   private lastTime = 0;
@@ -115,8 +116,7 @@ export class HomeRabbitView {
       const crop = { ...VIEWPORT, y: VIEWPORT.y - extra, height: VIEWPORT.height + extra };
       this.overlay = new ThreeOverlay(rabbit, () => this.releaseThree(), crop,
         { lowPerformance: this.lowPerformance, reducedMotion: this.reducedMotion });
-      const { width, height } = this.overlay.renderSize;
-      this.texture = this.scene.textures.createCanvas(this.key, width, height)!;
+      this.texture = new ThreeTextureBridge(this.scene, this.key, this.overlay.renderer.domElement);
       this.charImage = this.scene.add.image(0, 0, this.key).setOrigin(0)
         .setDisplaySize(crop.width, crop.height).setDepth(4).setVisible(false);
     } catch {
@@ -222,9 +222,6 @@ export class HomeRabbitView {
 
   private upload() {
     if (!this.overlay || !this.texture || !this.charImage) return;
-    const { context, width, height } = this.texture;
-    context.clearRect(0, 0, width, height);
-    context.drawImage(this.overlay.renderer.domElement, 0, 0);
     this.texture.refresh();
     this.charImage.setVisible(true);
     this.fallback.setVisible(false);

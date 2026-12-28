@@ -70,7 +70,7 @@ export class RabbitHomeInput {
       const canvas = document.createElement('canvas');
       canvas.className = 'home-camera';
       canvas.setAttribute('aria-hidden', 'true');
-      this.preview = new PersonOnlyRenderer(video, canvas, { nativeVideo: low });
+      this.preview = new PersonOnlyRenderer(video, canvas, { nativeVideo: low || !settings.backgroundProcessing });
       host.append(video, canvas);
       const estimator = new PoseEstimator({
         maxFps: low ? 10 : undefined,

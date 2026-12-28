@@ -20,6 +20,7 @@ export interface PoseFrame {
   };
   timestampMs: number;
   inferenceMs: number;
+  inferenceBackend?: 'worker' | 'main';
   averageInferenceMs?: number;
   poseFps: number;
   imageWidth?: number;

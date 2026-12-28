@@ -1,4 +1,5 @@
 import { MathUtils, Quaternion, Vector3 } from 'three';
+import { animationStepSeconds } from '../animationTiming';
 import { neutralRabbitPose, type RabbitPose } from '../../mocap/RabbitPose';
 import type { RoundState } from '../../systems/CarrotRound';
 import type { Rabbit3D } from '../Rabbit3D';
@@ -135,7 +136,7 @@ export class CarrotPull3DCoordinator {
   /** Mocap stages its pose first; ground reach adds a temporary assisted bow. */
   preparePose(deltaSeconds: number, bendAmount: number, sourcePose?: RabbitPose, roundProgress = 0): void {
     if (this.frozen || !Number.isFinite(deltaSeconds) || deltaSeconds < 0 || !Number.isFinite(bendAmount)) return;
-    const step = Math.min(deltaSeconds, .05);
+    const step = animationStepSeconds(deltaSeconds);
     const source = {
       raise: finite(sourcePose?.leftArmElevation), elbow: finite(sourcePose?.leftElbowBend),
       plane: finite(sourcePose?.leftArmPlane),
@@ -187,7 +188,7 @@ export class CarrotPull3DCoordinator {
   afterPose(deltaSeconds: number): void {
     if (this.frozen || !Number.isFinite(deltaSeconds) || deltaSeconds < 0) return;
     if (this.phase === 'COMPLETE') return;
-    const step = Math.min(deltaSeconds, .05);
+    const step = animationStepSeconds(deltaSeconds);
     if (this.phase === 'TRANSFERRING') { this.updateTransfer(); return; }
     this.attachment.update(step, true);
     if (this.phase === 'REACHING' && this.reachElapsed >= CONFIG.reachSeconds) {

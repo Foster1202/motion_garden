@@ -1,7 +1,7 @@
 import type { PoseFrame } from '../vision/poseTypes';
 
 type PoseMetrics = Pick<PoseFrame,
-  'timestampMs' | 'inferenceMs' | 'averageInferenceMs' | 'poseFps' | 'imageWidth' | 'imageHeight'>;
+  'timestampMs' | 'inferenceBackend' | 'inferenceMs' | 'averageInferenceMs' | 'poseFps' | 'imageWidth' | 'imageHeight'>;
 
 let enabled = false;
 let pose: { owner: object; metrics: PoseMetrics } | undefined;
@@ -15,8 +15,8 @@ export function setPerformanceMonitoring(active: boolean): void {
 
 export function recordPosePerformance(owner: object, frame: PoseFrame): void {
   if (!enabled) return;
-  const { timestampMs, inferenceMs, averageInferenceMs, poseFps, imageWidth, imageHeight } = frame;
-  pose = { owner, metrics: { timestampMs, inferenceMs, averageInferenceMs, poseFps, imageWidth, imageHeight } };
+  const { timestampMs, inferenceMs, averageInferenceMs, poseFps, imageWidth, imageHeight, inferenceBackend } = frame;
+  pose = { owner, metrics: { timestampMs, inferenceMs, averageInferenceMs, poseFps, imageWidth, imageHeight, inferenceBackend } };
 }
 
 export function clearPosePerformance(owner: object): void {
