@@ -34,7 +34,20 @@ const smooth = (value: number, low: number, high: number) => {
 const curve = (at: number) => Math.sin(at * .201) * 65 + Math.sin(at * .079) * 58;
 const pathWidth = (at: number) => 1.78 + Math.sin(at * .45) * .095 + Math.sin(at * .163) * .12;
 
+export function lanternPositions(route: RabbitHomeRound) {
+  return route.lanternSteps.map((step, index) => {
+    // Keep the middle lights opposite the signs, on the bank nearest their route segment.
+    const gate = route.gates[index - 1];
+    if (!gate) return { at: step, lane: -1.81 };
+    const lane = -gate.lane * 1.81;
+    const { near, far } = riverBanks(gate, lane);
+    const at = step < gate.at ? Math.min(step, near - 1.25) : Math.max(step, far + 1.25);
+    return { at, lane };
+  });
+}
+
 export class HomeJourneyView {
+  private readonly lights: ReturnType<typeof lanternPositions>;
   private readonly lowPerformance = getGameSettings().lowPerformanceMode;
   private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   private readonly drawGate = new LowPerformanceDrawGate();
@@ -66,6 +79,7 @@ export class HomeJourneyView {
   private destroyed = false;
 
   constructor(private readonly scene: Phaser.Scene, private readonly route: RabbitHomeRound) {
+    this.lights = lanternPositions(route);
     this.cottageAt = route.end + 4.6;
     const width = this.lowPerformance ? 640 : GAME_WIDTH;
     const height = width * GAME_HEIGHT / GAME_WIDTH;
@@ -375,11 +389,11 @@ export class HomeJourneyView {
   }
 
   private landmarks(ctx: CanvasRenderingContext2D) {
-    for (let i = this.route.lanternSteps.length - 1; i >= 0; i--) {
-      const at = this.route.lanternSteps[i];
+    for (let i = this.lights.length - 1; i >= 0; i--) {
+      const { at, lane } = this.lights[i];
       const depth = at - this.distance;
       if (depth > 23 || depth < -4.6) continue;
-      const [x, y] = this.project(at, i % 2 ? -1.81 : 1.83);
+      const [x, y] = this.project(at, lane);
       ctx.globalAlpha = smooth(depth, -4.6, -3.8);
       const shimmer = this.reducedMotion ? 0 : Math.sin(this.time / 460 + i);
       lantern(ctx, x, y, this.scale(depth), i < this.route.lanterns, this.glow, shimmer);

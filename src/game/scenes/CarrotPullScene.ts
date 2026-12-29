@@ -14,7 +14,6 @@ import { playSceneBgm } from '../systems/bgmCatalog';
 import { AudioManager } from '../systems/AudioManager';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { resumeTweenClock } from '../systems/pauseTweenClock';
-import { CameraCountdown } from '../ui/CameraCountdown';
 import { Overlay, carrotIcon } from '../ui/Overlay';
 import { REDUCED_MOTION, SHOW_KEYBOARD_HINTS } from '../config';
 import { Rabbit3DPreview } from '../3d/Rabbit3DPreview';
@@ -36,7 +35,6 @@ export class CarrotPullScene extends Phaser.Scene {
   private cameraHint!: HTMLElement;
   private audio!: AudioManager;
   private ui!: Overlay;
-  private countdown!: CameraCountdown;
   private garden!: SceneLayerGroup;
   private rabbit3d?: Rabbit3DPreview;
   private basket!: Basket;
@@ -109,7 +107,6 @@ export class CarrotPullScene extends Phaser.Scene {
     this.cameraHint = this.ui.root.querySelector('.motion-status')!;
     this.ui.on('leave', () => this.scene.start('Menu'));
     this.showVariety();
-    this.countdown = new CameraCountdown(this.ui.root);
     this.ui.on('pause', () => this.pauseGame(true));
     window.addEventListener('keydown', this.onEscape);
     window.addEventListener('blur', this.onBlur);
@@ -172,7 +169,6 @@ export class CarrotPullScene extends Phaser.Scene {
     ++this.restVoiceRequest;
     this.paused = true;
     this.stopPullEffect();
-    this.countdown.hide();
     this.motion.destroy();
     this.audio.stopAll();
     this.ui.dialog(`<h2 id="dialog-title">暫時未能顯示立體阿兔</h2>
@@ -199,7 +195,6 @@ export class CarrotPullScene extends Phaser.Scene {
   private pauseGame(explicit = false) {
     if (this.paused || this.model.state === 'COMPLETE') return;
     this.paused = true;
-    this.countdown.hide();
     this.clearGameplayVoiceCues();
     this.trackingLostAt = undefined;
     this.trackingVoiceIssued = false;
@@ -260,7 +255,6 @@ export class CarrotPullScene extends Phaser.Scene {
   private complete() {
     if (this.completionShown) return;
     this.completionShown = true;
-    this.countdown.hide();
     this.stopPullEffect();
     this.holdRing.clear();
     this.motion.destroy();
@@ -353,10 +347,9 @@ export class CarrotPullScene extends Phaser.Scene {
     this.rabbit3d.update(delta / 1000);
     if (!this.rabbit3d.isGameplay) return;
     if (inputStatus.keyboardActive) {
-      this.countdown.finish();
       if (inputSample.bending || inputSample.standing) this.clockStarted = true;
     } else {
-      if (!this.countdown.ready(delta, this.rabbit3d.gameplayReady)) return;
+      if (!this.rabbit3d.gameplayReady) return;
       this.clockStarted = true;
     }
     if (!this.rabbit3d.canAdvanceGameRound) { this.renderHoldIndicator(); return; }

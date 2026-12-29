@@ -356,9 +356,9 @@ try {
   await installFixture();
   await fixture({ lost: false });
   await page.locator('[data-input-action=camera]').click();
-  await wait(s => s.rabbit3d.renderMode === '3d-game' && s.rabbit3d.gameplayReady);
-  await page.locator('.camera-countdown').waitFor({ state: 'visible' });
-  await page.locator('.camera-countdown').waitFor({ state: 'hidden' });
+  const ready = await wait(s => s.rabbit3d.renderMode === '3d-game' && s.rabbit3d.gameplayReady);
+  assert.equal(ready.clockStarted, true);
+  assert.equal(await page.locator('.camera-countdown').count(), 0);
   await fixture({ knee: 149 });
   await wait(s => s.state === 'BENDING' && s.progress > .1);
   await fixture({ lost: true });

@@ -9,7 +9,7 @@ export class CameraCountdown {
     host.append(this.badge);
   }
 
-  ready(deltaMs: number, reliable: boolean, label = '準備開始') {
+  ready(deltaMs: number, reliable: boolean) {
     if (this.elapsed >= 3000) return true;
     if (!reliable) {
       this.reset();
@@ -20,18 +20,13 @@ export class CameraCountdown {
       this.hide();
       return true;
     }
-    const text = label + ' ' + Math.ceil((3000 - this.elapsed) / 1000);
+    const text = '即將繼續 ' + Math.ceil((3000 - this.elapsed) / 1000);
     if (this.badge.textContent !== text) this.badge.textContent = text;
     this.badge.hidden = false;
     return false;
   }
 
-  finish() {
-    this.elapsed = 3000;
-    this.hide();
-  }
-
-  hide() { this.badge.hidden = true; }
+  private hide() { this.badge.hidden = true; }
 
   reset() {
     this.elapsed = 0;

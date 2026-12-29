@@ -7,14 +7,13 @@ import { getGameSettings } from '../settings/gameSettings';
 import { AudioManager } from '../systems/AudioManager';
 import { RabbitHomeMusic } from '../home/RabbitHomeMusic';
 import { tryVoiceCue } from '../systems/voiceCue';
-import { CameraCountdown } from '../ui/CameraCountdown';
 import { GameIntroLayout } from '../ui/GameIntroLayout';
 import { Overlay, homeIcon } from '../ui/Overlay';
 import { CAMERA_STATUS } from '../vision/trackingMode';
 import '../home/rabbitHome.css';
 
 type HomePhase = 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'paused' | 'restart'
-  | 'arrival' | 'result';
+  | 'disconnected' | 'arrival' | 'result';
 
 type JourneyPrompt = 'left' | 'right' | 'bridge' | 'step' | 'comfort' | 'ground';
 
@@ -23,7 +22,6 @@ const ARRIVAL_REVEAL_MS = 3400;
 
 export class RabbitHomeScene extends Phaser.Scene {
   private ui!: Overlay;
-  private countdown!: CameraCountdown;
   private started = false;
   private usingKeys = false;
   private round!: RabbitHomeRound;
@@ -69,10 +67,9 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.ui.root.classList.add('rabbit-home-ui');
     this.audio = new AudioManager('home');
     this.music = new RabbitHomeMusic(this.audio);
-    this.source = new RabbitHomeInput(() => this.togglePause(), message => this.cameraFailed(message));
+    this.source = new RabbitHomeInput(() => this.togglePause(), (message, disconnected) => this.cameraFailed(message, disconnected));
     this.view = new HomeJourneyView(this, this.round);
     this.renderHud();
-    this.countdown = new CameraCountdown(this.ui.root);
     this.started = this.usingKeys = false;
     this.view.update();
     this.showIntro();
@@ -148,24 +145,36 @@ export class RabbitHomeScene extends Phaser.Scene {
 
   private async startCamera() {
     const input = this.source;
+    const initial = this.phase === 'intro';
     this.ui.closeModal();
+    this.trackingBadge.removeAttribute('title');
+    this.started = this.usingKeys = false;
     this.setPhase('camera-starting');
-    this.source.resume();
-    tryVoiceCue(this.audio, 'safety', { interrupt: true });
+    this.resumeInput();
+    if (initial) tryVoiceCue(this.audio, 'safety', { interrupt: true });
     const started = await input.startCamera(this.ui.root);
     if (started && !this.dead && input === this.source && this.phase === 'camera-starting') {
       this.setPhase('camera-ready');
     }
   }
 
-  private cameraFailed(message: string) {
+  private cameraFailed(message: string, disconnected: boolean) {
+    if (this.dead || this.phase === 'arrival' || this.phase === 'result') return;
     this.trackingBadge.title = message;
+    if (this.phase === 'paused') return this.showPause();
+    if (this.phase === 'restart') return;
+    if (disconnected) {
+      this.freeze();
+      this.setPhase('disconnected');
+      this.ui.cameraDisconnected(() => void this.startCamera(), () => this.resume(), () => this.home());
+      tryVoiceCue(this.audio, 'cameraFailed', { allowWhilePaused: true, interrupt: true });
+      return;
+    }
     if (this.phase === 'camera-starting' || this.phase === 'camera-ready') this.startWalking();
     if (this.phase === 'playing') tryVoiceCue(this.audio, 'cameraFailed', { interrupt: true });
   }
 
   private startWalking() {
-    this.countdown.reset();
     this.audio.stopVoice('calibrationStanding');
     this.audio.stopVoice('knees');
     this.source.beginWalking();
@@ -190,21 +199,27 @@ export class RabbitHomeScene extends Phaser.Scene {
     else if (this.acceptsControls) this.pause(true);
   }
 
-  private pause(explicit = false) {
-    this.countdown.reset();
+  private freeze() {
     this.standingCue = false;
     this.source.pause();
     this.audio.pause();
     this.prompt = undefined;
     this.lostAt = undefined;
     this.lostCue = false;
+  }
+
+  private pause(explicit = false) {
+    this.freeze();
     if (explicit) tryVoiceCue(this.audio, 'rest', { allowWhilePaused: true });
     this.showPause();
   }
 
   private showPause() {
     this.setPhase('paused');
-    this.ui.pauseDialog('阿兔喺度等你。準備好就繼續行啦！', () => this.resume());
+    const retry = this.source.trackingMode === 'unavailable';
+    this.ui.pauseDialog('阿兔喺度等你。準備好就繼續行啦！', () => this.resume(),
+      retry ? '<button class="button secondary" data-action="camera-retry">重新開啟鏡頭</button>' : '');
+    if (retry) this.ui.on('camera-retry', () => void this.startCamera());
     this.ui.on('restart', () => this.confirmRestart());
     this.bindHome();
   }
@@ -223,16 +238,20 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.ui.focus('cancel-restart');
   }
 
-  private resume() {
-    if (this.dead || document.hidden) return;
-    this.ui.closeModal();
+  private resumeInput() {
     this.source.resume();
     this.audio.stopVoice('rest');
     this.audio.stopVoice('cameraFailed');
     this.audio.stopVoice('arrow');
     this.audio.resume();
-    if (this.phase === 'paused') tryVoiceCue(this.audio, 'resume');
     this.skipDelta = true;
+  }
+
+  private resume() {
+    if (this.dead || document.hidden) return;
+    this.ui.closeModal();
+    this.resumeInput();
+    if (this.phase === 'paused') tryVoiceCue(this.audio, 'resume');
     if (this.started) this.setPhase('playing');
     else if (this.source.trackingMode === 'unavailable') this.startWalking();
     else this.setPhase(this.source.trackingMode === 'opening' ? 'camera-starting' : 'camera-ready');
@@ -254,7 +273,7 @@ export class RabbitHomeScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (this.dead || document.hidden || this.phase === 'paused' || this.phase === 'restart'
-      || this.phase === 'result') return;
+      || this.phase === 'disconnected' || this.phase === 'result') return;
     if (this.skipDelta) { this.skipDelta = false; return; }
     this.round.advanceTime(Math.min(delta, 100));
 
@@ -267,7 +286,7 @@ export class RabbitHomeScene extends Phaser.Scene {
       if (sample.manual) this.usingKeys = true;
       else if (this.source.cameraReadyForSteps) this.usingKeys = false;
       if (!this.started && (sample.manual || (this.phase === 'camera-ready'
-        && this.countdown.ready(delta, this.source.cameraReadyForSteps)))) this.startWalking();
+        && this.source.cameraReadyForSteps))) this.startWalking();
       if (this.started) {
         this.music.update(this.round.sinceStepMs);
         if (sample.lane !== null) {
@@ -354,8 +373,7 @@ export class RabbitHomeScene extends Phaser.Scene {
   private hint() {
     if (this.phase === 'arrival' || this.phase === 'result') return '好叻！阿兔返到屋企啦！';
     if (this.phase === 'camera-starting') return '正在開啟鏡頭…';
-    if (this.phase === 'camera-ready') return this.source.cameraReadyForSteps
-      ? '準備好，倒數完就可以踏步！' : '面向鏡頭企定，畀鏡頭睇到肩膊、腰同膝頭。';
+    if (this.phase === 'camera-ready') return '面向鏡頭企定，畀鏡頭睇到肩膊、腰同膝頭。';
     if (this.waitingForBody) {
       if (this.source.trackingMode === 'lost') return '阿兔等緊你。畀鏡頭睇到肩膊、腰同膝頭，再繼續。';
       return '雙腳放返落地，企定一陣再踏步。';
@@ -395,11 +413,7 @@ export class RabbitHomeScene extends Phaser.Scene {
   private updateTrackingVoice() {
     if (this.phase === 'camera-starting' || this.phase === 'arrival') return;
     if (this.phase === 'camera-ready') {
-      if (this.source.cameraReadyForSteps) {
-        if (this.standingCue) this.audio.stopVoice('calibrationStanding');
-        this.audio.stopVoice('knees');
-        this.standingCue = false;
-      } else if (!this.standingCue) {
+      if (!this.standingCue) {
         this.standingCue = tryVoiceCue(this.audio, 'calibrationStanding');
         this.kneesAt = this.round.timeMs + 5000;
       } else if (this.source.trackingMode === 'lost' && this.round.timeMs >= this.kneesAt) {

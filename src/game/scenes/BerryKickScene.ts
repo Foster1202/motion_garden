@@ -353,9 +353,9 @@ export class BerryKickScene extends Phaser.Scene {
         this.view.update(Math.min(delta, 100) / 1000, undefined, 0, 0);
         if (this.phase === 'standing') {
           const ready = reliable && this.inputSource.hasCameraReference && sample.reliable;
-          this.ui.text('[data-berry-hint]', ready ? '企穩一陣，準備開始。'
+          if (this.round.animationMs > 0 ? this.tracking.recover(delta, ready) : ready) this.begin();
+          else this.ui.text('[data-berry-hint]', ready ? '企穩一陣，準備繼續。'
             : sample.lateralReliable && missingLeg ? legHint : '畀鏡頭睇到肩膊、腰同膝頭，雙腳放鬆。');
-          if (this.tracking.ready(delta, ready)) this.begin();
         }
         return;
       }

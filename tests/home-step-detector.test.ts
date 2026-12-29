@@ -137,6 +137,15 @@ test('bilateral lifting, crouching, stance translation and one-frame noise never
   }
 });
 
+test('the first shift immediately after standing calibration works at 10 fps', () => {
+  for (const direction of [-1, 1]) {
+    const person = new Walk(100);
+    assert.equal(person.hold(700).ready, true);
+    person.hold(600, { shift: -.034 * direction });
+    assert.deepEqual(person.shifts, [direction]);
+  }
+});
+
 test('camera shifts are mirrored, require a sustained small move, latch, and re-arm at center', () => {
   for (const mirrored of [false, true]) {
     const person = new Walk(40, { mirrored });
@@ -154,7 +163,7 @@ test('camera shifts are mirrored, require a sustained small move, latch, and re-
   }
 });
 
-test('a countdown lift cannot score on hold or block the same foot after landing', () => {
+test('a lift before walking begins cannot score on hold or block the same foot after landing', () => {
   const person = new Walk();
   person.hold(840);
   person.hold(360, { left: .03 });

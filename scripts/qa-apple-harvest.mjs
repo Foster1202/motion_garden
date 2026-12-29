@@ -573,7 +573,9 @@ async function disconnectRun() {
   await enter();
   await seedLeft();
   await dialogAction('camera').click();
-  await until(value => value.active && value.input.hasReference);
+  await until(value => value.input.hasReference && value.input.reliable);
+  await until(value => value.active, 1500);
+  assert.equal(await page.locator('.camera-countdown:visible').count(), 0);
   await cameraMove(.12, x => x < -.5);
   await until(value => value.gestures.left === 'READY');
   await fixture({ left: true });
@@ -639,12 +641,12 @@ async function cameraRun() {
   assert.equal((await snapshot()).elapsedMs, 0);
   await until(value => value.audio.voiceId === 'calibrationStanding');
   await fixture({ hideLeft: false });
-  await page.locator('.camera-countdown:visible').filter({ hasText: '3' }).waitFor();
-  const starting = await snapshot();
-  assert.equal(starting.elapsedMs, 0);
+  await until(value => value.input.hasReference && value.input.reliable);
+  assert.equal(await page.locator('.camera-countdown:visible').count(), 0);
+  const starting = await until(value => value.active, 1500);
   assert.notEqual(starting.audio.voiceId, 'calibrationStanding');
   await capture('camera-ready');
-  check('Standing narration stops before the 3-2-1 countdown and the clock stays full');
+  check('Standing narration ends and play starts directly after a reliable reference');
   const neutral = await until(value => value.active && value.input.hasReference && value.input.reliable
     && value.elapsedMs > 250 && Math.abs(value.playerX) < .05);
   assert.equal(neutral.mode, 'camera');

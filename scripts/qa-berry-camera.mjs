@@ -318,11 +318,10 @@ async function standardRun() {
   closeTo(unsettled.rootX, 800, 1, 'Movement during reference acquisition');
   trackingTrace('moving before stable reference', unsettled);
   await fixture({ sweep: null });
-  for (const digit of ['3', '2', '1']) {
-    await page.locator('.camera-countdown:visible').filter({ hasText: digit }).waitFor();
-    assert.equal((await snapshot()).clock, 0);
-  }
-  check('Loading, standing and the full 3-2-1 countdown consume no time or tracking-loss speech');
+  await wait(s => s.tracking.reference && s.tracking.reliable);
+  assert.equal(await page.locator('.camera-countdown:visible').count(), 0);
+  await page.locator('[data-berry-target]:visible').waitFor({ timeout: 1500 });
+  check('Loading and standing consume no time. A reliable reference starts play without a countdown');
   await wait(s => s.armed.left && s.armed.right);
   assert.equal(await page.locator('.calibration-panel,[data-calibration-state]').count(), 0);
   const personPreview = await page.evaluate(() => {
@@ -738,6 +737,8 @@ try {
     await fixture({ delay: 0 });
     await enter();
     await page.locator('[data-action=camera]').click();
+    await wait(s => s.tracking.reference && s.tracking.reliable);
+    assert.equal(await page.locator('.camera-countdown:visible').count(), 0);
     await wait(s => s.armed.left);
     await disconnectRun();
   } else if (lowPerformanceMode) await lowPerformanceRun();

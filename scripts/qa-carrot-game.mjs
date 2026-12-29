@@ -166,34 +166,11 @@ async function installFixture(compiled = false) {
   }, compiled);
 }
 
-async function waitForCountdown(interrupt = false) {
-  const countdown = page.locator('.camera-countdown:not([hidden])');
-  if (interrupt) {
-    await countdown.filter({ hasText: '2' }).waitFor();
-    await fixture({ lost: true });
-    await countdown.waitFor({ state: 'hidden' });
-    await waitSnapshot(value => value.input.suspended);
-    await fixture({ lost: false });
-  }
-  for (const digit of ['3', '2', '1']) {
-    await countdown.filter({ hasText: digit }).waitFor();
-    assert.equal(await page.locator('#game-ui').getAttribute('data-round-state'), 'READY');
-    if (!production) {
-      const before = await snapshot();
-      assert.equal(before.remainingMs, before.durationMs);
-      assert.equal(before.clockStarted, false);
-    }
-    if (interrupt && digit === '3') {
-      await capture('countdown-restarted');
-      await fixture({ knee: 149 });
-    }
-  }
-  if (interrupt) {
-    assert.equal((await snapshot()).progress, 0);
-    await fixture({ knee: 170 });
-    check('Tracking loss restarts the countdown and early bending cannot advance the round');
-  }
-  await countdown.waitFor({ state: 'hidden' });
+async function assertDirectStart() {
+  const ready = await waitSnapshot(value => value.rabbit3d.gameplayReady);
+  assert.equal(ready.clockStarted, true);
+  assert.equal(await page.locator('.camera-countdown').count(), 0);
+  check('Standing reference starts the timer immediately without a countdown');
 }
 
 async function checkCameraReleased() {
@@ -211,7 +188,7 @@ async function startStanding() {
   await fixture({ lost: false, knee: 170 });
   assert.equal(await page.locator('[data-input-action=keyboard],[data-input-action=recalibrate],.calibration-panel').count(), 0);
   await waitSnapshot(value => value.rabbit3d.mocap?.trackingState === 'tracking' && value.input.ready);
-  await waitForCountdown();
+  await assertDirectStart();
   const profile = await calibrationProfile();
   assert.equal(profile.standingThreshold, 160);
   assert.equal(profile.bendingThreshold, 150);
@@ -543,7 +520,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await fixture({ lost: false, knee: 170 });
   assert.equal(await page.locator('.calibration-panel,[data-input-action=keyboard]').count(), 0);
   await waitDom(value => value.tracking === 'full' && value.prompting);
-  await waitForCountdown();
+  assert.equal(await page.locator('.camera-countdown').count(), 0);
   const started = Date.now();
   await capture('production-ready');
   check('Production camera uses the default thresholds and standing reference');
@@ -587,7 +564,7 @@ export const PoseLandmarker = { createFromOptions: async () => window.__createCa
   await fixture({ knee: 170 });
   await page.locator('[data-input-action=camera]').click();
   await waitDom(value => value.renderMode === '3d-game');
-  await waitForCountdown();
+  await waitDom(value => value.tracking === 'full' && value.prompting);
   assert.equal(await page.locator('.rabbit-tools,[data-carrot-grab-action]').count(), 0);
   await page.keyboard.down('ArrowDown');
   await waitDom(value => value.state === 'GRABBED');
@@ -801,7 +778,8 @@ async function partialBodyGameplay() {
     assert.equal(profile.timestamp, 0);
     assert.equal(profile.standingAngle, 160);
     assert.equal(await page.locator('.calibration-panel').count(), 0);
-    await waitForCountdown(frontal);
+    assert.equal(initial.clockStarted, true);
+    assert.equal(await page.locator('.camera-countdown').count(), 0);
     assert.equal(initial.input.trackingMode, anklesCropped ? 'partial' : 'full');
     assert.equal(initial.rabbit3d.mocap.raw.headYaw, undefined);
     assert.equal(initial.rabbit3d.mocap.raw.leftArmElevation, undefined);
@@ -1068,7 +1046,8 @@ try {
     await installFixture();
     await page.locator('[data-input-action=camera]').click();
     await fixture({ lost: false, knee: 170 });
-    await waitSnapshot(value => value.clockStarted && !value.trackingSuspended);
+    await assertDirectStart();
+    await waitSnapshot(value => value.remainingMs < value.durationMs);
     await pauseDuringTrackingLoss();
   } else if (process.env.QA_FEEDBACK === '1') {
     assert.equal(production, false);

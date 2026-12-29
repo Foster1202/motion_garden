@@ -288,7 +288,8 @@ export class AppleHarvestScene extends Phaser.Scene {
         } else if (!this.source.hasCameraReference && !this.readyCue) {
           this.readyCue = tryVoiceCue(this.audio, 'calibrationStanding');
         }
-        if (this.tracking.ready(delta, reliable && this.source.hasCameraReference)) {
+        const ready = reliable && this.source.hasCameraReference;
+        if (this.round.elapsedMs > 0 ? this.tracking.recover(delta, ready) : ready) {
           this.clockStarted = true;
           this.setPhase('playing');
           this.refreshHud(sample);

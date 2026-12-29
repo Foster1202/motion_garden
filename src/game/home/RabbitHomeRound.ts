@@ -5,7 +5,7 @@ export type HomeLane = -1 | 0 | 1;
 
 export const HOME_END = 120;
 export const HOME_STEP_GAP_MS = 200;
-const HOME_LANTERNS = [8, 18, 29, 39] as const;
+const LANTERN_PERCENTAGES = [15, 40, 65, 90] as const;
 const HOME_STAGES = [
   { start: 0, name: '森林小徑' },
   { start: 40, name: '小溪與木橋' },
@@ -17,7 +17,7 @@ export interface HomeGate {
   lane: -1 | 1;
 }
 
-export const HOME_GATES: readonly HomeGate[] = [{ at: 53, lane: -1 }, { at: 71, lane: 1 }];
+export const HOME_GATES: readonly HomeGate[] = [{ at: 50, lane: -1 }, { at: 74, lane: 1 }];
 
 export interface HomeStep {
   lantern: boolean;
@@ -42,7 +42,7 @@ export class RabbitHomeRound {
 
   constructor(readonly end: GameSettings['homeSteps'] = HOME_END) {
     const scale = end / HOME_END;
-    this.lanternSteps = HOME_LANTERNS.map(at => Math.floor(at * scale));
+    this.lanternSteps = LANTERN_PERCENTAGES.map(percent => Math.round(end * percent / 100));
     this.stages = HOME_STAGES.map(({ name, start }) => ({ name, start: Math.round(start * scale) }));
     this.gates = HOME_GATES.map(({ lane, at }) => ({ lane, at: Math.round(at * scale) }));
   }

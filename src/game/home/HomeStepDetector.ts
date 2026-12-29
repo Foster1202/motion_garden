@@ -207,6 +207,8 @@ export class HomeStepDetector {
       if (!this.origin) {
         const mean = (key: 'center' | 'width') => candidates.reduce((sum, sample) => sum + sample.body[key], 0) / candidates.length;
         this.origin = { center: mean('center'), width: mean('width'), orientation: body.orientation };
+        // Calibration already established center. The player can shift as soon as stepping is armed.
+        this.lastShift = 0;
       }
       candidates.length = 0;
     }

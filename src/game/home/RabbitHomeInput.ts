@@ -26,6 +26,8 @@ export class RabbitHomeInput {
   private estimator?: PoseEstimator;
   private preview?: PersonOnlyRenderer;
   private estimatorReady = false;
+  // Keep a failed reconnect distinct from first-open permission denial.
+  private connectedOnce = false;
   private phase: TrackingMode = 'lost';
   private stanceReady = false;
   private generation = 0;
@@ -35,7 +37,7 @@ export class RabbitHomeInput {
   private keys = emptySample();
   private motion = emptySample();
 
-  constructor(private readonly onPause: () => void, private readonly onError: (message: string) => void) {
+  constructor(private readonly onPause: () => void, private readonly onError: (message: string, disconnected: boolean) => void) {
     window.addEventListener('keydown', this.onKey);
   }
 
@@ -55,7 +57,7 @@ export class RabbitHomeInput {
       if (!current()) return;
       ++this.generation;
       this.releaseCamera();
-      this.onError(message);
+      this.onError(message, this.connectedOnce);
     };
     const low = settings.lowPerformanceMode;
     const camera = new PoseCamera({ lowPerformanceMode: low,
@@ -81,7 +83,7 @@ export class RabbitHomeInput {
       this.estimator = estimator;
       await estimator.start(video);
       if (!current()) return false;
-      this.estimatorReady = true;
+      this.estimatorReady = this.connectedOnce = true;
       if (this.paused) estimator.pause();
       return true;
     } catch (error) {

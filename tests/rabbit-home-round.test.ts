@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { lanternPositions } from '../src/game/home/HomeJourneyView';
+import { byRiver } from '../src/game/home/HomeRiver';
 import { HOME_END, HOME_GATES, HOME_STEP_GAP_MS, RabbitHomeRound } from '../src/game/home/RabbitHomeRound';
 
 function opposite(round: RabbitHomeRound) {
@@ -42,7 +44,7 @@ test('waiting leaves progress, lane and foot unchanged and does not expire the j
   const previousFoot = round.lastFoot;
   round.advanceTime(15 * 60 * 1000);
   assert.equal(round.distance, 20);
-  assert.equal(round.lanterns, 2);
+  assert.equal(round.lanterns, 1);
   assert.equal(round.lane, -1);
   assert.equal(round.lastFoot, previousFoot);
   assert.ok(round.takeStep(opposite(round)));
@@ -79,7 +81,7 @@ test('each stage begins once, lanterns activate once, and arrival is terminal', 
     assert.equal(event.arrived, round.distance === HOME_END);
   }
   assert.deepEqual(stageStarts, [40, 82]);
-  assert.deepEqual(litAt, [8, 18, 29, 39]);
+  assert.deepEqual(litAt, [18, 48, 78, 108]);
   assert.equal(round.lanterns, 4);
   assert.equal(round.distance, HOME_END);
   assert.equal(round.takeStep(opposite(round)), null);
@@ -97,7 +99,7 @@ test('all routes accept one direct shift per bridge, even after a rejected step'
     assert.equal(round.resting, false);
     assert.equal(round.approachingGate?.at, undefined);
     walkTo(round, round.stages[1].start);
-    assert.equal(round.lanterns, 4);
+    assert.equal(round.lanterns, 1);
     assert.equal(round.stageIndex, 1);
     round.advanceTime(3000);
     assert.equal(round.resting, true);
@@ -116,9 +118,28 @@ test('all routes accept one direct shift per bridge, even after a rejected step'
     }
     walkTo(round, round.stages[2].start);
     assert.equal(round.stageIndex, 2);
+    assert.equal(round.lanterns, 3);
     walkTo(round, end);
     assert.equal(round.arrived, true);
+    assert.equal(round.lanterns, 4);
     round.advanceTime(4000);
     assert.equal(round.resting, false);
+  }
+});
+
+test('scaled lantern milestones stay distinct from crossings and their posts stay on dry land', () => {
+  for (const [end, steps, gates] of [
+    [60, [9, 24, 39, 54], [25, 37]],
+    [120, [18, 48, 78, 108], [50, 74]],
+    [180, [27, 72, 117, 162], [75, 111]],
+  ] as const) {
+    const round = new RabbitHomeRound(end);
+    assert.deepEqual(round.lanternSteps, steps);
+    assert.deepEqual(round.gates.map(gate => gate.at), gates);
+    const lights = lanternPositions(round);
+    for (const { at, lane } of lights) {
+      for (const gate of round.gates) assert.equal(byRiver(gate, at, lane, 1), false);
+    }
+    round.gates.forEach((gate, i) => assert.equal(Math.sign(lights[i + 1].lane), -gate.lane));
   }
 });

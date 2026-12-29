@@ -31,7 +31,7 @@ export class OrchardTracking {
 
   get frozen() { return this.missingMs >= GRACE_MS; }
 
-  ready(delta: number, reliable: boolean) {
+  recover(delta: number, reliable: boolean) {
     return this.countdown.ready(delta, reliable);
   }
 
@@ -53,7 +53,7 @@ export class OrchardTracking {
     if (this.frozen) {
       this.help.hidden = true;
       this.stopCue();
-      if (!this.countdown.ready(delta, true, '即將繼續')) return 0;
+      if (!this.recover(delta, true)) return 0;
       this.missingMs = 0;
       return 0;
     }
