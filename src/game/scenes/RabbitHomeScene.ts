@@ -8,7 +8,7 @@ import { AudioManager } from '../systems/AudioManager';
 import { RabbitHomeMusic } from '../home/RabbitHomeMusic';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { GameIntroLayout } from '../ui/GameIntroLayout';
-import { Overlay, homeIcon } from '../ui/Overlay';
+import { Overlay } from '../ui/Overlay';
 import { CAMERA_STATUS } from '../vision/trackingMode';
 import '../home/rabbitHome.css';
 
@@ -17,7 +17,7 @@ type HomePhase = 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'pau
 
 type JourneyPrompt = 'left' | 'right' | 'bridge' | 'step' | 'comfort' | 'ground';
 
-const ARRIVAL_REVEAL_MS = 3400;
+const ARRIVAL_REVEAL_MS = 4000;
 
 export class RabbitHomeScene extends Phaser.Scene {
   private ui!: Overlay;
@@ -37,6 +37,7 @@ export class RabbitHomeScene extends Phaser.Scene {
   private praise!: HTMLElement;
   private praiseAt = -Infinity;
   private arrivalAt = 0;
+  private counting = false;
   private lanternAt = -Infinity;
   private lostAt?: number;
   private lostCue = false;
@@ -272,9 +273,10 @@ export class RabbitHomeScene extends Phaser.Scene {
 
   update(_time: number, delta: number) {
     if (this.dead || document.hidden || this.phase === 'paused' || this.phase === 'restart'
-      || this.phase === 'disconnected' || this.phase === 'result') return;
+      || this.phase === 'disconnected') return;
     if (this.skipDelta) { this.skipDelta = false; return; }
-    this.round.advanceTime(Math.min(delta, 100));
+    // Phaser smooths slow frames back to 16 ms. Keep the ending close to its audio clock.
+    this.round.advanceTime(this.round.arrived ? Math.min(this.game.loop.rawDelta, 250) : Math.min(delta, 100));
 
     if (this.phase === 'intro') {
       if (!this.introCue) this.introCue = tryVoiceCue(this.audio, 'ready');
@@ -307,8 +309,10 @@ export class RabbitHomeScene extends Phaser.Scene {
       if (this.phase === 'playing') this.guide();
     }
 
-    this.view.update();
-    if (this.phase === 'arrival' && this.round.timeMs - this.arrivalAt >= ARRIVAL_REVEAL_MS) this.showResult();
+    const pullbackMs = this.round.timeMs - this.arrivalAt - ARRIVAL_REVEAL_MS;
+    if (this.phase === 'arrival' && pullbackMs >= 0) this.showResult();
+    if (this.phase === 'result' && this.counting) this.updateCounts(pullbackMs);
+    this.view.update(this.phase === 'result' ? pullbackMs : 0);
   }
 
   private onStep(step: HomeStep) {
@@ -324,6 +328,8 @@ export class RabbitHomeScene extends Phaser.Scene {
       this.audio.stopAll();
       this.audio.playSfx('complete');
       this.setPhase('arrival');
+      this.ui.root.insertAdjacentHTML('beforeend',
+        '<h2 class="home-welcome" id="home-welcome" role="status">返到屋企啦！</h2>');
     } else {
       this.audio.playSfx(step.lantern || step.crossing || step.newStage ? 'success' : 'grab');
       const { distance, end } = this.round;
@@ -435,22 +441,29 @@ export class RabbitHomeScene extends Phaser.Scene {
   private showResult() {
     this.setPhase('result');
     tryVoiceCue(this.audio, 'complete');
-    this.ui.dialog(`
-      <div class="dialog-symbol harvest">${homeIcon}</div>
-      <h2 id="dialog-title">返到屋企啦！</h2>
-      <p>多謝你陪阿兔行過森林。屋企暖笠笠！</p>
-      <div class="home-result-stats">
-        <div><strong data-home-result-steps>${this.round.distance}</strong><span>踏步次數</span></div>
-        <div><strong data-home-result-lanterns>${this.round.lanterns}</strong><span>點亮燈籠</span></div>
-      </div>
-      <div class="dialog-actions">
+    this.ui.root.insertAdjacentHTML('afterbegin', `
+      <section class="home-ending" aria-labelledby="home-welcome">
+        <div>踏步次數<strong data-home-result-steps>${this.round.distance}</strong></div>
+        <div>點亮燈籠<strong data-home-result-lanterns>${this.round.lanterns}</strong></div>
         <button class="button primary" data-action="restart">再玩一次</button>
-        <button class="button quiet" data-action="home">返回主頁</button>
-      </div>`);
-    this.ui.root.querySelector('dialog')?.classList.add('home-result-dialog');
+        <button class="button secondary" data-action="home">返回主頁</button>
+      </section>`);
+    this.counting = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    this.ui.root.querySelector<HTMLElement>('.home-ending')!.inert = this.counting;
     this.ui.on('restart', () => this.scene.restart());
     this.bindHome();
-    this.ui.focus('restart');
+    if (!this.counting) this.ui.focus('restart');
+  }
+
+  private updateCounts(elapsed: number) {
+    const progress = 1 - (1 - Math.min(1, elapsed / 1100)) ** 2;
+    this.ui.text('[data-home-result-steps]', String(Math.round(this.round.distance * progress)));
+    this.ui.text('[data-home-result-lanterns]', String(Math.round(this.round.lanterns * progress)));
+    if (progress === 1) {
+      this.counting = false;
+      this.ui.root.querySelector<HTMLElement>('.home-ending')!.inert = false;
+      this.ui.focus('restart');
+    }
   }
 
   private bindHome() { this.ui.on('home', () => this.home()); }

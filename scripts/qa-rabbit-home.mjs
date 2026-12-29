@@ -256,13 +256,16 @@ async function keyboardRun() {
 
   await walk(113, 120);
   await waitForPhase('arrival');
-  await page.locator('.home-praise').filter({ hasText: '120 步' }).waitFor();
+  await page.locator('.home-welcome').waitFor();
+  assert.ok(await page.locator('.rabbit-home-hud').isHidden());
+  assert.equal(await page.locator('.home-ending').count(), 0);
   await page.waitForTimeout(2000);
   await capture('cottage');
-  await modal().getByRole('heading', { name: '返到屋企啦！', exact: true }).waitFor();
-  assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '120');
-  assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
-  assert.ok(await modalAction('home').isEnabled());
+  await page.getByText('返到屋企啦！', { exact: true }).waitFor();
+  await page.locator('.home-ending:not([inert])').waitFor();
+  assert.equal(await page.locator('[data-home-result-steps]').innerText(), '120');
+  assert.equal(await page.locator('[data-home-result-lanterns]').innerText(), '4');
+  assert.ok(await page.locator('.home-ending [data-action=home]').isEnabled());
   await capture('result');
   const voices = await page.evaluate(async () =>
     (await import('/src/main.ts')).game.scene.getScene('RabbitHome').audio.snapshot().playedVoices);
@@ -270,7 +273,11 @@ async function keyboardRun() {
   assert.equal(voices.half, 1);
   assert.equal(voices.near, 1);
   check('Journey narration includes halfway, final approach and arrival once', voices);
-  await modalAction('restart').click();
+  assert.equal(await page.locator(':focus').getAttribute('data-action'), 'restart');
+  await page.keyboard.press('Tab');
+  assert.equal(await page.locator(':focus').getAttribute('data-action'), 'home');
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
   await modal().getByRole('heading', { name: '阿兔回家', exact: true }).waitFor();
   await modalAction('camera').click();
   await waitForPhase('camera-starting');
@@ -333,10 +340,10 @@ async function cameraFallbackRun() {
     await page.waitForTimeout(1500);
     await capture('long-arrival');
     await waitForPhase('result');
-    assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '180');
-    assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
+    assert.equal(await page.locator('[data-home-result-steps]').innerText(), '180');
+    assert.equal(await page.locator('[data-home-result-lanterns]').innerText(), '4');
     check('Reduced-motion, low-performance keyboard journey completes 180 steps');
-    await modalAction('home').click();
+    await page.locator('.home-ending [data-action=home]').click();
   } else await action('home').click();
   await action('start').waitFor();
   await page.locator(root).waitFor({ state: 'detached' });
@@ -460,9 +467,10 @@ async function cameraRun() {
   await waitForPhase('arrival');
   assert.equal(await page.locator('.home-camera, .home-camera-source').count(), 0);
   await waitForPhase('result');
-  assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '60');
-  assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
-  await modalAction('home').click();
+  await page.locator('.home-ending:not([inert])').waitFor();
+  assert.equal(await page.locator('[data-home-result-steps]').innerText(), '60');
+  assert.equal(await page.locator('[data-home-result-lanterns]').innerText(), '4');
+  await page.locator('.home-ending [data-action=home]').click();
   await action('start').waitFor();
   check('Synthetic camera completes 60 steps. Both bridges allow one direct body shift and a retry with the rejected foot');
   await pose({ lost: true, lift: 0, shift: 0 });

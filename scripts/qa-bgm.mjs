@@ -431,9 +431,10 @@ async function journeyRun() {
   for (const id of ['starlit-lantern', 'starlit-bridge', 'starlit-arrival']) {
     assert.ok(startsFor(ending, id).every(event => !event.loop && event.context === journeyContext && event.channels === 2));
   }
-  await modal().getByRole('heading', { name: '返到屋企啦！', exact: true }).waitFor();
-  assert.equal(await modal().locator('[data-home-result-steps]').innerText(), '120');
-  assert.equal(await modal().locator('[data-home-result-lanterns]').innerText(), '4');
+  await page.getByText('返到屋企啦！', { exact: true }).waitFor();
+  await page.locator('.home-ending:not([inert])').waitFor();
+  assert.equal(await page.locator('[data-home-result-steps]').innerText(), '120');
+  assert.equal(await page.locator('[data-home-result-lanterns]').innerText(), '4');
   const arrivalGain = startsFor(ending, 'starlit-arrival')[0].channelGain;
   const ducked = await poll(audio, stats => startsFor(stats, 'home-complete').length === 1
     && stats.changes.some(change => change.gain === arrivalGain && Math.abs(change.value - .075) < .00001),
@@ -442,7 +443,7 @@ async function journeyRun() {
   await capture('bgm-rabbit-arrival');
   check('At 120 steps the loop yields to one arrival phrase after four lantern and two bridge cues, with Cantonese speech ducking music');
 
-  await modalAction('home').click();
+  await page.locator('.home-ending [data-action=home]').click();
   await action('start').waitFor();
   const home = await findLoops(['garden-morning']);
   assert.equal(home.contexts[journeyContext].state, 'closed');

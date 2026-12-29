@@ -102,7 +102,7 @@ export class HomeJourneyView {
     this.rabbit = new HomeRabbitView(scene, this.lowPerformance, this.reducedMotion);
   }
 
-  update() {
+  update(pullbackMs = 0) {
     const frame = this.route;
     if (this.destroyed) return;
     const dt = clamp(frame.timeMs - this.time, 0, 100);
@@ -118,7 +118,7 @@ export class HomeJourneyView {
     const crossing = frame.gates.find(gate => frame.distance >= gate.at && this.distance < gate.at + 8);
     const lane = crossing ? crossingLane(crossing, this.distance, frame.lane) : frame.lane;
     const laneX = MIDPOINT + lane * LANE_WIDTH;
-    const goalX = mix(laneX, this.project(this.cottageAt, COTTAGE_LANE)[0] - 170, arrivalShift);
+    const goalX = mix(laneX, this.project(this.cottageAt, COTTAGE_LANE)[0] - 226, arrivalShift);
     this.x = mix(this.x, goalX, 1 - Math.exp(-dt / 105));
     const y = FEET - 28 * arrivalShift;
     if (frame.distance !== this.lastSteps && frame.lastFoot !== null && !this.reducedMotion) {
@@ -126,9 +126,12 @@ export class HomeJourneyView {
     }
     this.lastSteps = frame.distance;
     while (this.dust.length && frame.timeMs - this.dust[0].timeMs > 640) this.dust.shift();
-    if (this.drawGate.isDue(frame.timeMs)) this.draw();
+    const pull = this.reducedMotion ? Number(pullbackMs > 0) : smooth(pullbackMs, 0, 1400);
+    const zoom = 1 - .1 * pull;
+    const offset = -30 * pull;
+    if (this.drawGate.isDue(frame.timeMs)) this.draw(zoom, offset);
     const night = this.route.stages[2].start;
-    this.rabbit.update({ x: this.x, y, dusk: smooth(this.distance, night - 2, night + 3),
+    this.rabbit.update({ x: this.x * zoom + offset, y: y * zoom, zoom, dusk: smooth(this.distance, night - 2, night + 3),
       side: frame.lastFoot, steps: frame.distance, timeMs: frame.timeMs, arrivedMs, resting: frame.resting });
   }
 
@@ -155,7 +158,7 @@ export class HomeJourneyView {
     return { from, blend, color };
   }
 
-  private draw() {
+  private draw(zoom: number, offset: number) {
     const ctx = this.texture.context;
     const mood = this.mood();
     ctx.clearRect(0, 0, GAME_WIDTH, GAME_HEIGHT);
@@ -163,10 +166,14 @@ export class HomeJourneyView {
     this.ground(ctx, mood.color);
     this.drawBridges(ctx);
     this.vegetation(ctx, mood.color);
+    ctx.save();
+    ctx.translate(offset, 0);
+    ctx.scale(zoom, zoom);
     this.landmarks(ctx);
     this.ambient(ctx);
     const arrivalShift = this.arrivalTime === null ? 0 : smooth(this.time - this.arrivalTime, 60, 1150);
     paintGlow(ctx, this.shadow, this.x, FEET + 2 - 28 * arrivalShift, this.shadowWidth, this.shadowWidth * .21);
+    ctx.restore();
     this.texture.refresh();
   }
 

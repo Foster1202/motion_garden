@@ -22,6 +22,7 @@ export interface HomeRabbitFrame {
   steps: number;
   dusk: number;
   timeMs: number;
+  zoom: number;
   arrivedMs: number | null;
   resting: boolean;
 }
@@ -151,7 +152,8 @@ export class HomeRabbitView {
     const target = frame.resting ? 1 : 0;
     this.seated = this.reducedMotion ? target : MathUtils.damp(this.seated, target, target ? 3.8 : 6, dt);
     const sit = MathUtils.smoothstep(this.seated, .02, .98);
-    const look = this.reducedMotion ? 0 : sit * Math.sin(frame.timeMs / 1050);
+    const idle = waveIn * (1 - waveOut);
+    const look = this.reducedMotion ? 0 : (sit + .13 * idle) * Math.sin(frame.timeMs / 1050);
     const y = frame.y - bob;
     const dx = frame.x - (this.lastX ?? frame.x);
     this.lastX = frame.x;
@@ -166,8 +168,8 @@ export class HomeRabbitView {
     rabbit.dusk!.value = frame.dusk;
     const journeyYaw = MathUtils.lerp(Math.PI + this.turn, -.22, sit);
     rabbit.pivot.rotation.y = MathUtils.lerp(journeyYaw, -.08, waveIn);
-    rabbit.pivot.scale.setScalar(HEIGHT_SCALE);
-    rabbit.pivot.position.y = -rabbit.bounds.min.y * HEIGHT_SCALE;
+    rabbit.pivot.scale.setScalar(HEIGHT_SCALE * frame.zoom);
+    rabbit.pivot.position.y = -rabbit.bounds.min.y * HEIGHT_SCALE * frame.zoom;
     rabbit.rig.setBodyLean(stride * 4.5 * moveFactor + wave * 3, activity * 2.4 * moveFactor);
     rabbit.rig.setHeadRotation(wave * 8 + look * 24, stride * 2.3 * moveFactor - sit * 8, wave * -4 - look * 5);
     rabbit.rig.setArmRotation('left', 5 + right * 24 * moveFactor + sit * 15, 0, 70 + sit * 20);
@@ -217,6 +219,7 @@ export class HomeRabbitView {
     this.placeholder?.setPose(sit, frame.timeMs, this.reducedMotion);
     this.placeholder?.setHappy(frame.arrivedMs !== null);
     this.fallback.setPosition(frame.x, y).setAngle(stride * 3.4 * scale);
+    this.fallback.scaleX = .76 * RABBIT_3D_CONFIG.visibleHeight / 342 * frame.zoom;
     this.fallback.scaleY = this.fallback.scaleX * (1 + activity * .023 * scale);
   }
 

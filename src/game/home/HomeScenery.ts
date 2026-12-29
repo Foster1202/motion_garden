@@ -361,7 +361,7 @@ export function family(ctx: CanvasRenderingContext2D, x: number, y: number, s: n
     const scale = .54 + (parent ? .58 : .33) * progress;
     ctx.save();
     ctx.globalAlpha *= Math.min(1, progress * 5);
-    ctx.translate((parent ? -33 : 91) * progress, (parent ? 47 : 64) * progress);
+    ctx.translate((parent ? -89 : 91) * progress, (parent ? 47 : 64) * progress);
     ctx.scale(scale, scale);
     oval(ctx, '#49303673', 0, 0, 43 - hop * 17, 7);
     ctx.translate(0, -hop * 31);

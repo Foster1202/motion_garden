@@ -292,25 +292,6 @@
   72% { transform: translateX(25px) rotate(2deg); }
 }
 
-.home-result-dialog {
-  background: radial-gradient(ellipse at top, #ffeebf, transparent 65%), #fffbef;
-  border-color: #d2b780;
-}
-.home-result-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-top: 1em;
-}
-.home-result-stats > div {
-  display: grid;
-  gap: .2em;
-  border-radius: 14px;
-  padding: .5em .3em;
-  background: #eef0d9;
-}
-.home-result-stats strong { font-size: clamp(28px, 3.2cqw, 50px); color: #496044; }
-.home-result-stats span { font-size: clamp(13px, 1.3cqw, 20px); }
 .rabbit-home-ui .rest-dialog:not(.game-intro-dialog, .pause-dialog) { max-height: 52cqw; }
 .rabbit-home-ui .rest-dialog:not(.game-intro-dialog, .pause-dialog) .dialog-actions { margin-top: clamp(10px, 2cqw, 25px); }
 .rabbit-home-ui .rest-dialog:not(.game-intro-dialog, .pause-dialog) .button { min-height: clamp(30px, 3.45cqw, 55px); font-size: clamp(13px, 1.7cqw, 24px); }
@@ -319,10 +300,61 @@
   .home-progress-stages { display: none; }
   .home-instructions [data-home-hint] { font-size: 2.17cqw; }
   .home-demo-tile span { font-size: 1.7cqw; }
-  .home-result-dialog .dialog-symbol { width: 46px; height: 46px; margin-bottom: 6px; }
-  .home-result-dialog .dialog-symbol svg { width: 38px; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .home-demo-walker .home-demo-left, .home-demo-walker .home-demo-right, .home-demo-shift { animation: none; }
 }
+
+.rabbit-home-ui:is([data-home-phase="arrival"], [data-home-phase="result"]) > :not(.home-welcome, .home-ending) {
+  display: none;
+}
+
+.home-welcome {
+  position: absolute;
+  inset: 5% 0 auto;
+  margin: 0;
+  text-align: center;
+  color: #fff6cf;
+  font-size: 4.3cqw;
+  letter-spacing: .12em;
+  text-shadow: 0 .15em .3em #211934, 0 0 .6em #ffb34d99;
+}
+
+.home-ending {
+  position: absolute;
+  inset: auto 5% 3%;
+  height: 18%;
+  display: grid;
+  grid-template-columns: 1fr 1fr 1.15fr 1.15fr;
+  align-items: center;
+  gap: 2cqw;
+  padding: 0 2.5cqw;
+  border: .15cqw solid #fff8d9;
+  border-radius: 2.3cqw;
+  background: rgb(255 249 232 / 95%);
+  box-shadow: 0 .6cqw 1.8cqw #22183455;
+  color: #593923;
+  font-size: max(14px, 1.95cqw);
+  font-weight: 700;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.home-ending div:first-child { border-right: 1px solid #d6bc91; }
+.home-ending strong { display: block; color: #28543f; font-size: 3.7cqw; }
+.home-ending .button {
+  min-height: min(44px, 8cqw);
+  height: 65%;
+  border-radius: 1.5cqw;
+  padding: 0;
+  font-size: max(16px, 2.25cqw);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .home-welcome { animation: home-welcome 1.5s ease-out both; }
+  .home-ending { animation: home-ending 1.2s ease-in-out both; }
+}
+
+@keyframes home-welcome { from { opacity: 0; transform: translateY(.3em); } }
+@keyframes home-ending { from { transform: translateY(130%); } }

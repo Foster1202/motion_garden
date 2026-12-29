@@ -67,6 +67,8 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
+- Rabbit Goes Home clears the HUD at arrival. After four seconds the family portrait pulls back and a nonmodal results bar appears. The game keeps animating until replay or Home.
+
 - Android 0.2.3 prioritizes a single-frame Pose Worker with the same Lite CPU model, resolution/confidence and stale guards, falling back to the main thread on failure. Standard 3D keeps full size/AA at about 30 draws/sec; direct Three-to-Phaser uploads and native raw previews remove copies. Low-FPS animation elapsed time is preserved through 250ms, longer stalls remain bounded. Carrot tracking waits keep BGM continuous while canceling transient cues; explicit pause/hidden still pause audio. Manual resume restores audio even while waiting for tracking. The identical signed APK is published in the dedicated [android-v0.2.3 release](https://github.com/Foster1202/motion_garden/releases/tag/android-v0.2.3), with README Android links pinned there; shared latest/Mac remains v0.2.2. See [Android performance](docs/android-performance.md).
 
 - One Vite/TypeScript core in `src/` and one runtime asset source in `public/` serve Web, Electron and Capacitor. `src/platform/` supplies camera, paths, fullscreen and lifecycle ports; native pause is normalized to the existing game pause events. `npm run build` writes only `dist/web/` with Cloudflare metadata; `npm run build:app` writes only `dist/app/`, reused by both native shells. Native generated copies are ignored, not independent source trees. iOS/Windows extension points are documented but no installers for them are delivered. See `docs/cross-platform.md`.
@@ -143,6 +145,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-29 — 2026-12-29-codex-reunion — Rabbit Home family portrait
+- Owner / agent: Codex.
+- Branch / base: main / dde9356, fast-forward check against origin/main.
+- Request / scope: Rabbit Home ending only. Preserve shared UI, scoring, controls and audio assets.
+- Changes: src/game/scenes/RabbitHomeScene.ts and src/game/home/{HomeJourneyView.ts,HomeRabbitView.ts,HomeScenery.ts,rabbitHome.css} hide play controls, keep idle animation, frame the open door and reveal a horizontal bar with counters, focus and reduced motion. Updated Rabbit Home assertions in scripts/qa-{rabbit-home,bgm}.mjs.
+- Validation: PASS npm run typecheck, npm test (567/567), npm run build, git diff --check, node --check for both QA scripts. Cloud Chromium via temporary Playwright runners, Vite app mode, Phaser Canvas. PASS full 60-step keyboard run with camera denial, low mode and Sprite fallback, 4 lanterns, one completion voice, focus, Tab, Shift+Tab, Enter replay and reset. PASS accelerated 120-step 3D scene via round inputs, keyboard Home and two visual passes. Inspected reunion and final 1920×1080, 1366×768, 1024×768 and 844×390 captures (RabbitHome-*.png in Library). PASS qa-keyboard-help with system Chromium launcher and low mode across all games.
+- Risks / blockers: NOT RUN physical hardware, webcam, full qa-bgm or synthetic camera suite. Software rendering limited realtime cadence. Existing FIT margins retained.
+- Next action: None in scope.
+- Delivery: origin/main.
 
 ### 2026-12-29 — 2026-12-29-keyboard-help — Show keyboard bindings on demand
 - Owner / agent: Codex.
