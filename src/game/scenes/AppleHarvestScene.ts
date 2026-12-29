@@ -20,7 +20,6 @@ const PROMPT_DELAY = { move: 5500, raise: 850, lower: 1600, returnBasket: 450, d
 type ApplePrompt = keyof typeof PROMPT_DELAY;
 
 const DIRECTION = { left: '← 左', right: '右 →' } as const;
-const KEYBOARD_CONTROLS = 'A / D 或 ← / → 移動 · 按住 Q / E 抬手，放開落手';
 
 const COUNTDOWN_FRAMES = [
   { transform: 'translateX(-50%) scale(.45) rotate(-9deg)', opacity: 0, offset: 0 },
@@ -141,8 +140,8 @@ export class AppleHarvestScene extends Phaser.Scene {
       </div>
       <div class="berry-effects" data-apple-effects aria-hidden="true"></div>
       <p class="apple-hint" data-apple-hint role="status">正在準備蘋果園同 3D 阿兔…</p>
-      <footer class="apple-footer" data-apple-controls hidden></footer>
       <small class="person-status apple-tracking-status" data-apple-tracking hidden></small>`);
+    this.ui.keyboardHelp([['A D / ← →', '左右移動'], ['Q E', '按住抬手，放開落手']]);
     this.targetBadge = this.ui.root.querySelector('[data-apple-target]')!;
     this.trackingBadge = this.ui.root.querySelector('[data-apple-tracking]')!;
     this.effectsHost = this.ui.root.querySelector('[data-apple-effects]')!;
@@ -164,19 +163,12 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.tracking.reset();
     this.clockStarted = this.readyCue = false;
     this.setPhase('camera-starting');
-    this.showControls(KEYBOARD_CONTROLS);
     this.ui.text('[data-apple-hint]', '正在開啟鏡頭…');
     if (await source.startCamera(this.ui.root) && !this.dead && source === this.source && this.phase === 'camera-starting') {
       this.setPhase('camera-ready');
       this.ui.text('[data-apple-hint]', '放鬆雙手，畀鏡頭睇到肩膊、腰部同至少一隻手腕。');
       this.skipDelta = true;
     }
-  }
-
-  private showControls(text: string) {
-    const footer = this.ui.root.querySelector<HTMLElement>('[data-apple-controls]')!;
-    footer.textContent = text;
-    footer.hidden = false;
   }
 
   private cameraFailed(message: string, disconnected: boolean) {

@@ -87,7 +87,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 - Standard Berry character, Apple orchard and Rabbit Home scenery render at their full logical display dimensions; their existing low-performance sampling is retained. Apple's shortened, wider illustrated crowns contain the fruit and meet raised paws without bare downward branch overlays. Rabbit Home walks facing away, turns forward for seated rest and faces forward at arrival; the Sprite fallback follows the same facing states.
 
-- All four games open the camera on Start and start motion input directly once a reliable standing reference is ready. Berry and Apple keep their mid-round recovery countdown. Keyboard and native touch work immediately in the same round, including during camera startup and failure. Results release camera tracks, inference and preview before replay. Rabbit Home selects either bridge lane with one sustained body shift or one arrow press.
+- All four games open the camera on Start and start motion input directly once a reliable standing reference is ready. Berry and Apple keep their mid-round recovery countdown. Keyboard and native touch work immediately in the same round, including during camera startup and failure. Keyboard instructions start collapsed under the bottom-left keyboard icon in all four games. The orchard panels open along the lower edge. Native touch keeps its own buttons. Results release camera tracks, inference and preview before replay. Rabbit Home selects either bridge lane with one sustained body shift or one arrow press.
 - Berry and Apple allow 1.5 seconds of missing essential tracking before freezing game time and effects. Camera sampling continues. Three seconds of uninterrupted recovery resume the same round. At 10 seconds players may reopen the camera or go Home. Initial startup failures allow immediate keys. Losing an established stream pauses both orchards until retry, manual continuation or Home. Retry keeps earned progress and clears incomplete actions. Berry cues use projected paw reach at the selected rabbit scale. Visible but ambiguous legs cannot score or trigger the missing-knee timer. A distinct sustained kick can use a slightly spread support foot, raised ankle or fresh thigh-only onset. Apple ends standing narration on reference acquisition.
 
 - Shared Overlay binds and focuses actions within the current dialog, replaces duplicate handlers and closes earlier dialogs. Berry intro, pause, fallback and completion Home buttons use their own dialog bindings.
@@ -143,6 +143,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-29 — 2026-12-29-keyboard-help — Show keyboard bindings on demand
+- Owner / agent: Codex.
+- Branch / base: main / 18d6240. Started on work, git pull --ff-only PASS. Local/remote work and main shared the same base before switching to main at the user's request.
+- Request / scope: Keep keyboard legends out of the play area until the player taps a keyboard icon. Commit to main and retire work.
+- Changes: Shared src/game/ui/Overlay keyboard disclosure for all four scenes. The lower-left button toggles with pointer or keyboard, collapses for dialogs and stays hidden on native mobile. Two-row orchard layouts avoid the left tree. Kept movement guidance and status independent. Updated scene CSS, src/style.css, nativeTouchControls.css, README, QA scripts and npm run qa:keyboard-help.
+- Validation: PASS npm run typecheck, npm test (567/567), npm run build, git diff --check and node --check on three QA scripts. PASS scripts/qa-keyboard-help.mjs with temporary Playwright launcher using Chromium 156, local Vite app mode, Phaser Canvas, Three WebGL2 and camera denial. Checked default state, clicks, Enter, Home input, pause/resume and scene exit across four games at 1280×720 and 640×360. Inspected screenshots and reran final layouts with QA_LOW_PERFORMANCE=1 (/tmp/keyfinal-keyboard-help). PASS focused Android adapter smoke for all four games in desktop Chromium (/tmp/keytouch).
+- Risks / blockers: Native hardware NOT RUN. No game rules, camera recognition or installer changes.
+- Next action: None in scope.
+- Delivery: Push main for web deployment. Verify branch ancestry before deleting local and remote work.
 
 ### 2026-12-29 — 2026-12-29-journey-start — Spread out the Home journey and start on standing readiness
 - Owner / agent: Codex lead with route and startup helpers.

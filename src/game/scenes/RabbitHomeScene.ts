@@ -17,7 +17,6 @@ type HomePhase = 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'pau
 
 type JourneyPrompt = 'left' | 'right' | 'bridge' | 'step' | 'comfort' | 'ground';
 
-const KEYBOARD_HELP = 'Q ／ E 交替踏步　← ／ → 換路';
 const ARRIVAL_REVEAL_MS = 3400;
 
 export class RabbitHomeScene extends Phaser.Scene {
@@ -109,9 +108,9 @@ export class RabbitHomeScene extends Phaser.Scene {
           <span data-home-foot="left">左</span><span data-home-foot="right">右</span>
         </div>
         <p data-home-hint role="status"></p>
-        <p class="home-control-hint" data-home-controls></p>
       </div>
       <small class="person-status home-tracking" data-home-tracking role="status" hidden></small>`);
+    this.ui.keyboardHelp([['Q E', '左右腳交替踏步'], ['← →', '左右換路']]);
     this.pauseButton = this.ui.root.querySelector('[data-action="pause"]')!;
     this.journeyProgress = this.ui.root.querySelector('progress')!;
     this.trackingBadge = this.ui.root.querySelector('[data-home-tracking]')!;
@@ -359,7 +358,6 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.lanternIcons.forEach((icon, index) => icon.toggleAttribute('data-lit', index < lanterns));
     this.stageDots.forEach((dot, index) => { dot.toggleAttribute('data-current', index === stageIndex); });
     this.ui.text('[data-home-hint]', hint);
-    this.ui.text('[data-home-controls]', this.acceptsControls ? KEYBOARD_HELP : '');
     this.trackingBadge.hidden = !this.acceptsControls;
     this.trackingBadge.dataset.trackingMode = mode;
     this.ui.text('[data-home-tracking]', CAMERA_STATUS[mode]);

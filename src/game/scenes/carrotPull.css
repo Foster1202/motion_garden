@@ -7,7 +7,7 @@
   white-space: nowrap;
 }
 
-.game-hud h1, .game-hud .button, .score-panel, .instruction, .keyboard-hints {
+.game-hud h1, .game-hud .button, .score-panel, .instruction {
   background: #fffbedf2;
   border: 1px solid #d7bd88;
   border-radius: 1.2cqw;
@@ -68,18 +68,6 @@
     font-size: clamp(16px, 3vw, 20px);
     padding: .45em .2em;
   }
-}
-
-.keyboard-hints {
-  position: absolute;
-  left: 50%;
-  translate: -50% 0;
-  text-align: center;
-  width: max-content;
-  max-width: 84%;
-  bottom: 2%;
-  padding: .65em 1.1em;
-  font-size: 1.25cqw;
 }
 
 .instruction {

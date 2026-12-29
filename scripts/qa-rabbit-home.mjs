@@ -174,7 +174,8 @@ async function keyboardRun() {
   await video.dispose();
   await assertDistance(0);
   assert.equal(await hud('stage').innerText(), '森林小徑');
-  assert.match(await hud('controls').innerText(), /Q.*E/);
+  assert.ok(await page.getByRole('button', { name: '鍵盤操作說明' }).isVisible());
+  assert.ok(await page.locator('#keyboard-bindings').isHidden());
   check('One start button releases the intro video. Keys remain available while camera permission is pending');
 
   await page.keyboard.down('q');
@@ -314,7 +315,8 @@ async function cameraFallbackRun() {
   assert.match(await hud('tracking').getAttribute('title'), /未獲相機權限/);
   await capture('camera-denied');
   await walk(0, 2);
-  assert.match(await hud('controls').innerText(), /Q.*E/);
+  assert.ok(await page.getByRole('button', { name: '鍵盤操作說明' }).isVisible());
+  assert.ok(await page.locator('#keyboard-bindings').isHidden());
   assert.equal(await page.locator('.home-camera, .home-camera-source').count(), 0);
   const frame = await bounds(page.locator('#game-frame'));
   for (const target of [hud('stage'), hud('hint'), hud('tracking'), action('pause'), action('home')]) {

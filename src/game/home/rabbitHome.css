@@ -206,14 +206,6 @@
   box-shadow: 0 0 1.2cqw #8bf792b0, var(--home-shadow);
 }
 
-.home-control-hint {
-  margin-top: .2cqw;
-  color: #516e60;
-  font-size: 1.16cqw;
-  font-weight: 600;
-}
-.home-control-hint:empty { display: none; }
-
 .home-footprints {
   position: absolute;
   inset: auto 0 calc(100% + .55cqw);
@@ -325,7 +317,6 @@
 
 @media (max-width: 850px) {
   .home-progress-stages { display: none; }
-  .home-control-hint { font-size: 1.45cqw; }
   .home-instructions [data-home-hint] { font-size: 2.17cqw; }
   .home-demo-tile span { font-size: 1.7cqw; }
   .home-result-dialog .dialog-symbol { width: 46px; height: 46px; margin-bottom: 6px; }

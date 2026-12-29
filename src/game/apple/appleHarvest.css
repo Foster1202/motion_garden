@@ -128,22 +128,6 @@
   box-shadow: var(--orchard-shadow);
 }
 
-.apple-footer {
-  position: absolute;
-  bottom: 2%;
-  left: 50%;
-  translate: -50% 0;
-  width: max-content;
-  max-width: 93%;
-  padding: .65em 1.1em;
-  font-size: 1.25cqw;
-  text-align: center;
-  background: #fffbeded;
-  border: 1px solid #e1c794;
-  border-radius: 1cqw;
-  box-shadow: var(--orchard-shadow);
-}
-
 .apple-harvest-ui .berry-countdown-digit { top: 25%; }
 .apple-harvest-ui .apple-score-popup { top: 60%; left: 59%; }
 .apple-result-art svg { width: 72px; transform: rotate(7deg); }

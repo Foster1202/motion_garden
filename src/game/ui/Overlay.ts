@@ -16,6 +16,25 @@ export class Overlay {
     this.closeModal();
     this.root.innerHTML = html;
   }
+  keyboardHelp(bindings: [string, string][]) {
+    if (import.meta.env.VITE_SHOW_KEYBOARD_HINTS === 'false') return;
+    const rows = [...bindings, ['Esc', '暫停']].map(([keys, label]) =>
+      `<div><kbd>${keys}</kbd><span>${label}</span></div>`).join('');
+    this.root.insertAdjacentHTML('beforeend', `
+      <div class="keyboard-help">
+        <button type="button" aria-label="鍵盤操作說明" aria-controls="keyboard-bindings" aria-expanded="false">
+          <svg viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+            <rect x="1" y="2" width="26" height="18" rx="4"/>
+            <path stroke-linecap="round" d="M6 7h.2M10 7h.2M14 7h.2M18 7h.2M22 7h.2M6 11h.2M10 11h.2M14 11h.2M18 11h.2M22 11h.2M9 15h10"/>
+          </svg>
+        </button>
+        <div id="keyboard-bindings">${rows}</div>
+      </div>`);
+    const button = this.root.querySelector<HTMLButtonElement>('.keyboard-help button')!;
+    button.addEventListener('click', () => {
+      button.setAttribute('aria-expanded', String(button.getAttribute('aria-expanded') !== 'true'));
+    });
+  }
   on(action: string, callback: () => void) {
     const scope = this.modal ?? this.root;
     for (const button of scope.querySelectorAll<HTMLButtonElement>(`[data-action="${action}"]`)) {
@@ -34,6 +53,7 @@ export class Overlay {
   }
   dialog(content: string | GameIntroLayout, dismiss?: () => void) {
     this.closeModal();
+    this.root.querySelector('.keyboard-help button')?.setAttribute('aria-expanded', 'false');
     this.returnFocus = document.activeElement as HTMLElement;
     this.modal = document.createElement('dialog');
     this.modal.className = 'rest-dialog';

@@ -15,7 +15,7 @@ import { AudioManager } from '../systems/AudioManager';
 import { tryVoiceCue } from '../systems/voiceCue';
 import { resumeTweenClock } from '../systems/pauseTweenClock';
 import { Overlay, carrotIcon } from '../ui/Overlay';
-import { REDUCED_MOTION, SHOW_KEYBOARD_HINTS } from '../config';
+import { REDUCED_MOTION } from '../config';
 import { Rabbit3DPreview } from '../3d/Rabbit3DPreview';
 import { DEV_CARROT_GRAB_DEBUG } from '../3d/CarrotGrabDebug';
 
@@ -101,8 +101,8 @@ export class CarrotPullScene extends Phaser.Scene {
         </div>
         <button class="button secondary" data-action="pause">暫停</button>
         <button class="button quiet" data-action="leave">主頁</button>
-      </header>
-      <footer class="keyboard-hints" ${SHOW_KEYBOARD_HINTS ? '' : 'hidden'}>↓ / S 屈膝 · ↑ / W 企直 · Esc 暫停</footer>`);
+      </header>`);
+    this.ui.keyboardHelp([['↓ / S', '屈膝'], ['↑ / W', '企直']]);
     this.renderTimer();
     this.cameraHint = this.ui.root.querySelector('.motion-status')!;
     this.ui.on('leave', () => this.scene.start('Menu'));

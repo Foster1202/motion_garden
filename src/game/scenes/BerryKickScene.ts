@@ -239,8 +239,9 @@ export class BerryKickScene extends Phaser.Scene {
       <button class="button secondary" data-action="pause">暫停</button><button class="button quiet" data-action="home">主頁</button></div></header>
       <div class="berry-effects" data-berry-effects aria-hidden="true"></div>
       <p class="berry-hint" data-berry-hint role="status"></p>
-      <footer class="berry-footer"><span data-berry-controls>A / D 左右移動 · Q / E 伸腳 · 放開收腳 · Esc 暫停</span><small>輕輕伸腳就得喇</small></footer>
+      <footer class="berry-footer"><small>輕輕伸腳就得喇</small></footer>
       <small class="person-status berry-tracking-status" data-berry-tracking hidden></small>`);
+    this.ui.keyboardHelp([['A D / ← →', '左右移動'], ['Q E', '按住伸腳，放開收腳']]);
     this.targetBadge = this.ui.root.querySelector<HTMLElement>('[data-berry-target]')!;
     this.trackingStatus = this.ui.root.querySelector<HTMLElement>('[data-berry-tracking]') ?? undefined;
     this.ui.on('skip-practice', () => this.practiceDone());

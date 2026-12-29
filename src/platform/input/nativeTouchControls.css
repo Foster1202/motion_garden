@@ -27,8 +27,4 @@
 .native-mobile #game-frame { touch-action:manipulation; }
 
 .native-touch-active { --control-offset:max(50px, 9cqw); }
-.native-touch-active .keyboard-hints,
-.native-touch-active .apple-footer,
-.native-touch-active .home-control-hint,
-.native-touch-active [data-berry-controls] { display:none; }
-.native-touch-active .berry-footer { left:19%; right:19%; justify-content:center; }
+.native-mobile .keyboard-help { display:none; }

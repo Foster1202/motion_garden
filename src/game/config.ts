@@ -9,7 +9,6 @@ import { getPlatformAdapter } from '../platform/PlatformAdapter';
 import { GAME_WIDTH, GAME_HEIGHT } from './layout';
 
 export { GAME_WIDTH, GAME_HEIGHT } from './layout';
-export const SHOW_KEYBOARD_HINTS = import.meta.env.VITE_SHOW_KEYBOARD_HINTS !== 'false';
 export const REDUCED_MOTION = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 export const gameConfig: Phaser.Types.Core.GameConfig = {
