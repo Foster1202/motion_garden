@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 const url = process.env.QA_URL ?? 'http://127.0.0.1:5175/';
 const output = process.env.QA_OUTPUT ?? '/tmp/berry-camera-qa';
 const lowPerformanceMode = process.env.QA_LOW_PERFORMANCE === '1';
+const rightKickOnly = process.env.QA_RIGHT_KICK_ONLY === '1';
 const disconnectOnly = process.env.QA_DISCONNECT_ONLY === '1';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true,
@@ -48,10 +49,10 @@ const enter = async () => {
   await page.locator('[data-action=berry]').click();
   await page.locator('[data-action=camera]').waitFor();
   assert.equal(await page.locator('dialog [data-action=keyboard]').count(), 0);
-  await page.evaluate(async practice => {
+  await page.evaluate(async ({ practice, rightKickOnly }) => {
     const { BerryKickRound } = await import('/src/game/berry/BerryKickRound.ts');
     const scene = (await import('/src/main.ts')).game.scene.getScene('BerryKick');
-    const draws = [0, 1, 0];
+    const draws = rightKickOnly ? [1, 1, 0] : [0, 1, 0];
     window.__cameraTargetDraws = 0;
     window.__cameraContacts = [];
     // Seed the real round before play, retaining the camera and collision pipeline.
@@ -67,7 +68,7 @@ const enter = async () => {
       }
       return contact;
     };
-  }, lowPerformanceMode && !disconnectOnly);
+  }, { practice: lowPerformanceMode && !disconnectOnly && !rightKickOnly, rightKickOnly });
 };
 async function installCameraFixture() {
   const debugUrl = new URL(url);
@@ -122,7 +123,7 @@ async function installCameraFixture() {
             set(11, .57, .28); set(12, .43, .28);
             set(23, .54, .5); set(24, .46, .5);
             set(25, .54 + f.left * .5, .7); set(26, .46 - f.right * .5, .7);
-            set(27, .54 + f.left, .9); set(28, .46 - f.right, .9);
+            set(27, .54 + f.left, .9); set(28, .46 - f.right, .9 - (f.rightLift ?? 0));
             return {
               landmarks: [points],
               segmentationMasks: [{ width: 4, height: 2,
@@ -138,6 +139,51 @@ async function installCameraFixture() {
       return initialize.call(this);
     };
   }, lowPerformanceMode);
+}
+
+async function rightKickRun() {
+  await fixture({ delay: 0 });
+  await enter();
+  await page.locator('[data-action=camera]').click();
+  await wait(s => s.active && s.armed.right);
+  await fixture({ shift: -.064 });
+  const near = await wait(s => s.rootX > 1095 && s.armed.right);
+  assert.equal(near.target, 'right');
+  await fixture({ left: .045, right: .046 });
+  const blocked = await wait(s => !s.armed.right);
+  await page.waitForTimeout(2200);
+  const visible = await snapshot();
+  assert.equal(visible.score, 0);
+  assert.equal(visible.trackingFrozen, false);
+  assert.ok(visible.clock > blocked.clock);
+  assert.equal(await page.locator('.camera-help:visible').count(), 0);
+  check('Two visible spread legs cannot score or trigger the tracking timeout');
+
+  await fixture({ left: .04, right: 0 });
+  await wait(s => s.armed.right);
+  await fixture({ right: .06 });
+  const hit = await wait(s => s.score === 3);
+  assert.equal(hit.counts.right, 1);
+  assert.equal(hit.target, 'right');
+  await page.screenshot({ path: `${output}/right-hit.png` });
+  await page.waitForTimeout(1700);
+  assert.equal((await snapshot()).score, 3);
+  check('A right kick with an offset support foot scores once through actual paw contact');
+
+  await fixture({ left: 0, right: 0 });
+  await wait(s => s.armed.right);
+  await fixture({ hidden: [26] });
+  const frozen = await wait(s => s.trackingFrozen);
+  await page.waitForTimeout(450);
+  assert.equal((await snapshot()).clock, frozen.clock);
+  await fixture({ hidden: [] });
+  await wait(s => !s.trackingFrozen && s.armed.right && s.clock > frozen.clock);
+  await fixture({ right: .06, rightLift: .125 });
+  const lifted = await wait(s => s.score === 6);
+  assert.equal(lifted.counts.right, 2);
+  assert.equal(lifted.counts.left, 0);
+  check('A genuinely missing target knee freezes play and a fresh raised right kick works after recovery');
+  await page.locator('.berry-hud [data-action=home]').click();
 }
 
 async function lowPerformanceRun() {
@@ -687,7 +733,8 @@ async function disconnectRun() {
 
 try {
   await installCameraFixture();
-  if (disconnectOnly) {
+  if (rightKickOnly) await rightKickRun();
+  else if (disconnectOnly) {
     await fixture({ delay: 0 });
     await enter();
     await page.locator('[data-action=camera]').click();

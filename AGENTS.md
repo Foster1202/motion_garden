@@ -88,7 +88,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 - Standard Berry character, Apple orchard and Rabbit Home scenery render at their full logical display dimensions; their existing low-performance sampling is retained. Apple's shortened, wider illustrated crowns contain the fruit and meet raised paws without bare downward branch overlays. Rabbit Home walks facing away, turns forward for seated rest and faces forward at arrival; the Sprite fallback follows the same facing states.
 
 - All four games open the camera on Start and wait for a standing reference and 3-2-1 countdown for motion input. Keyboard and native touch work immediately in the same round, including during camera startup and failure. Results release camera tracks, inference and preview before replay. Rabbit Home selects either bridge lane with one sustained body shift or one arrow press.
-- Berry and Apple allow 1.5 seconds of missing essential tracking before freezing game time and effects. Camera sampling continues. Three seconds of uninterrupted recovery resume the same round. At 10 seconds players may reopen the camera or go Home. Initial startup failures allow immediate keys. Losing an established stream pauses both orchards until retry, manual continuation or Home. Retry keeps earned progress and clears incomplete actions. Berry cues use projected paw reach at the selected rabbit scale. Apple ends standing narration on reference acquisition.
+- Berry and Apple allow 1.5 seconds of missing essential tracking before freezing game time and effects. Camera sampling continues. Three seconds of uninterrupted recovery resume the same round. At 10 seconds players may reopen the camera or go Home. Initial startup failures allow immediate keys. Losing an established stream pauses both orchards until retry, manual continuation or Home. Retry keeps earned progress and clears incomplete actions. Berry cues use projected paw reach at the selected rabbit scale. Visible but ambiguous legs cannot score or trigger the missing-knee timer. A distinct sustained kick can use a slightly spread support foot, raised ankle or fresh thigh-only onset. Apple ends standing narration on reference acquisition.
 
 - Shared Overlay binds and focuses actions within the current dialog, replaces duplicate handlers and closes earlier dialogs. Berry intro, pause, fallback and completion Home buttons use their own dialog bindings.
 - Vite + TypeScript + Phaser 3, 1600×900 logical world with FIT scaling. Traditional Hong Kong Chinese UI.
@@ -144,6 +144,16 @@ None.
 
 ## Verification and handoff history
 
+### 2026-12-29 — 2026-12-29-berry-kick-recovery — Distinguish an ambiguous kick from a missing knee
+- Owner / agent: Codex lead with independent read-only Berry review.
+- Branch / base: work / 4abcc7b. Pre-edit git pull --ff-only origin work PASS. User authorized work to main after verification.
+- Request / scope: Investigate missed right-tree kicks followed by automatic pause. Preserve real tracking suspension, paw collision, cooldown and other games.
+- Changes: src/game/mocap/LegExtensionDetector.ts separates knee visibility from scoring eligibility and checks for one leading knee and ankle during spread support or lifted kicks. Short transitions retain a resting leg through a gradual kick or a fresh switch to thigh tracking. Added tests/berry-leg-extension.test.ts and scripts/qa-berry-camera.mjs cases, updated docs/berry-kick-game.md and docs/partial-body-tracking.md.
+- Validation: PASS npm run typecheck, npm test (565/565), npm run build, node --check scripts/qa-berry-camera.mjs, git diff --check. PASS QA_RIGHT_KICK_ONLY=1 QA_LOW_PERFORMANCE=1 qa-berry-camera script on local Vite app mode, temporary Chromium 156 Playwright launcher, 800×450 Phaser Canvas and Three WebGL2, virtual video and synthetic landmarks. Ambiguous visible legs did not pause. Two distinct right kicks scored six, holding did not repeat, missing right knee froze time and recovery worked. Inspected right-hit.png in /tmp/right-berry-camera.
+- Risks / blockers: No participant video supplied. Human webcam, physical Android and Mac hardware NOT RUN. No model changes.
+- Next action: None in scope.
+- Delivery: origin/work and authorized fast-forward to origin/main. Verify both after push.
+
 ### 2026-12-29 — 2026-12-29-orchard-recovery — Camera interruptions, kick guidance and audio
 - Owner / agent: Codex lead with Berry reach and Carrot audio helpers.
 - Branch / base: work / 8b9b602. Pre-edit git pull --ff-only origin main PASS.
@@ -151,8 +161,8 @@ None.
 - Changes: AppleHarvestInput, BerryKickInput, OrchardControls, Overlay and orchard scenes freeze play on disconnect, cancel incomplete actions and offer retry, manual or Home. BerryRabbitView and berryConfig measure paw reach. CarrotPullScene restores audio on resume. Updated README, Berry docs, two unit suites and three browser scripts.
 - Validation: PASS npm run typecheck, npm test (561/561), npm run build, git diff --check and node --check on all three QA scripts. PASS targeted qa-carrot-game.mjs (QA_AUDIO_ONLY=1), qa-apple-harvest.mjs and qa-berry-camera.mjs (QA_DISCONNECT_ONLY=1). Inspected both recovery dialogs. Temporary Playwright launch adaptations used Chromium 156, 800×450, QA_LOW_PERFORMANCE=1, Phaser Canvas with Three WebGL2, virtual video and synthetic landmarks on local Vite app mode with hot reload disabled.
 - Risks / blockers: Earlier hot reload and slow software rendering disrupted isolated runs. Final serial checks passed. Human motion, physical devices and normal GPU performance NOT RUN.
-- Next action: Obtain explicit user approval before pushing to origin/work.
-- Delivery: Local commit only. Automatic approval review rejected git push -u origin work because uploading code and creating the remote GitHub branch were not explicitly authorized.
+- Next action: None.
+- Delivery: User explicitly authorized the upload after initial review. Confirmed origin/work at 4abcc7b before this follow-up.
 
 ### 2026-12-28 — 2026-12-28-carrot-silent-tracking — Keep Carrot guidance visible during tracking switches
 - Owner / agent: Codex.

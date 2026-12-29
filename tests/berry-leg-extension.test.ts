@@ -370,3 +370,74 @@ test('full tracking rearms from the slightly wide stance accepted by its own sta
   assert.equal(sample.legTracking?.left.reliable, true);
   assert.ok(sample.leftLegExtensionAmount <= .15);
 });
+
+test('a distinct outward kick survives a slightly spread support foot or a lifted ankle at either tree', () => {
+  for (const mirror of [false, true]) for (const side of ['right', 'left'] as const) {
+    for (const lifted of [false, true]) {
+      const detector = new LegExtensionDetector();
+      establish(detector, mirror);
+      const right = side === 'right';
+      const shift = right ? -.064 : .064;
+      for (let t = 440; t < 1000; t += 40) detector.update(frame(t, 0, 0, shift, mirror));
+      const support = lifted ? 0 : .04;
+      for (let t = 1000; t <= 2800; t += 40) {
+        const pose = frame(t, right ? support : .06, right ? .06 : support, shift, mirror);
+        if (lifted) pose.landmarks![right ? 28 : 27].y = .775;
+        const sample = detector.update(pose);
+        assert.ok(sample.lateralOffset * (right ? 1 : -1) > .98);
+        assert.notEqual(sample.legTracking![side].mode, 'lost');
+        assert.equal(sample[right ? 'leftLegExtensionAmount' : 'rightLegExtensionAmount'], 0);
+        if (t >= 1200) {
+          assert.ok(sample.legTracking![side].reliable);
+          assert.ok(sample[right ? 'rightLegExtensionAmount' : 'leftLegExtensionAmount'] >= BERRY_CONFIG.extensionThreshold);
+        }
+      }
+    }
+  }
+});
+
+test('visible ambiguous legs block scoring without signalling tracking loss, missing target knee still signals loss', () => {
+  const detector = new LegExtensionDetector();
+  establish(detector);
+  settle(detector, 0, 0, -.064);
+  for (let t = 880; t < 2440; t += 40) {
+    const sample = detector.update(frame(t, .045, .046, -.064));
+    assert.equal(sample.reliable, false);
+    assert.equal(sample.rightLegExtensionAmount, 0);
+    assert.notEqual(sample.legTracking!.right.mode, 'lost');
+  }
+  const missing = detector.update(hide(frame(2440, 0, .06, -.064), 26));
+  assert.equal(missing.legTracking!.right.mode, 'lost');
+  for (let t = 2480; t < 3000; t += 40) {
+    assert.equal(detector.update(frame(t, 0, .06, -.064)).legTracking!.right.reliable, false);
+  }
+});
+
+test('a fresh thigh kick can start as the ankle leaves frame, but a held kick cannot rearm', () => {
+  const detector = new LegExtensionDetector();
+  establish(detector);
+  for (let t = 440; t <= 840; t += 40) detector.update(frame(t, 0, 0, -.064));
+  for (let t = 880; t <= 1280; t += 40) {
+    const sample = detector.update(hide(frame(t, 0, .06, -.064), 28));
+    if (t < 960) assert.equal(sample.rightLegExtensionAmount, 0);
+    if (t >= 1080) {
+      assert.ok(sample.legTracking!.right.reliable);
+      assert.ok(sample.rightLegExtensionAmount >= BERRY_CONFIG.extensionThreshold);
+    }
+  }
+  assert.equal(detector.update(frame(1320, 0, .06, -.064)).legTracking!.right.reliable, false);
+});
+
+test('a gradual kick can pass through a brief even stance without scoring the transition', () => {
+  const detector = new LegExtensionDetector();
+  establish(detector);
+  settle(detector, .04, 0, -.064);
+  let sample;
+  for (let t = 880; t <= 1560; t += 40) {
+    const right = Math.min(.06, (t - 840) / 8000);
+    sample = detector.update(frame(t, .04, right, -.064));
+    if (right <= .05) assert.ok(sample.rightLegExtensionAmount < BERRY_CONFIG.extensionThreshold);
+  }
+  assert.ok(sample!.legTracking!.right.reliable);
+  assert.ok(sample!.rightLegExtensionAmount > BERRY_CONFIG.extensionThreshold);
+});

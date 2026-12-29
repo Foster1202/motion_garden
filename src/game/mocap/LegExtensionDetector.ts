@@ -25,6 +25,9 @@ export const LEG_EXTENSION_CONFIG = {
   recoveryFrames: 3,
   deadzoneLegLengths: 0.07,
   fullStandingOffset: 0.12,
+  supportSpreadLimit: .20,
+  minimumKickLead: .07,
+  raisedAnkleLimit: .45,
   fullExtensionLegLengths: 0.28,
   maximumLeanDegrees: 25,
   lateralFullScaleShoulderWidths: 0.45,
@@ -61,13 +64,20 @@ interface PoseGeometry { center: number; scale: number | null; direction: number
 interface Reference { center: number; scale: number; direction: number; aspect: number; shoulderWidth: number }
 interface ThighPose { angle: number; offset: number; horizontal: number }
 interface StandingFrame extends Reference { timestamp: number; thighs: Sides<ThighPose | undefined> }
-interface KickMotion { mode: 'full' | 'partial'; amount: number; extended: boolean; retracted: boolean }
+interface KickMotion {
+  mode: 'full' | 'partial';
+  amount: number;
+  extended: boolean;
+  retracted: boolean;
+  confirm?: boolean;
+}
 interface KickControl {
   mode: TrackingMode;
   ready: boolean;
   active: boolean;
   evidence?: 'extended' | 'retracted';
   since: number;
+  crossingSince?: number;
 }
 type ResetReason = 'camera-start' | 'manual';
 type InterruptReason = 'stale' | 'paused' | 'invalid-timestamp' | 'torso-confidence' | 'torso-geometry' | 'direction-change' | 'lateral-jump' | 'standing-reference';
@@ -220,7 +230,24 @@ export class LegExtensionDetector {
     this.lastCenter = center;
     const motion = perSide(side => {
       this.acquireThighReference(side, natural[side], timestamp, gap);
-      if (full) return full.valid ? fullMotion(side === 'left' ? full.leftOut : full.rightOut) : undefined;
+      const state = this.kick[side];
+      // The moving foot can briefly match an already spread support foot.
+      // Keep a resting leg armed through that crossing without generating a kick.
+      if (full?.crossing && state.ready && state.mode === 'full'
+        && this.filtered[`${side}LegExtensionAmount`] <= BERRY_CONFIG.retractThreshold
+        && (state.crossingSince !== undefined || this.kick[opposite(side)].active)) {
+        state.crossingSince ??= timestamp;
+        if (timestamp - state.crossingSince < C.maximumGapMs) {
+          return { mode: 'full' as const, amount: 0, extended: false, retracted: false };
+        }
+      }
+      state.crossingSince = undefined;
+      if (full) {
+        if (!full.valid || (full.kickingSide && full.kickingSide !== side)) return undefined;
+        const leg = fullMotion(side === 'left' ? full.leftOut : full.rightOut);
+        if (full.kickingSide) leg.confirm = true;
+        return leg;
+      }
       if (ankles[side]) {
         const leg = single[side];
         return kickStance && leg?.valid ? fullMotion(leg.outward) : undefined;
@@ -252,6 +279,9 @@ export class LegExtensionDetector {
     const alpha = 1 - Math.exp(-dt / C.smoothingMs);
     const left = this.updateKick('left', motion.left, this.filtered.leftLegExtensionAmount, alpha, timestamp, gap, acquiring);
     const right = this.updateKick('right', motion.right, this.filtered.rightLegExtensionAmount, alpha, timestamp, gap, acquiring);
+    // A rejected stance disarms scoring, but visible knees do not start the loss timer.
+    if (knees.left && !motion.left) left.tracking.mode = 'partial';
+    if (knees.right && !motion.right) right.tracking.mode = 'partial';
     this.filtered = {
       leftLegExtensionAmount: left.amount,
       rightLegExtensionAmount: right.amount,
@@ -269,8 +299,11 @@ export class LegExtensionDetector {
     const state = this.kick[side];
     const mode = motion?.mode ?? 'lost';
     if (state.mode !== mode) {
+      // A fresh outward thigh motion may start exactly as a previously resting ankle leaves frame.
+      const freshKick = state.mode === 'full' && mode === 'partial' && state.ready
+        && previous <= BERRY_CONFIG.retractThreshold && !!motion?.extended && gap <= 150;
       state.mode = mode;
-      state.ready = acquiring && !!motion?.retracted;
+      state.ready = freshKick || (acquiring && !!motion?.retracted);
       state.active = previous > .15 && !!motion?.extended;
       state.evidence = undefined;
     }
@@ -286,7 +319,9 @@ export class LegExtensionDetector {
       state.active = false;
     }
     if (evidence === 'extended' && timestamp - state.since >= C.thighHoldMs) state.active = true;
-    const target = motion.mode === 'full' ? motion.amount : state.active ? Math.max(.18, motion.amount) : 0;
+    let target = motion.amount;
+    if (motion.mode === 'partial') target = state.active ? Math.max(.18, motion.amount) : 0;
+    else if (motion.confirm && !state.active) target = 0;
     const amount = previous + (target - previous) * alpha;
     return { amount, tracking: { mode, reliable: state.ready } };
   }
@@ -388,16 +423,31 @@ function measureLegs(lh: Point, rh: Point, lk: Point, rk: Point, la: Point, ra: 
   const leftKneeOut = direction * (lk.x - lh.x) / scale;
   const rightKneeOut = -direction * (rk.x - rh.x) / scale;
 
-  // The kick gate keeps the original support-leg checks independent of lateral tracking.
-  const valid = scale >= .06 && Math.abs(hipWidth) / scale >= .08 && Math.abs(shoulderWidth) / scale >= .12
+  // A lifted foot or a planted support foot can break the paired stance test.
+  // Only accept one clearly leading knee and ankle, with sustained outward motion.
+  const heightGap = Math.abs(la.y - ra.y) / scale;
+  const spread = Math.min(leftOut, rightOut) >= qualifyingFullOffset;
+  const raised = heightGap > .28;
+  const needsConfirmation = raised || spread;
+  const leftLeads = leftOut > rightOut;
+  const leadingKnee = leftLeads ? leftKneeOut : rightKneeOut;
+  const supportKnee = leftLeads ? rightKneeOut : leftKneeOut;
+  const clearKick = Math.max(leftOut, rightOut) >= qualifyingFullOffset
+    && Math.min(leftOut, rightOut) <= C.supportSpreadLimit
+    && Math.abs(leftOut - rightOut) >= C.minimumKickLead
+    && leadingKnee >= .05 && leadingKnee > supportKnee
+    && (!raised || (leftLeads ? la.y < ra.y : ra.y < la.y));
+  const kickingSide = needsConfirmation ? (leftLeads ? 'left' : 'right') : undefined;
+  const geometry = scale >= .06 && Math.abs(hipWidth) / scale >= .08 && Math.abs(shoulderWidth) / scale >= .12
     && lean <= C.maximumLeanDegrees && Math.abs(lh.y - rh.y) / scale <= .15
-    && Math.abs(la.y - ra.y) / scale <= .28 && Math.min(la.y - lh.y, ra.y - rh.y) / scale >= .55
+    && heightGap <= C.raisedAnkleLimit && Math.min(la.y - lh.y, ra.y - rh.y) / scale >= .55
     && Math.min(leftLength, rightLength) / Math.max(leftLength, rightLength) >= .65
     && leftOut >= -.15 && rightOut >= -.15
-    && Math.min(leftOut, rightOut) < qualifyingFullOffset
     && (leftOut <= .12 || (leftKneeOut >= -.05 && leftKneeOut <= leftOut + .12))
     && (rightOut <= .12 || (rightKneeOut >= -.05 && rightKneeOut <= rightOut + .12));
+  const valid = geometry && (!needsConfirmation || clearKick);
+  const crossing = geometry && spread && !raised && !clearKick && Math.min(leftOut, rightOut) <= C.supportSpreadLimit;
   const standing = valid && Math.max(Math.abs(leftOut), Math.abs(rightOut)) <= C.fullStandingOffset
     && (calculateAngle(lh, lk, la) ?? 0) >= 155 && (calculateAngle(rh, rk, ra) ?? 0) >= 155;
-  return { scale, leftOut, rightOut, valid, standing };
+  return { scale, leftOut, rightOut, valid, standing, kickingSide, crossing };
 }
