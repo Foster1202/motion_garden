@@ -14,7 +14,7 @@ import { GameIntroLayout } from '../ui/GameIntroLayout';
 import '../apple/appleHarvest.css';
 
 type ScenePhase = 'loading' | 'intro' | 'camera-starting' | 'camera-ready' | 'playing' | 'paused'
-  | 'art-error' | 'result';
+  | 'disconnected' | 'art-error' | 'result';
 
 const PROMPT_DELAY = { move: 5500, raise: 850, lower: 1600, returnBasket: 450, drop: 850, nextRound: 4000 };
 type ApplePrompt = keyof typeof PROMPT_DELAY;
@@ -87,7 +87,7 @@ export class AppleHarvestScene extends Phaser.Scene {
     this.ui.root.classList.add('apple-harvest-ui', 'orchard-intro');
     this.audio = new AudioManager('apple');
     playSceneBgm(this.audio, 'orchard-waltz');
-    this.source = new AppleHarvestInput(() => this.togglePause(), message => this.cameraFailed(message));
+    this.source = new AppleHarvestInput(() => this.togglePause(), (message, disconnected) => this.cameraFailed(message, disconnected));
     this.view = new AppleOrchardView(this, () => this.artFailed());
     this.renderHud();
     this.tracking = new OrchardTracking(this.ui.root, this.audio, () => void this.startCamera(), () => this.home());
@@ -179,11 +179,23 @@ export class AppleHarvestScene extends Phaser.Scene {
     footer.hidden = false;
   }
 
-  private cameraFailed(message: string) {
+  private cameraFailed(message: string, disconnected: boolean) {
     if (this.dead || this.phase === 'result' || this.phase === 'art-error') return;
     this.tracking.reset();
     this.audio.stopVoice('calibrationStanding');
     this.trackingBadge.title = message;
+    if (disconnected) {
+      this.freeze();
+      this.setPhase('disconnected');
+      this.ui.cameraDisconnected(() => {
+        this.resume();
+        void this.startCamera();
+      }, () => {
+        this.clockStarted = true;
+        this.resume();
+      }, () => this.home());
+      return;
+    }
     if (this.phase === 'paused') return;
     tryVoiceCue(this.audio, 'cameraFailed', { interrupt: true });
     this.clockStarted = true;

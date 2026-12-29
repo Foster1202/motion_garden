@@ -47,7 +47,7 @@ export class BerryKickScene extends Phaser.Scene {
   private debug!: Phaser.GameObjects.Graphics;
   private shadow!: Phaser.GameObjects.Image;
   private request?: AbortController;
-  private phase: 'intro' | 'opening' | 'standing' | 'playing' | 'ended' = 'intro';
+  private phase: 'intro' | 'opening' | 'standing' | 'playing' | 'disconnected' | 'ended' = 'intro';
   private tracking!: OrchardTracking;
   private get active() { return this.phase === 'playing'; }
   private get canPause() { return this.active || this.phase === 'opening' || this.phase === 'standing'; }
@@ -119,7 +119,7 @@ export class BerryKickScene extends Phaser.Scene {
       this.trackingHud.hidden = true;
       this.ui.root.append(this.trackingHud);
     }
-    this.inputSource = new BerryKickInput(() => this.togglePause(), message => this.cameraFailed(message));
+    this.inputSource = new BerryKickInput(() => this.togglePause(), (message, disconnected) => this.cameraFailed(message, disconnected));
     this.tracking = new OrchardTracking(this.ui.root, this.audio, () => void this.startCamera(), () => this.home());
     window.addEventListener('blur', this.onBlur); document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.cleanup());
@@ -176,7 +176,7 @@ export class BerryKickScene extends Phaser.Scene {
     this.phase = 'standing';
     this.ui.text('[data-berry-hint]', this.cameraTrackingHint());
   }
-  private cameraFailed(message: string) {
+  private cameraFailed(message: string, disconnected: boolean) {
     if (this.dead || this.failed || this.completeShown) return;
     this.tracking.reset();
     this.resetHints();
@@ -185,6 +185,18 @@ export class BerryKickScene extends Phaser.Scene {
       this.trackingStatus.dataset.trackingMode = 'unavailable';
       this.trackingStatus.title = message;
       this.trackingStatus.textContent = CAMERA_STATUS.unavailable;
+    }
+    if (disconnected) {
+      this.freeze();
+      this.phase = 'disconnected';
+      this.ui.cameraDisconnected(() => {
+        this.unfreeze();
+        void this.startCamera();
+      }, () => {
+        this.unfreeze();
+        this.begin();
+      }, () => this.home());
+      return;
     }
     if (this.paused) return;
     tryVoiceCue(this.audio, 'cameraFailed', { interrupt: true });
@@ -271,11 +283,7 @@ export class BerryKickScene extends Phaser.Scene {
   private togglePause() { if (!this.canPause || this.failed || this.completeShown) return; if (this.paused) this.resume(); else this.pause('user'); }
   private pause(reason: 'user' | 'finish' | 'blur' = 'blur') {
     if (this.paused || !this.canPause || this.round.complete) return;
-    this.paused = this.round.paused = true; this.inputSource.pause();
-    this.tracking.hide();
-    this.resetHints();
-    this.updateTrackingDiagnostics(true);
-    this.audio.pause();
+    this.freeze();
     const audio = this.audio;
     const restRequest = ++this.restVoiceRequest;
     if (reason === 'user' && !tryVoiceCue(audio, 'rest', { allowWhilePaused: true })) {
@@ -302,12 +310,23 @@ export class BerryKickScene extends Phaser.Scene {
       this.ui.on('home', () => this.home());
     }
   }
-  private resume() {
-    if (!this.canPause || this.dead || document.hidden) return;
+  private freeze() {
+    this.paused = this.round.paused = true;
+    this.inputSource.pause();
+    this.tracking.hide();
+    this.resetHints();
+    this.updateTrackingDiagnostics(true);
+    this.audio.pause();
+  }
+  private unfreeze() {
     ++this.restVoiceRequest;
     this.audio.stopVoice('rest');
     this.ui.closeModal(); this.paused = this.round.paused = false; this.skipNextDelta = true; this.inputSource.resume();
     this.audio.resume();
+  }
+  private resume() {
+    if (!this.canPause || this.dead || document.hidden) return;
+    this.unfreeze();
     if (this.active && !this.tracking.frozen) tryVoiceCue(this.audio, 'resume');
   }
   private home() { this.scene.start('Menu'); }
@@ -403,7 +422,7 @@ export class BerryKickScene extends Phaser.Scene {
       if (seconds === 10) tryVoiceCue(this.audio, 'tenSeconds', { interrupt: true });
     }
     const feedback = this.feedback && this.round.animationMs < this.feedback.until ? this.feedback.kind : undefined;
-    const near = Math.abs(this.view.rootX - C.tree[this.round.target]) <= C.gentleReach;
+    const near = Math.abs(this.view.rootX - C.tree[this.round.target]) <= this.view.gentleReach;
     if (sample.reliable && !missingLeg) {
       const extended = Math.max(sample.leftLegExtensionAmount, sample.rightLegExtensionAmount) >= C.extensionThreshold;
       this.updateVoiceHints(deltaMs, near, extended);

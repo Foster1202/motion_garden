@@ -53,6 +53,20 @@ export class Overlay {
       this.intro.startVideo();
     }
   }
+  cameraDisconnected(retry: () => void, manual: () => void, home: () => void) {
+    this.dialog(`<h2 id="dialog-title">鏡頭連線中斷</h2>
+      <p>遊戲已暫停，今次進度會保留。</p>
+      <div class="dialog-actions">
+        <button class="button primary" data-action="camera-retry">重新開啟鏡頭</button>
+        <button class="button secondary" data-action="manual">用按鍵繼續</button>
+        <button class="button quiet" data-action="home">返回主頁</button>
+      </div>`);
+    this.modal!.classList.add('pause-dialog');
+    this.on('camera-retry', retry);
+    this.on('manual', manual);
+    this.on('home', home);
+    this.focus('camera-retry');
+  }
   pauseDialog(message: string, resume: () => void, cameraControls = '') {
     this.dialog(`<h2 id="dialog-title">休息一陣先</h2><p>${message}</p>
       <div class="dialog-actions">

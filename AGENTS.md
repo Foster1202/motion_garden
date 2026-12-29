@@ -1,6 +1,6 @@
 # Motion Garden — agent handoff and working agreement
 
-Updated 2026-12-28. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
+Updated 2026-12-29. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
 
 ## Mandatory workflow
 
@@ -67,7 +67,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 
 ## Current implemented state
 
-- Android 0.2.3 prioritizes a single-frame Pose Worker with the same Lite CPU model, resolution/confidence and stale guards, falling back to the main thread on failure. Standard 3D keeps full size/AA at about 30 draws/sec; direct Three-to-Phaser uploads and native raw previews remove copies. Low-FPS animation elapsed time is preserved through 250ms, longer stalls remain bounded. Carrot tracking waits keep BGM continuous while canceling transient cues; explicit pause/hidden still pause audio. The identical signed APK is published in the dedicated [android-v0.2.3 release](https://github.com/Foster1202/motion_garden/releases/tag/android-v0.2.3), with README Android links pinned there; shared latest/Mac remains v0.2.2. See [Android performance](docs/android-performance.md).
+- Android 0.2.3 prioritizes a single-frame Pose Worker with the same Lite CPU model, resolution/confidence and stale guards, falling back to the main thread on failure. Standard 3D keeps full size/AA at about 30 draws/sec; direct Three-to-Phaser uploads and native raw previews remove copies. Low-FPS animation elapsed time is preserved through 250ms, longer stalls remain bounded. Carrot tracking waits keep BGM continuous while canceling transient cues; explicit pause/hidden still pause audio. Manual resume restores audio even while waiting for tracking. The identical signed APK is published in the dedicated [android-v0.2.3 release](https://github.com/Foster1202/motion_garden/releases/tag/android-v0.2.3), with README Android links pinned there; shared latest/Mac remains v0.2.2. See [Android performance](docs/android-performance.md).
 
 - One Vite/TypeScript core in `src/` and one runtime asset source in `public/` serve Web, Electron and Capacitor. `src/platform/` supplies camera, paths, fullscreen and lifecycle ports; native pause is normalized to the existing game pause events. `npm run build` writes only `dist/web/` with Cloudflare metadata; `npm run build:app` writes only `dist/app/`, reused by both native shells. Native generated copies are ignored, not independent source trees. iOS/Windows extension points are documented but no installers for them are delivered. See `docs/cross-platform.md`.
 - Universal Mac DMG: `npm run desktop:installer` packages Apple Silicon + Intel from the shared app build. Original `desktop:mac` local arm64 output remains available. The secure `garden://game/` protocol, native menu/fullscreen and video-only camera policy remain. Local Universal installer/native virtual-camera QA passed; physical camera/TCC and Intel hardware remain unverified. With no Apple credentials the package is ad-hoc signed/unnotarized; complete Secrets enable mandatory Developer ID/notarization checks. See `docs/mac-app.md`.
@@ -88,7 +88,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 - Standard Berry character, Apple orchard and Rabbit Home scenery render at their full logical display dimensions; their existing low-performance sampling is retained. Apple's shortened, wider illustrated crowns contain the fruit and meet raised paws without bare downward branch overlays. Rabbit Home walks facing away, turns forward for seated rest and faces forward at arrival; the Sprite fallback follows the same facing states.
 
 - All four games open the camera on Start and wait for a standing reference and 3-2-1 countdown for motion input. Keyboard and native touch work immediately in the same round, including during camera startup and failure. Results release camera tracks, inference and preview before replay. Rabbit Home selects either bridge lane with one sustained body shift or one arrow press.
-- Berry and Apple allow 1.5 seconds of missing essential tracking before freezing game time and effects. Camera sampling continues. Three seconds of uninterrupted recovery resume the same round. At 10 seconds players may reopen the camera or go Home. Berry loading is silent about tracking loss and camera errors leave controls available. Apple ends standing narration on reference acquisition.
+- Berry and Apple allow 1.5 seconds of missing essential tracking before freezing game time and effects. Camera sampling continues. Three seconds of uninterrupted recovery resume the same round. At 10 seconds players may reopen the camera or go Home. Initial startup failures allow immediate keys. Losing an established stream pauses both orchards until retry, manual continuation or Home. Retry keeps earned progress and clears incomplete actions. Berry cues use projected paw reach at the selected rabbit scale. Apple ends standing narration on reference acquisition.
 
 - Shared Overlay binds and focuses actions within the current dialog, replaces duplicate handlers and closes earlier dialogs. Berry intro, pause, fallback and completion Home buttons use their own dialog bindings.
 - Vite + TypeScript + Phaser 3, 1600×900 logical world with FIT scaling. Traditional Hong Kong Chinese UI.
@@ -143,6 +143,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-29 — 2026-12-29-orchard-recovery — Camera interruptions, kick guidance and audio
+- Owner / agent: Codex lead with Berry reach and Carrot audio helpers.
+- Branch / base: work / 8b9b602. Pre-edit git pull --ff-only origin main PASS.
+- Request / scope: Fix the four priority issues only. Preserve scoring rules and first-open keyboard fallback.
+- Changes: AppleHarvestInput, BerryKickInput, OrchardControls, Overlay and orchard scenes freeze play on disconnect, cancel incomplete actions and offer retry, manual or Home. BerryRabbitView and berryConfig measure paw reach. CarrotPullScene restores audio on resume. Updated README, Berry docs, two unit suites and three browser scripts.
+- Validation: PASS npm run typecheck, npm test (561/561), npm run build, git diff --check and node --check on all three QA scripts. PASS targeted qa-carrot-game.mjs (QA_AUDIO_ONLY=1), qa-apple-harvest.mjs and qa-berry-camera.mjs (QA_DISCONNECT_ONLY=1). Inspected both recovery dialogs. Temporary Playwright launch adaptations used Chromium 156, 800×450, QA_LOW_PERFORMANCE=1, Phaser Canvas with Three WebGL2, virtual video and synthetic landmarks on local Vite app mode with hot reload disabled.
+- Risks / blockers: Earlier hot reload and slow software rendering disrupted isolated runs. Final serial checks passed. Human motion, physical devices and normal GPU performance NOT RUN.
+- Next action: Obtain explicit user approval before pushing to origin/work.
+- Delivery: Local commit only. Automatic approval review rejected git push -u origin work because uploading code and creating the remote GitHub branch were not explicitly authorized.
 
 ### 2026-12-28 — 2026-12-28-carrot-silent-tracking — Keep Carrot guidance visible during tracking switches
 - Owner / agent: Codex.

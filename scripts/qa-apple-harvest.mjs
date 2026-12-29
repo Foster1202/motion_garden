@@ -568,6 +568,65 @@ const cameraMove = async (shift, condition) => {
   return snapshot();
 };
 
+async function disconnectRun() {
+  await fixture({ hideLeft: false, hideRight: false, left: false, right: false, shift: 0, raisedWristY: .346 });
+  await enter();
+  await seedLeft();
+  await dialogAction('camera').click();
+  await until(value => value.active && value.input.hasReference);
+  await cameraMove(.12, x => x < -.5);
+  await until(value => value.gestures.left === 'READY');
+  await fixture({ left: true });
+  await until(value => value.state === 'PICKING');
+  const disconnect = async () => {
+    await page.evaluate(() => window.__appleCameraStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')));
+    const frozen = await until(value => value.phase === 'disconnected' && value.paused);
+    await page.keyboard.press('Escape');
+    await page.waitForTimeout(400);
+    assert.equal((await snapshot()).elapsedMs, frozen.elapsedMs);
+    assert.equal((await cameraResources()).videoCount, 0);
+    assert.deepEqual((await cameraResources()).tracks.at(-1), ['ended']);
+    return frozen;
+  };
+  const stopped = await disconnect();
+  assert.equal(stopped.gestures.left, 'NEUTRAL');
+  await capture('apple-disconnected');
+  await dialogAction('manual').click();
+  await until(value => value.elapsedMs > stopped.elapsedMs + 250);
+  assert.equal((await snapshot()).carrying, null);
+  await holdAndRelease('q');
+  await until(heldFruit);
+  check('Disconnect during pickup cancels the camera gesture. Manual input needs a fresh raise and release');
+  await action('home').click();
+
+  await fixture({ left: false, shift: 0 });
+  await enter();
+  await seedLeft();
+  await dialogAction('camera').click();
+  await until(value => value.active && value.input.hasReference);
+  await cameraMove(.12, x => x < -.5);
+  await until(value => value.gestures.left === 'READY');
+  await fixture({ left: true });
+  await until(value => value.state === 'PICKING');
+  await fixture({ left: false });
+  await until(heldFruit);
+  await cameraMove(0, x => Math.abs(x) < .1);
+  await until(value => value.gestures.left === 'READY');
+  await fixture({ left: true });
+  await until(value => value.gestures.left === 'RAISED');
+  const carrying = await disconnect();
+  await fixture({ left: false });
+  await dialogAction('camera-retry').click();
+  await until(value => value.input.hasReference);
+  assert.equal((await snapshot()).elapsedMs, carrying.elapsedMs);
+  const restored = await until(value => value.active && value.elapsedMs > carrying.elapsedMs + 250);
+  assert.deepEqual(restored.carrying, carrying.carrying);
+  assert.equal(restored.depositing, false);
+  assert.equal(restored.score, 0);
+  await action('home').click();
+  check('Camera retry preserves the held apple and clock without completing the basket gesture');
+}
+
 async function cameraRun() {
   const context = await openPage();
   await installCameraFixture();
@@ -763,17 +822,7 @@ async function cameraRun() {
   assert.equal(released.closed, 3);
   assert.deepEqual(released.tracks, [['ended'], ['ended'], ['ended']]);
   assert.equal(released.videoCount, 0);
-  await enter();
-  await dialogAction('camera').click();
-  await until(value => value.active && value.input.hasReference);
-  await page.evaluate(() => window.__appleCameraStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')));
-  await until(value => value.active && value.mode === 'keyboard');
-  assert.equal(await dialog().count(), 0);
-  assert.equal((await cameraResources()).videoCount, 0);
-  assert.deepEqual((await cameraResources()).tracks.at(-1), ['ended']);
-  await moveTo('left');
-  check('A camera track ending releases its stream and leaves keyboard input usable without another dialog');
-  await action('home').click();
+  await disconnectRun();
   await enter();
   await dialogAction('camera').click();
   await until(value => value.active && value.elapsedMs > 100);
@@ -823,8 +872,15 @@ async function cameraRun() {
 }
 
 try {
-  if (suite !== 'camera') await keyboardRun();
-  if (suite !== 'keyboard') await cameraRun();
+  if (process.env.QA_DISCONNECT_ONLY === '1') {
+    const context = await openPage();
+    await installCameraFixture();
+    await disconnectRun();
+    await context.close();
+  } else {
+    if (suite !== 'camera') await keyboardRun();
+    if (suite !== 'keyboard') await cameraRun();
+  }
   assert.equal(report.errors.length, 0, JSON.stringify(report.errors));
   report.status = 'PASS';
   check('Browser console and page have no app errors');

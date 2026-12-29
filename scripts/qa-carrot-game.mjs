@@ -252,6 +252,21 @@ async function pauseAndResume(label) {
   await waitSnapshot(value => !value.paused && value.input.ready && !value.input.suspended);
   check(`Pause preserves ${label} and resumes its original state`);
 }
+async function pauseDuringTrackingLoss() {
+  await fixture({ lost: true });
+  const lost = await waitSnapshot(value => value.trackingSuspended && value.audio.active.bgm > 0);
+  await page.locator('[data-action=pause]').click();
+  assert.equal((await snapshot()).audio.paused, true);
+  await page.locator('[data-action=resume]').click();
+  const resumed = await waitSnapshot(value => !value.paused && value.trackingSuspended);
+  assert.equal(resumed.audio.paused, false);
+  await waitSnapshot(value => value.audio.active.bgm > 0);
+  assert.equal((await snapshot()).remainingMs, lost.remainingMs);
+  await fixture({ lost: false });
+  const recovered = await waitSnapshot(value => !value.trackingSuspended && value.remainingMs < lost.remainingMs);
+  assert.equal(recovered.audio.paused, false);
+  check('Resume restores music during tracking loss and timer only after recovery');
+}
 async function lossAndRecovery(label) {
   await fixture({ lost: true });
   await waitSnapshot(value => value.input.suspended);
@@ -1047,7 +1062,15 @@ async function harvestFeedback(renderer, count) {
 }
 
 try {
-  if (process.env.QA_FEEDBACK === '1') {
+  if (process.env.QA_AUDIO_ONLY === '1') {
+    assert.equal(production, false);
+    await enter();
+    await installFixture();
+    await page.locator('[data-input-action=camera]').click();
+    await fixture({ lost: false, knee: 170 });
+    await waitSnapshot(value => value.clockStarted && !value.trackingSuspended);
+    await pauseDuringTrackingLoss();
+  } else if (process.env.QA_FEEDBACK === '1') {
     assert.equal(production, false);
     await harvestFeedback('keyboard', 10);
     await harvestFeedback('camera', 3);
@@ -1107,6 +1130,7 @@ try {
     await capture('01-ready');
     await page.locator('.carrot-game-debug').evaluate(details => { details.open = false; });
     check('Default thresholds and standing reference enable READY', profile);
+    await pauseDuringTrackingLoss();
 
     const planted = await visualFacts();
     const environment = (await snapshot()).rabbit3d.environment;

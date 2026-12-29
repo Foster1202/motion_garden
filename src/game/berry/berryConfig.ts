@@ -1,9 +1,11 @@
+import type { Rabbit3D } from '../3d/Rabbit3D';
+import type { RabbitFootTracker } from '../3d/RabbitFootTracker';
+
 export type BerrySide = 'left' | 'right';
 export const BERRY_CONFIG = {
   durationOptions: [60, 90, 120], defaultDurationSeconds: 120, berriesPerHit: 3,
   maxTargetStreak: 3,
   cooldownMs: 1000, retractThreshold: 0.15, extensionThreshold: 0.32,
-  gentleReach: 73,
   rootTravel: 290, rootSpeed: 250, feetY: 730,
   tree: { left: 440, right: 1160, y: 735, width: 380, height: 470 },
 } as const;
@@ -13,6 +15,30 @@ export function treeTrunkZone(side: BerrySide): TreeTrunkHitZone {
   const width = BERRY_CONFIG.tree.width * .13;
   const height = BERRY_CONFIG.tree.height * .55;
   return { x: BERRY_CONFIG.tree[side] - width / 2, y: BERRY_CONFIG.tree.y - height, width, height };
+}
+// Measure once with the mirrored rabbit at rest, before the first draw.
+export function measureBerryReach(rabbit: Rabbit3D, tracker: RabbitFootTracker) {
+  const center = tracker.viewport.width / 2;
+  const halfWidth = treeTrunkZone('left').width / 2;
+  const rest = tracker.sample().left.x;
+  tracker.samplePaws(); // Select the outer vertices in the neutral pose.
+  const extend = (amount: number) => {
+    rabbit.rig.setLegExtension('left', amount);
+    rabbit.rig.setLegExtension('right', amount);
+    rabbit.rig.update(10);
+    const paws = tracker.samplePaws();
+    return [center - paws.left.x, paws.right.x - center];
+  };
+  const gentle = Math.min(...extend(BERRY_CONFIG.extensionThreshold));
+  const full = Math.max(...extend(1));
+  const extended = tracker.sample().left.x;
+  rabbit.rig.resetPose(true);
+
+  // Leave one pixel for smoothing at each edge of the trunk.
+  const gentleReach = Math.floor(gentle + halfWidth - 1);
+  const originalGap = BERRY_CONFIG.tree.width * .045 + (center - rest) + (rest - extended) * .5;
+  const maxTravel = center - BERRY_CONFIG.tree.left - Math.max(originalGap, full - halfWidth + 1);
+  return { gentleReach, maxTravel };
 }
 export function footInTrunk(foot: FootPoint, zone: TreeTrunkHitZone): boolean {
   return foot.visible && Number.isFinite(foot.x) && Number.isFinite(foot.y)

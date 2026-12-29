@@ -25,12 +25,13 @@ export class BerryKickInput {
   private preview?: PersonOnlyRenderer;
   private previewCanvas?: HTMLCanvasElement;
   private generation = 0;
+  private connectedOnce = false;
   private paused = false;
   private destroyed = false;
   private lastFrame?: number;
   private stale = true;
   private poseFps = 0;
-  constructor(onPause: () => void, private readonly onError: (message: string) => void) {
+  constructor(onPause: () => void, private readonly onError: (message: string, disconnected: boolean) => void) {
     this.controls = new OrchardControls(onPause);
   }
 
@@ -44,7 +45,7 @@ export class BerryKickInput {
       ++this.generation;
       this.releaseCamera();
       this.sample = neutral();
-      this.onError(message);
+      this.onError(message, this.connectedOnce);
     };
     const { lowPerformanceMode } = settings;
     const outputSegmentationMasks = !lowPerformanceMode && settings.backgroundProcessing;
@@ -81,6 +82,8 @@ export class BerryKickInput {
       await estimator.initialize();
       if (generation !== this.generation || this.destroyed) return;
       await estimator.start(video);
+      if (generation !== this.generation || this.destroyed) return;
+      this.connectedOnce = true;
       if (this.paused) estimator.pause();
     } catch (error) {
       if (generation !== this.generation || this.destroyed) return;

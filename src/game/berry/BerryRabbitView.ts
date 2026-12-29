@@ -5,7 +5,7 @@ import { MathUtils, AmbientLight, DirectionalLight, HemisphereLight, NeutralTone
 import { Rabbit3D } from '../3d/Rabbit3D';
 import { OrchardStride } from '../3d/OrchardStride';
 import { RabbitFootTracker } from '../3d/RabbitFootTracker';
-import { BERRY_CONFIG as C, type BerrySide } from './berryConfig';
+import { BERRY_CONFIG as C, measureBerryReach, type BerrySide } from './berryConfig';
 import { getThreeRenderSize, LowPerformanceDrawGate } from '../3d/threeRenderQuality';
 import { getGameSettings } from '../settings/gameSettings';
 import { recordThreeFrame } from '../performance/performanceMetrics';
@@ -17,6 +17,7 @@ export class BerryRabbitView {
   readonly renderer: WebGLRenderer;
   readonly tracker: RabbitFootTracker;
   readonly maxTravel: number;
+  readonly gentleReach: number;
   rootX = 800;
   targetRootX: number | null = null;
   fps = 0;
@@ -50,13 +51,9 @@ export class BerryRabbitView {
     this.world.add(rabbit.pivot, new AmbientLight(0xfffaf2, .5), new HemisphereLight(0xf6fbff, 0xd7d5b3, 1.7));
     const light = new DirectionalLight(0xffe9cc, 2.4); light.position.set(-3, 5, 7); this.world.add(light);
     this.tracker = new RabbitFootTracker(rabbit, this.camera, { x: 0, y: 0, width: 1600, height: 900 });
-    const rest = this.tracker.sample().left.x;
-    this.tracker.samplePaws();
-    rabbit.rig.setLegExtension('left', 1); rabbit.rig.update(10);
-    const extended = this.tracker.sample().left.x;
-    rabbit.rig.resetPose(true);
-    // Preserve the existing movement span independently of the paw contact point.
-    this.maxTravel = 800 - (C.tree.left + C.tree.width * .045 + (800 - rest) + (rest - extended) * .5);
+    const reach = measureBerryReach(rabbit, this.tracker);
+    this.maxTravel = reach.maxTravel;
+    this.gentleReach = reach.gentleReach;
     this.texture = new ThreeTextureBridge(scene, this.key, this.renderer.domElement);
     this.image = scene.add.image(0, 0, this.key).setOrigin(0).setDisplaySize(1600, 900).setDepth(5);
     this.lost = event => { event.preventDefault(); failure(); };

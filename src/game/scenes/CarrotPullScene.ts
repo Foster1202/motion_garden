@@ -243,10 +243,8 @@ export class CarrotPullScene extends Phaser.Scene {
     this.ui.closeModal();
     this.paused = false;
     this.instructionVoicePending = true;
-    if (!this.trackingSuspended) {
-      this.audio.resume();
-      if (this.voiceInputMode) tryVoiceCue(this.audio, 'resume');
-    }
+    this.audio.resume();
+    if (!this.trackingSuspended && this.voiceInputMode) tryVoiceCue(this.audio, 'resume');
     resumeTweenClock(this.tweens);
     this.scene.resume();
     this.rabbit3d?.resume();

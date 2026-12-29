@@ -5,10 +5,10 @@ import { OrthographicCamera, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Rabbit3D } from '../src/game/3d/Rabbit3D';
 import { RabbitFootTracker, projectToLogical } from '../src/game/3d/RabbitFootTracker';
-import { BERRY_CONFIG, footInTrunk, treeTrunkZone } from '../src/game/berry/berryConfig';
+import { BERRY_CONFIG, footInTrunk, measureBerryReach, treeTrunkZone } from '../src/game/berry/berryConfig';
 
-async function fixture() {
-  const bytes = readFileSync(new URL('../model/dist/rabbit3d/rabbit_realtime.glb', import.meta.url));
+async function fixture(model = 'rabbit_realtime') {
+  const bytes = readFileSync(new URL(`../public/assets/rabbit3d/${model}.glb`, import.meta.url));
   const gltf = await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, '');
   return new Rabbit3D(gltf.scene);
 }
@@ -86,7 +86,7 @@ test('a small rendered paw extension reaches the expanded trunk while the ankle 
   const tracker = new RabbitFootTracker(rabbit, cam, viewport);
   for (const side of ['left', 'right'] as const) {
     const sign = side === 'left' ? -1 : 1;
-    const distance = Math.abs(BERRY_CONFIG.tree[side] - viewport.width / 2) - BERRY_CONFIG.gentleReach;
+    const distance = Math.abs(BERRY_CONFIG.tree[side] - viewport.width / 2) - 73;
     rabbit.pivot.position.x = sign * distance / pixels;
     const zone = treeTrunkZone(side);
     assert.equal(footInTrunk(tracker.samplePaws()[side], zone), false);
@@ -97,6 +97,35 @@ test('a small rendered paw extension reaches the expanded trunk while the ankle 
     assert.ok(Math.abs(paw.x - BERRY_CONFIG.tree[side]) > 17.1, 'The paw remains outside the previous width');
     assert.equal(footInTrunk(paw, zone), true);
     rabbit.rig.resetPose(true);
+  }
+  rabbit.dispose();
+});
+
+test('production Berry paws reach both trunks from the kick prompt through the movement limit', async () => {
+  const rabbit = await fixture('rabbit_berry_rounded');
+  rabbit.pivot.scale.x = -1;
+  for (const scale of [.5, .75, 1, 1.25, 1.5]) {
+    const p = rabbit.pixelsPerUnit * scale;
+    const cam = new OrthographicCamera(-800 / p, 800 / p, 730 / p, -170 / p, .1, 50);
+    cam.position.z = 12;
+    rabbit.pivot.position.x = 0;
+    const tracker = new RabbitFootTracker(rabbit, cam, viewport);
+    const { gentleReach, maxTravel } = measureBerryReach(rabbit, tracker);
+    const promptTravel = 800 - BERRY_CONFIG.tree.left - gentleReach;
+    assert.ok(promptTravel < maxTravel);
+    if (scale === 1) assert.equal(gentleReach, 73);
+    for (const side of ['left', 'right'] as const) {
+      for (const travel of [promptTravel, maxTravel]) {
+        rabbit.pivot.position.x = (side === 'left' ? -travel : travel) / p;
+        for (const amount of [BERRY_CONFIG.extensionThreshold, 1]) {
+          rabbit.rig.setLegExtension(side, amount);
+          rabbit.rig.update(10);
+          assert.ok(footInTrunk(tracker.samplePaws()[side], treeTrunkZone(side)),
+            `scale=${scale} side=${side} travel=${travel} extension=${amount}`);
+          rabbit.rig.resetPose(true);
+        }
+      }
+    }
   }
   rabbit.dispose();
 });

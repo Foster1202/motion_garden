@@ -283,3 +283,25 @@ test('easy mode keeps the same strict landing deadline as manual deposit', () =>
   assert.equal(round.complete, true);
   assert.equal(round.score, 0);
 });
+
+test('disconnect pause cancels raised hands at the tree and basket but keeps the carried fruit', () => {
+  const round = new AppleHarvestRound(120, () => 0);
+  for (const zone of ['left', 'basket'] as const) {
+    const low = asInput(x(zone));
+    hold(round, low);
+    hold(round, { ...low, left: 1 });
+    assert.equal(round.snapshot().gestures.left, 'RAISED');
+    const time = round.elapsedMs;
+    const carried = round.carrying;
+    round.paused = true;
+    round.update(3000, low);
+    assert.equal(round.elapsedMs, time);
+    round.paused = false;
+    assert.deepEqual(hold(round, low), []);
+    assert.equal(round.carrying, carried);
+    assert.equal(round.depositing, false);
+    assert.equal(gesture(round, zone)[0]?.kind, zone === 'left' ? 'picked' : 'depositing');
+  }
+  round.update(C.depositMs, lost);
+  assert.equal(round.score, 1);
+});

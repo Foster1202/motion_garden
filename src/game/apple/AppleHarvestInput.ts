@@ -39,6 +39,7 @@ export class AppleHarvestInput {
   private previousCenter?: number;
   private lastFrame?: number;
   private generation = 0;
+  private connectedOnce = false;
   private paused = false;
   private destroyed = false;
   private poseFps = 0;
@@ -46,7 +47,7 @@ export class AppleHarvestInput {
   private status: TrackingStatus = 'waiting-for-frames';
   private sample = unavailable();
 
-  constructor(onPause: () => void, private readonly onError: (message: string) => void) {
+  constructor(onPause: () => void, private readonly onError: (message: string, disconnected: boolean) => void) {
     this.controls = new OrchardControls(onPause);
   }
 
@@ -61,7 +62,7 @@ export class AppleHarvestInput {
       if (!isCurrent()) return;
       ++this.generation;
       this.releaseCamera();
-      this.onError(message);
+      this.onError(message, this.connectedOnce);
     };
     const { lowPerformanceMode } = settings;
     const outputSegmentationMasks = !lowPerformanceMode && settings.backgroundProcessing;
@@ -86,6 +87,7 @@ export class AppleHarvestInput {
       this.estimator = estimator;
       await estimator.start(video);
       if (!isCurrent()) return false;
+      this.connectedOnce = true;
       if (this.paused) estimator.pause();
       return true;
     } catch (error) {

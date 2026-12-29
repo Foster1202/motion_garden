@@ -56,6 +56,8 @@ export class OrchardControls {
   pause() {
     this.paused = true;
     this.keys.clear();
+    this.assisting = false;
+    this.cameraAnchor = undefined;
     this.actionUntil = 0;
   }
 

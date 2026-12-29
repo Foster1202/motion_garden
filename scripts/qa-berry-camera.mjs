@@ -5,6 +5,7 @@ import { chromium } from 'playwright';
 const url = process.env.QA_URL ?? 'http://127.0.0.1:5175/';
 const output = process.env.QA_OUTPUT ?? '/tmp/berry-camera-qa';
 const lowPerformanceMode = process.env.QA_LOW_PERFORMANCE === '1';
+const disconnectOnly = process.env.QA_DISCONNECT_ONLY === '1';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({ channel: 'chrome', headless: true,
   args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
@@ -66,7 +67,7 @@ const enter = async () => {
       }
       return contact;
     };
-  }, lowPerformanceMode);
+  }, lowPerformanceMode && !disconnectOnly);
 };
 async function installCameraFixture() {
   const debugUrl = new URL(url);
@@ -637,6 +638,10 @@ async function standardRun() {
   trackingTrace('mirrored 640x480 right', mirroredRight);
   trackingTrace('mirrored 640x480 near the frame edge', edge);
   check('A fresh 640×480 mirrored camera session starts with both ankles out of view and retains anatomical direction, travel and edge clamp');
+  await disconnectRun();
+}
+
+async function disconnectRun() {
   await fixture({ shift: .063 });
   await wait(s => s.rootX < 505 && s.armed.left);
   await page.keyboard.down('q');
@@ -649,10 +654,23 @@ async function standardRun() {
   await page.keyboard.up('q');
   check('Camera movement and a keyboard kick harvest once with the live camera still running');
   await page.evaluate(() => window.__berryStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')));
-  const ended = await wait(s => s.phase === 'playing' && s.mode === 'keyboard');
+  const ended = await wait(s => s.phase === 'disconnected' && s.paused);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  assert.equal((await snapshot()).clock, ended.clock);
   assert.equal(ended.score, 3);
   assert.equal(ended.target, assisted.target);
-  assert.equal(await page.locator('dialog[open]').count(), 0);
+  await page.screenshot({ path: `${output}/berry-disconnected.png` });
+  await fixture({ shift: 0 });
+  await page.locator('dialog [data-action=camera-retry]').click();
+  await wait(s => s.phase === 'standing');
+  assert.equal((await snapshot()).clock, ended.clock);
+  const restarted = await wait(s => s.active && s.clock > ended.clock);
+  assert.equal(restarted.score, ended.score);
+  assert.equal(restarted.target, ended.target);
+  await page.evaluate(() => window.__berryStats.streams.at(-1).getVideoTracks()[0].dispatchEvent(new Event('ended')));
+  await page.locator('dialog [data-action=manual]').click();
+  await wait(s => s.active && s.mode === 'keyboard' && s.armed.right);
   await page.keyboard.down('d'); await wait(s => s.rootX > 1095); await page.keyboard.up('d');
   await page.keyboard.down('e'); await wait(s => s.score === 6); await page.keyboard.up('e');
   assert.equal((await snapshot()).mode, 'keyboard');
@@ -664,12 +682,18 @@ async function standardRun() {
   }));
   assert.equal(resources.models, resources.closed); assert.ok(resources.tracks.every(state => state === 'ended'));
   assert.deepEqual(resources.textures, []); report.resources = resources;
-  check('An ended track preserves progress, keyboard control and target without a modal; all resources released');
+  check('Disconnect freezes the clock and preserves progress across camera retry and manual control; all resources released');
 }
 
 try {
   await installCameraFixture();
-  if (lowPerformanceMode) await lowPerformanceRun();
+  if (disconnectOnly) {
+    await fixture({ delay: 0 });
+    await enter();
+    await page.locator('[data-action=camera]').click();
+    await wait(s => s.armed.left);
+    await disconnectRun();
+  } else if (lowPerformanceMode) await lowPerformanceRun();
   else await standardRun();
   assert.deepEqual(report.errors, []); report.status = 'PASS';
 } catch (error) {
