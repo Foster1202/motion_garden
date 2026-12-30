@@ -226,7 +226,6 @@
 
 .home-cover-actions .home-cover-start:hover { background:linear-gradient(#5a964a,#2d6535); }
 .home-cover-actions .home-cover-settings:hover { background:linear-gradient(#fffcef,#f7e6bc); }
-.home-cover-actions .button:focus-visible { outline-color:#193d26; box-shadow:0 0 0 4px #fff8df; }
 
 .home-cover-speech {
   position:absolute;

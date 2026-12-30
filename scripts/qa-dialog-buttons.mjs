@@ -136,6 +136,15 @@ try {
   await carrotPlay();
   await complete('carrot');
   assert.equal(await page.locator('[data-carrot-time]').textContent(), '00:00');
+  for (const action of ['again', 'home']) {
+    if (action === 'home') await page.keyboard.press('Tab');
+    const focused = dialog().locator('button:focus-visible');
+    assert.equal(await focused.getAttribute('data-action'), action);
+    assert.equal(await focused.evaluate(el => getComputedStyle(el).outlineStyle), 'none');
+    assert.equal(await focused.evaluate(el => getComputedStyle(el).textDecorationLine), 'underline');
+  }
+  await page.keyboard.press('Shift+Tab');
+  check('Result buttons retain visible keyboard focus without an outer ring');
   for (const [width, height] of [[1440, 900], [1024, 768], [1024, 600], [640, 360], [568, 320]]) {
     await page.setViewportSize({ width, height });
     assert.ok(await dialog().evaluate(el => el.scrollHeight <= el.clientHeight && el.scrollWidth <= el.clientWidth),

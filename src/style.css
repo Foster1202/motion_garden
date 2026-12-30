@@ -30,9 +30,14 @@ button:disabled {
   cursor:default;
 }
 
-button:focus-visible {
-  outline:4px solid #995426;
-  outline-offset:5px;
+button:focus {
+  outline:none;
+}
+
+button:focus-visible:not(.game-card),
+.game-card:focus-visible .card-title {
+  text-decoration:underline .1em;
+  text-underline-offset:.16em;
 }
 
 #app {
@@ -95,6 +100,7 @@ button:focus-visible {
   border-radius:50%;
 }
 .keyboard-help svg { width:60%; }
+.keyboard-help button:focus-visible svg { width:72%; stroke-width:3; }
 .keyboard-help button:hover { background:#fff; }
 .keyboard-help button[aria-expanded="true"] {
   background:var(--green);
@@ -663,7 +669,7 @@ video.camera-preview-native {
 .game-settings-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; }
 .game-settings-actions button,.bgm-preview-entry,.bgm-preview-track button { min-height: 44px; padding: 8px 18px; font: inherit; border: 1px solid #87977a; border-radius: 12px; background: #e8eedb; color: #263822; cursor: pointer; }
 .game-settings-actions button[type=submit] { background: #476743; color: white; }
-.game-settings :focus-visible { outline: 3px solid #c58432; outline-offset: 3px; }
+.game-settings :focus-visible:not(button) { outline: 3px solid #c58432; outline-offset: 3px; }
 .game-settings form { display:flex; flex-direction:column; max-height:calc(90dvh - 52px); }
 .game-settings-fields { overflow:auto; min-height:0; flex:1 1 auto; padding:3px 6px 6px 3px; }
 .game-settings form>h2,.game-settings form>p,.game-settings-actions { flex-shrink:0; }

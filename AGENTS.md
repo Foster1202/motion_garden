@@ -1,6 +1,6 @@
 # Motion Garden — agent handoff and working agreement
 
-Updated 2026-12-29. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
+Updated 2026-12-30. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
 
 ## Mandatory workflow
 
@@ -145,6 +145,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2026-12-30 — 2026-12-30-button-focus — Remove external button focus rings
+- Owner / agent: Codex with read-only focus audit.
+- Branch / base: main / d3a2095 after git pull --ff-only.
+- Request / scope: Remove the outer focus frame from all buttons. Preserve keyboard navigation and form control focus.
+- Changes: src/style.css uses an underline for focused labels and a larger bold keyboard icon. Removed extra rings in src/game/ui/homeCover.css and gameSelection.css. scripts/qa-dialog-buttons.mjs checks both result actions.
+- Validation: PASS npm run sync:assets, npm run typecheck, npm test (567), npm run build, npm run build:app and npm run qa:build-targets (181 files). PASS node scripts/qa-{dialog-buttons,keyboard-help,touch-controls,gameplay-feedback}.mjs individually. Chrome checks covered home, settings, music, cards, game intro and result focus. Inspected tablet results and compact selection screenshots under /private/tmp/mg-focus-*.
+- Risks / blockers: Physical tablets NOT RUN. Touch tested in Chrome emulation.
+- Next action: None.
+- Delivery: origin/main, automatic Cloudflare deployment.
 
 ### 2026-12-29 — 2026-12-29-codex-reunion — Rabbit Home family portrait
 - Owner / agent: Codex.
