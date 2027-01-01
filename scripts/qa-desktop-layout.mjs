@@ -12,10 +12,10 @@ const report = { status: 'RUNNING', browser: browser.version(), cases: [], selec
 page.on('pageerror', error => report.errors.push(String(error)));
 
 const games = [
-  { key: 'carrot', title: '拔蘿蔔', introTitle: '拔蘿蔔', introHome: '[data-input-action=home]', demo: 'carrot-pull' },
-  { key: 'berry', title: '莓果大豐收', introTitle: '準備好啦！', introHome: '[data-action=home]', demo: 'berry-kick' },
-  { key: 'apple', title: '摘蘋果', introTitle: '同阿兔摘蘋果', introHome: '[data-action=home]', demo: 'apple-harvest' },
-  { key: 'home-game', title: '阿兔回家', introTitle: '阿兔回家', introHome: '[data-action=home]', demo: 'rabbit-home' },
+  { key: 'carrot', title: '拔蘿蔔', introHome: '[data-input-action=home]', demo: 'carrot-pull' },
+  { key: 'berry', title: '莓果大豐收', introHome: '[data-action=home]', demo: 'berry-kick' },
+  { key: 'apple', title: '摘蘋果', introHome: '[data-action=home]', demo: 'apple-harvest' },
+  { key: 'home-game', title: '阿兔回家', introHome: '[data-action=home]', demo: 'rabbit-home' },
 ];
 const viewports = [
   { width: 1512, height: 982 }, { width: 950, height: 500 }, { width: 640, height: 360 },
@@ -116,7 +116,7 @@ try {
     inside(await bounds(action('start')), frame);
     await checkSelection(size, frame);
     if (selectionOnly) continue;
-    for (const { key: game, introTitle, introHome, demo } of games) {
+    for (const { key: game, title, introHome, demo } of games) {
       await action('start').click();
       if (game === 'berry') {
         await page.keyboard.press('Tab');
@@ -126,7 +126,7 @@ try {
         await action(game).click();
       }
       const layout = page.locator('.game-intro-layout:visible');
-      await layout.getByRole('heading', { name: introTitle, exact: true }).waitFor();
+      await layout.getByRole('heading', { name: title, exact: true }).waitFor();
       assert.equal(await layout.locator('[data-action=keyboard], [data-input-action=keyboard]').count(), 0);
       assert.equal(await layout.locator('[data-action=camera], [data-input-action=camera]').innerText(), '開始遊戲');
       await page.waitForFunction(() => {
@@ -150,7 +150,7 @@ try {
       inside(media, frame);
       inside(copy, frame);
       inside(await bounds(layout.locator('.game-intro-actions')), frame);
-      for (const control of await layout.locator('.game-intro-copy h2, .game-intro-copy p, .game-intro-copy li, .game-intro-actions button').all()) {
+      for (const control of await layout.locator('.game-intro-copy h2, .game-intro-copy li, .game-intro-copy button').all()) {
         await assertHit(control, `Intro text or controls are covered for ${game}`);
       }
       report.cases.push({ game, size, frame, media, copy });

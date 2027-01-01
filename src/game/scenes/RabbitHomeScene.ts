@@ -3,7 +3,7 @@ import { createHomeIntroDemo } from '../home/HomeIntroDemo';
 import { HomeJourneyView } from '../home/HomeJourneyView';
 import { RabbitHomeInput } from '../home/RabbitHomeInput';
 import { RabbitHomeRound, type HomeStep } from '../home/RabbitHomeRound';
-import { getGameSettings } from '../settings/gameSettings';
+import { getGameSettings, type GameSettings } from '../settings/gameSettings';
 import { AudioManager } from '../systems/AudioManager';
 import { RabbitHomeMusic } from '../home/RabbitHomeMusic';
 import { tryVoiceCue } from '../systems/voiceCue';
@@ -62,20 +62,24 @@ export class RabbitHomeScene extends Phaser.Scene {
     this.arrivalAt = 0;
     this.lanternAt = -Infinity;
     this.praiseAt = -Infinity;
-    this.round = new RabbitHomeRound(getGameSettings().homeSteps);
     this.ui = new Overlay();
     this.ui.root.classList.add('rabbit-home-ui');
     this.audio = new AudioManager('home');
     this.music = new RabbitHomeMusic(this.audio);
     this.source = new RabbitHomeInput(() => this.togglePause(), (message, disconnected) => this.cameraFailed(message, disconnected));
-    this.view = new HomeJourneyView(this, this.round);
-    this.renderHud();
     this.started = this.usingKeys = false;
-    this.view.update();
+    this.prepareRoute(getGameSettings().homeSteps);
     this.showIntro();
     window.addEventListener('blur', this.onBlur);
     document.addEventListener('visibilitychange', this.onVisibility);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, this.cleanup, this);
+  }
+
+  private prepareRoute(steps: GameSettings['homeSteps']) {
+    this.round = new RabbitHomeRound(steps);
+    this.view = new HomeJourneyView(this, this.round);
+    this.renderHud();
+    this.view.update();
   }
 
   private renderHud() {
@@ -125,21 +129,18 @@ export class RabbitHomeScene extends Phaser.Scene {
   private showIntro() {
     this.source.pause();
     this.setPhase('intro');
-    this.ui.dialog(new GameIntroLayout('home', `
-      <h2 id="dialog-title">阿兔回家</h2>
-      <p>天就黑喇！跟住螢火蟲，陪阿兔返屋企。</p>
-      <ul class="home-how-to">
-        <li><strong>原地踏步</strong><span>左右腳輪流輕輕抬起再放低，阿兔就會向前行。</span></li>
-        <li><strong>輕輕左右移</strong><span>見到箭嘴就輕輕向嗰邊移，換好路再繼續踏步。</span></li>
-      </ul>
-      <p class="game-intro-note">全程 ${this.round.end} 步。唔使向前行，攰就停低休息。</p>
-      <p class="game-intro-detail">開始時會開啟鏡頭，亦可用 Q／E 踏步、←／→ 換路。</p>
-      <div class="game-intro-actions">
-        <button class="button primary" data-action="camera">開始遊戲</button>
-        <button class="button quiet" data-action="home">返回主頁</button>
-      </div>`, createHomeIntroDemo()));
+    this.ui.dialog(new GameIntroLayout('home', [
+      '左右腳輪流原地踏步',
+      '見到箭嘴，跟住輕輕側移',
+      '換好路，繼續踏步',
+    ], ({ homeSteps }) => {
+      if (homeSteps !== this.round.end) {
+        this.view.destroy();
+        this.prepareRoute(homeSteps);
+      }
+      void this.startCamera();
+    }, createHomeIntroDemo()));
     this.bindHome();
-    this.ui.on('camera', () => void this.startCamera());
     this.ui.focus('camera');
   }
 

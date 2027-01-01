@@ -132,21 +132,6 @@
 .apple-harvest-ui .apple-score-popup { top: 60%; left: 59%; }
 .apple-result-art svg { width: 72px; transform: rotate(7deg); }
 
-.apple-dialog {
-  background: radial-gradient(ellipse at top, #fff2cf, transparent 70%), #fffaf0;
-  border-color: #cfb380;
-}
-
-.apple-how-to {
-  text-align: left;
-  padding-inline-start: 1.75em;
-  font-size: clamp(12px, 1.5cqw, 23px);
-  line-height: 1.6;
-}
-
-.apple-how-to li { padding-inline-start: .25em; margin-top: .35em; }
-
-
 @media (prefers-reduced-motion: reduce) {
   .apple-harvest-ui .button { transition: none; }
 }

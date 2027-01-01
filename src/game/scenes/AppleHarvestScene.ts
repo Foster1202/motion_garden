@@ -102,21 +102,17 @@ export class AppleHarvestScene extends Phaser.Scene {
       if (this.dead || this.view !== view || this.phase !== 'loading') return;
       if (!loaded) { this.artFailed(); return; }
       this.setPhase('intro');
-      this.ui.dialog(new GameIntroLayout('apple', `
-        <h2 id="dialog-title">同阿兔摘蘋果</h2>
-        <ol class="apple-how-to">
-          <li>跟住箭嘴，移去發光嘅蘋果樹。</li>
-          <li>輕輕抬起一隻手到胸口，再放低就摘到。</li>
-          <li>${this.round.easyMode ? '返去中間個籃，蘋果會自動入籃加一分。' : '返去中間個籃，再抬手同放低，蘋果入籃就加一分。'}</li>
-        </ol>
-        <p class="game-intro-note">${this.round.easyMode ? '簡易模式 · ' : ''}${this.round.durationMs / 1000} 秒挑戰 · 慢慢嚟，隨時休息。</p>
-        <p class="game-intro-detail">開始時會開啟鏡頭，亦可用 A／D 移動、Q／E 抬手。</p>
-        <div class="game-intro-actions">
-          <button class="button primary" data-action="camera">開始遊戲</button>
-          <button class="button quiet" data-action="home">返回主頁</button>
-        </div>`));
-      this.ui.root.querySelector('dialog')?.classList.add('apple-dialog');
-      this.ui.on('camera', () => void this.startCamera());
+      this.ui.dialog(new GameIntroLayout('apple', [
+        '跟箭嘴移到發光嘅樹下',
+        '抬一隻手到胸口，再放低',
+        this.round.easyMode ? '返到中間個籃，自動入籃' : '返到中間個籃，再抬手、放低',
+      ], ({ appleDurationSeconds }) => {
+        if (appleDurationSeconds * 1000 !== this.round.durationMs) {
+          this.round = new AppleHarvestRound(appleDurationSeconds, Math.random, this.round.easyMode);
+          this.ui.text('[data-apple-time]', this.formatTime());
+        }
+        void this.startCamera();
+      }));
       this.ui.on('home', () => { this.ui.closeModal(); this.home(); });
       this.ui.focus('camera');
     } catch {

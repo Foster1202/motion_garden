@@ -121,7 +121,10 @@ export class CarrotPullScene extends Phaser.Scene {
       notice.textContent = '部分場景圖像未能載入，仍可繼續遊戲。';
       this.ui.root.append(notice);
     }
-    this.motion = new MotionInputController(this.ui.root, () => this.scene.start('Menu'), this.model.durationMs / 1000, {
+    this.motion = new MotionInputController(this.ui.root, () => this.scene.start('Menu'), seconds => {
+      this.model = new CarrotRound(seconds);
+      this.renderTimer();
+    }, {
       onFrame: (frame, pose, profile) => this.rabbit3d?.acceptMotionFrame(frame, pose, profile),
       isRoundIdle: () => this.model.state === 'READY',
       onCameraFailed: () => {

@@ -3,6 +3,7 @@ import { MediapipeMotionInput, type MediapipeInputOptions } from './MediapipeMot
 import type { MotionInput, MotionInputStatus, MotionSample } from './MotionInput';
 import { PoseDebugOverlay } from '../vision/PoseDebugOverlay';
 import type { CalibrationProfile } from '../calibration/calibrationTypes';
+import type { GameSettings } from '../settings/gameSettings';
 import { manualMotionRange } from '../settings/motionRange';
 import { GameIntroLayout } from '../ui/GameIntroLayout';
 import type { PoseFrame, PoseSnapshot } from '../vision/poseTypes';
@@ -27,27 +28,24 @@ export class MotionInputController implements MotionInput {
   private destroyed = false;
   private paused = false;
 
-  constructor(private readonly host: HTMLElement, onHome: () => void, durationSeconds: number, private readonly capture: MotionCaptureEvents) {
+  constructor(private readonly host: HTMLElement, onHome: () => void, onStart: (duration: GameSettings['carrotDurationSeconds']) => void, private readonly capture: MotionCaptureEvents) {
     this.panel = document.createElement('section');
     this.panel.className = 'motion-setup game-intro-dialog';
     this.panel.setAttribute('aria-labelledby', 'motion-setup-title');
-    this.intro = new GameIntroLayout('carrot', `
-      <h2 id="motion-setup-title">拔蘿蔔</h2>
-      <p>${durationSeconds} 秒內，淺屈膝捉住蘿蔔，再慢慢企直。每棵入籃得 1 分。</p>
-      <p id="motion-setup-message" role="status">請讓鏡頭睇到肩膊、腰部同膝頭，自然企穩就可以開始。亦可按 ↓ 屈膝、↑ 企直。</p>
-      <p class="motion-safety game-intro-note">請保持地面清爽，旁邊最好有穩固椅子。</p>
-      <p class="motion-privacy game-intro-detail">鏡頭影像只會喺裝置上即時處理，不會上傳或儲存。</p>
-      <div class="game-intro-actions">
-        <button class="button primary" data-input-action="camera">開始遊戲</button>
-        <button class="button quiet" data-input-action="home">返回主頁</button>
-      </div>`);
+    this.intro = new GameIntroLayout('carrot', [
+      '自然企穩',
+      '輕輕屈膝，停一停',
+      '捉實蘿蔔，慢慢企直',
+    ], settings => {
+      onStart(settings.carrotDurationSeconds);
+      void this.startCamera();
+    });
     this.panel.append(this.intro.element);
     this.personStatus.className = 'person-status';
     this.personStatus.hidden = true;
     this.personStatus.setAttribute('role', 'status');
     host.append(this.panel, this.personStatus);
     host.classList.add('input-selecting');
-    this.panel.querySelector('[data-input-action="camera"]')!.addEventListener('click', () => { void this.startCamera(); });
     this.panel.querySelector('[data-input-action="home"]')!.addEventListener('click', () => {
       this.intro.stopVideo();
       onHome();

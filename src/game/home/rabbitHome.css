@@ -237,19 +237,6 @@
 
 .rabbit-home-ui:not([data-home-phase=playing]) .home-footprints { display: none; }
 
-.home-how-to {
-  list-style: none;
-  padding: 0;
-  margin-block: .65em;
-  color: #2c5646;
-  font-size: clamp(12px, 1.46cqw, 22px);
-  line-height: 1.42;
-}
-
-.home-how-to li + li { margin-top: .45em; }
-.home-how-to strong { display: block; }
-.home-how-to span { color: #405e51; }
-
 .home-demo {
   display: grid;
   grid-template-rows: 1fr 1fr;

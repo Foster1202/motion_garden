@@ -54,7 +54,9 @@ async function enterGame() {
   await action('home-game').click();
   await modal().getByRole('heading', { name: '阿兔回家', exact: true }).waitFor();
   assert.equal(await modalAction('camera').innerText(), '開始遊戲');
-  assert.match(await modal().innerText(), /鏡頭.*Q.*E/);
+  assert.doesNotMatch(await modal().innerText(), /鏡頭|鍵盤|Q.*E/);
+  assert.match(await modal().innerText(), /原地踏步.*側移/s);
+  assert.equal(await modal().getByRole('group', { name: '路程' }).getByRole('button', { pressed: true }).count(), 1);
   assert.equal(await modalAction('keyboard').count(), 0);
 }
 
@@ -311,7 +313,7 @@ async function cameraFallbackRun() {
 
   await enterGame();
   await verifyCompactIntro();
-  assert.match(await modal().innerText(), /180 步/);
+  assert.ok(await modal().getByRole('button', { name: '180 步', pressed: true }).isVisible());
   assert.equal(await page.locator(root + ' progress').getAttribute('max'), '180');
   assert.equal(await modal().locator('.home-demo').evaluate(element => element.getAnimations({ subtree: true }).length), 0);
   assert.equal(await modal().locator('.game-intro-video').count(), 0);
@@ -356,7 +358,7 @@ async function cameraRun() {
   await openPage(context);
   await action('settings').click();
   const settings = page.locator('.game-settings');
-  await settings.locator('[name=homeSteps]').selectOption('60');
+  await settings.locator('[name=homeSteps]').selectOption('120');
   if (process.env.QA_LOW_PERFORMANCE === '1') await settings.locator('[name=lowPerformanceMode]').check();
   await settings.locator('[type=submit]').click();
   await settings.waitFor({ state: 'detached' });
@@ -387,6 +389,8 @@ async function cameraRun() {
   const disconnect = () => page.locator('.home-camera-source').evaluate(video =>
     video.srcObject.getVideoTracks()[0].dispatchEvent(new Event('ended')));
   await enterGame();
+  assert.ok(await modal().getByRole('button', { name: '120 步', pressed: true }).isVisible());
+  await modal().getByRole('button', { name: '60 步' }).click();
   await modalAction('camera').click();
   await waitForPhase('camera-ready');
   await assertDistance(0);

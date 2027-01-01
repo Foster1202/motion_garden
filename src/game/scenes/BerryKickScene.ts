@@ -133,16 +133,19 @@ export class BerryKickScene extends Phaser.Scene {
       if (this.dead || signal.aborted) { rabbit.dispose(); return; }
       try { this.view = new BerryRabbitView(this, rabbit, () => this.modelFailure()); }
       catch (error) { rabbit.dispose(); throw error; }
-      this.ui.dialog(new GameIntroLayout('berry', `
-        <h2 id="dialog-title">準備好啦！</h2>
-        <p>${this.round.practice ? '先試一次，唔計時。' : ''}跟箭嘴行去發光嘅樹，伸腳掂下腳印，再收返隻腳。</p>
-        <p class="game-intro-note">${this.round.untimed ? '不限時，按「完成」結算' : this.round.durationMs / 1000 + ' 秒挑戰'} · 每次收集 3 顆。輕輕伸腳就得喇，唔使踢任何物件。可扶穩固椅子。</p>
-        <p class="game-intro-detail">開始時會開啟鏡頭，亦可用 A／D 移動、Q／E 伸腳。</p>
-        <div class="game-intro-actions">
-          <button class="button primary" data-action="camera">開始遊戲</button>
-          <button class="button quiet" data-action="home">返回主頁</button>
-        </div>`));
-      this.ui.on('camera', () => void this.startCamera());
+      this.ui.dialog(new GameIntroLayout('berry', [
+        '跟箭嘴移到發光嘅樹旁',
+        '輕輕伸腳掂腳印，唔使踢',
+        '慢慢收返隻腳',
+      ], ({ berryDurationSeconds, berryUntimed }) => {
+        const duration = berryUntimed ? 'free' : berryDurationSeconds;
+        const current = this.round.untimed ? 'free' : this.round.durationMs / 1000;
+        if (duration !== current) {
+          this.round = new BerryKickRound(this.round.zones, duration, Math.random, needsPractice());
+          this.ui.text('[data-berry-time]', this.round.untimed ? '' : this.formatTime(this.round.remainingMs));
+        }
+        void this.startCamera();
+      }));
       this.ui.on('home', () => { this.ui.closeModal(); this.home(); });
     } catch { if (!this.dead && !signal.aborted) this.modelFailure(); }
   }

@@ -1,6 +1,6 @@
 # Motion Garden — agent handoff and working agreement
 
-Updated 2026-12-30. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
+Updated 2027-01-02. This is the shared entry point for every agent/task working in this repository. Read it before changes; verify live code rather than treating historical notes as current evidence.
 
 ## Mandatory workflow
 
@@ -96,7 +96,7 @@ Use every field; write `None` or `Not applicable` where appropriate. Keep entrie
 - Vite + TypeScript + Phaser 3, 1600×900 logical world with FIT scaling. Traditional Hong Kong Chinese UI.
 - The [layered clay homepage](docs/clay-garden-art.md#動態首頁) paints a textless WebP first, then reveals decoded scenery, rabbit, and small transparent sprites with CSS motion. Title, speech and controls are HTML. Low Performance Mode and reduced motion use the same still. Hidden pages pause motion, and entering selection removes the animated cover and resumes Phaser drawing. Menu BGM and Settings share their existing scene lifetime.
 - The [illustrated game selection](docs/clay-garden-art.md#遊戲選單) offers Carrot Pull, Berry Kick, Apple Harvest and Rabbit Goes Home. It loads a dedicated clay garden and four individual storybook covers on entry. The cards show the saved modes and accept keyboard and pointer input. The toolbar opens the same Settings panel as Home. The fixed 16:9 frame uses a compact two-column layout at narrow widths.
-- All four intros share a two-column layout with muted, looping portrait videos and one Start action plus Home. Rabbit Goes Home shows its stepping and lateral-shift illustration when opened with reduced motion or if the video fails. The desktop 16:9 stage scales to the window and keeps the introductions side by side. Visibility pauses the videos, and starting play or leaving releases their decoder before gameplay.
+- All four intros share a game title, saved time or distance choices, three brief steps, a muted looping video and Start/Home buttons. Portrait screens stack the video above the instructions. Rabbit Goes Home shows its stepping and lateral-shift illustration when opened with reduced motion or if the video fails. The desktop 16:9 stage scales to the window and keeps the introductions side by side. Visibility pauses the videos, and starting play or leaving releases their decoder before gameplay.
 - Rabbit Goes Home is an untimed 60/120/180-step journey (default 120) through Forest Path, Brook and Bridges, and Starlight Home. Alternating feet light four lanterns at 15/40/65/90%. The bridges are 20% of the route apart (50 and 74 by default). Disconnects pause the journey. Retry from the disconnect or pause dialog recalibrates in place while retaining progress, lane and bridge state. A green cue confirms bridge alignment. A blocked step can be retried after shifting and lowering the foot. Praise every 30 steps, a seated rest after 3 seconds and a family welcome follow the journey clock. Keyboard Q/E taps and arrow shifts share the route rules with MediaPipe stepping and mirrored body shifts. Camera mode calibrates a session stance from reliable shoulders, hips and paired ankles or knees. It requires a stable stance after loss or signal changes. Step debounce uses input timestamps so a slow render does not reject a spaced step. The Phaser scenery, canonical Three.js rabbit, cottage reveal, reduced effects and Sprite fallback share the same journey state. Step and lane keys remain available during tracking loss. See `docs/rabbit-home.md`.
 - Apple Harvest is a timed 3D orchard challenge with persisted 90/120/180-second settings (default 120). A yellow down arrow floats above the selected crown until pickup (static with reduced motion). Targets repeat on one side at most three times. A complete low–high–low wrist gesture within the target tree zone picks one apple. Step prompts follow the gesture and the trees dim on the return trip. The rabbit carries the apple by the palm until a fresh basket gesture releases it. Easy mode releases it on entry with a valid position and at least one tracked wrist. The score and next target update when the 440ms game-time transfer reaches the basket before expiry. Webcam uses a session-only neutral reference, mirrored torso translation and independent wrist-height signals. A/D or arrows move, Q/E raise and key release lowers. Pause freezes game and effects, and loss resets incomplete gestures. Camera failure, completion and shutdown release the camera session.
 - Apple tree and basket markers use the same lateral bounds as gesture checks, within player travel. Tree pickup spans .34–.96 on each side and the basket spans ±.30. Apple uses a fine ground ring and a chest-height wrist raise. Both orchards have bright gold target outlines with 1.7-second game-time breathing and a steady reduced-motion mode. Berry highlights the tree silhouette and uses projected paw contact with the enlarged trunk.
@@ -145,6 +145,16 @@ Browser suites: `qa:gameplay-feedback`, `qa:carrot-game`, `qa:carrot-grab`, `qa:
 None.
 
 ## Verification and handoff history
+
+### 2027-01-02 — 2027-01-02-lead-intro-controls — Quick challenge choices
+- Owner / agent: Codex Lead with read-only round and copy audits.
+- Branch / base: main / 583f83f after git pull --ff-only.
+- Request / scope: Simplify all four preparation screens for older players and let them select time or distance before play.
+- Changes: GameIntroLayout, scene start handlers, MotionInputController and styles share touch choices and three action prompts. Changed routes rebuild the journey and HUD. Preserved Berry free collection, first practice, Apple easy mode and demo playback. Updated README, Berry guide and browser checks.
+- Validation: PASS npm run sync:assets, npm run typecheck, npm test (567), npm run build, npm run build:app, npm run qa:build-targets (181 files). PASS qa:intro-options, qa:desktop-layout, qa:dialog-buttons, qa:keyboard-help, qa:touch-controls, qa:gameplay-feedback and QA_CAMERA=1 qa:rabbit-home. Reviewed screenshots and completed a 60-step synthetic route after switching from 120. PASS arm64 qa:desktop-app (21 checks), Capacitor sync and Android debug build (181 matching files). Used temporary SDK 36 and restored local.properties.
+- Risks / blockers: No older-adult study, physical tablet or human webcam trial. Browser touch, simulated poses and virtual cameras only.
+- Next action: Verify the automatic deployment on the public site after push.
+- Delivery: origin/main and automatic Cloudflare deployment. No installer tag.
 
 ### 2026-12-30 — 2026-12-30-button-focus — Remove external button focus rings
 - Owner / agent: Codex with read-only focus audit.
